@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>玻璃杯會讓人發瘋嗎？｜每日小專案</title>
+<meta name="description" content="1799 年的醫生警告：有一種聲音會讓人神經衰弱。它的原料是一只玻璃杯——沾濕手指，沿杯緣畫圈，自己聽聽看。">
+<link rel="stylesheet" href="../../../assets/page-kit.css">
+<style>
+:root{
+  --pk-bg:#0b0c10; --pk-ink:#e9e6df; --pk-dim:#8d8a84; --pk-accent:#9fd8e6;
+  --glass:#bfe6ef; --wood1:#2a1a10; --wood2:#140c07; --paper:#efe6d2; --paper-ink:#3b2f22; --stamp:#b23a2c;
+  --pk-maxw:680px;
+}
+body{background:radial-gradient(120% 60% at 50% 0%, #141821 0%, var(--pk-bg) 60%) fixed, var(--pk-bg);}
+.hero h1{max-width:18em}
+.hero .quote{font-family:var(--pk-serif);font-size:clamp(20px,4.6vw,27px);line-height:1.6;color:#fff;border-left:2px solid var(--pk-accent);padding-left:16px;margin:0 0 28px}
+.hero .lead{color:var(--pk-dim);margin:0 0 6px}
+.hero .hint{font-size:13px;color:var(--pk-dim);letter-spacing:.06em;margin-top:34px}
+.hero .hint b{color:var(--pk-accent);font-weight:500}
+
+section.exp{margin:0 0 120px}
+.tag{display:inline-block;font-size:12px;letter-spacing:.24em;color:var(--pk-accent);border:1px solid color-mix(in srgb,var(--pk-accent) 45%,transparent);border-radius:999px;padding:3px 12px;margin-bottom:14px}
+h2{font-family:var(--pk-serif);font-weight:600;font-size:clamp(22px,5vw,30px);line-height:1.45;margin:0 0 14px}
+p{margin:0 0 16px}
+.dim{color:var(--pk-dim)}
+em{font-style:normal;color:var(--pk-accent)}
+
+/* 實驗台 */
+.bench{position:relative;margin:26px 0 18px;padding:26px 0 0;border-radius:18px;
+  background:linear-gradient(180deg,rgba(255,255,255,.02) 0%,rgba(255,255,255,0) 55%),
+             linear-gradient(180deg,transparent 72%,var(--wood1) 72%,var(--wood2) 100%);
+  border:1px solid var(--pk-line);overflow:hidden}
+.pad{display:block;margin:0 auto;width:min(260px,70vw);aspect-ratio:200/260;touch-action:none;cursor:crosshair;border-radius:14px;outline-offset:6px}
+.pad svg{width:100%;height:100%;display:block;overflow:visible}
+.readout{display:flex;justify-content:center;gap:26px;font-variant-numeric:tabular-nums;font-size:13px;letter-spacing:.08em;color:var(--pk-dim);padding:12px 0 16px;position:relative}
+.readout b{color:var(--pk-ink);font-weight:500;font-size:15px}
+.meter{position:absolute;left:18%;right:18%;bottom:6px;height:2px;background:rgba(255,255,255,.08);border-radius:2px;overflow:hidden}
+.meter i{display:block;height:100%;width:100%;background:var(--pk-accent);transform-origin:left;transform:scaleX(0)}
+.ctrls{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:0 0 20px}
+.pk-btn.sm{padding:8px 16px;font-size:14px}
+
+/* 逐步解鎖 */
+.lock{opacity:0;transform:translateY(16px);transition:opacity .9s ease,transform .9s cubic-bezier(.2,.7,.3,1);pointer-events:none;visibility:hidden}
+.lock.open{opacity:1;transform:none;pointer-events:auto;visibility:visible}
+.lockhint{font-size:13px;color:var(--pk-dim);text-align:center;letter-spacing:.06em;transition:opacity .5s}
+.lockhint.gone{opacity:0}
+
+/* 轉軸 */
+.spindle{position:relative;margin:24px -6px 10px;border-radius:18px;border:1px solid var(--pk-line);
+  background:linear-gradient(180deg,#10131a,#0b0c10);padding:14px 6px 6px}
+.spindle svg{display:block;width:100%;height:auto;touch-action:none;cursor:crosshair;overflow:visible}
+.spindle .count{text-align:center;font-size:13px;color:var(--pk-dim);letter-spacing:.08em;padding:8px 0 6px;font-variant-numeric:tabular-nums}
+.spindle .count b{color:var(--pk-ink);font-size:15px;font-weight:500}
+
+/* 病歷 */
+.cases{position:relative;margin:30px 0 0;min-height:10px}
+.case{background:var(--paper);color:var(--paper-ink);border-radius:3px;padding:16px 18px 14px;margin:0 0 16px;
+  font-family:var(--pk-serif);font-size:15px;line-height:1.8;box-shadow:0 10px 30px rgba(0,0,0,.45);position:relative;
+  opacity:0;transform:translateY(18px) rotate(var(--r,0deg));transition:opacity .7s ease,transform .7s cubic-bezier(.2,.7,.3,1);display:none}
+.case.on{display:block}
+.case.in{opacity:1;transform:translateY(0) rotate(var(--r,0deg))}
+.case .yr{font-family:var(--pk-sans);font-size:12px;letter-spacing:.2em;color:#7b6a55;display:block;margin-bottom:4px}
+.case .st{position:absolute;right:14px;top:12px;font-family:var(--pk-sans);font-size:11px;letter-spacing:.2em;color:var(--stamp);border:1.5px solid var(--stamp);padding:1px 6px;border-radius:3px;transform:rotate(-8deg);opacity:.85}
+.dusk{position:fixed;inset:0;pointer-events:none;z-index:5;background:radial-gradient(ellipse at center,transparent 40%,#000 100%);opacity:0;transition:opacity 1.6s ease}
+
+/* 背面 */
+#back h2{color:#fff}
+.flip{display:block;margin:26px auto 0}
+.big{font-family:var(--pk-serif);font-size:clamp(21px,4.8vw,28px);line-height:1.6;color:#fff;margin:40px 0}
+.end{min-height:70svh;display:flex;flex-direction:column;justify-content:center}
+.end .tally{font-variant-numeric:tabular-nums}
+
+@media (max-width:560px){ .readout{gap:16px} .case{font-size:14.5px} }
+@media (prefers-reduced-motion: reduce){
+  .lock,.case,.dusk{transition:none}
+  .case.in,.case{transform:none}
+}
+</style>
+</head>
+<body>
+<a class="pk-home" href="../../../index.html">← 回首頁</a>
+<div class="dusk" id="dusk" aria-hidden="true"></div>
+
+<header class="pk-hero hero">
+  <div class="pk-wrap">
+    <p class="lead rv">一七九九年，一位醫生在書裡寫下警告：</p>
+    <p class="quote rv">「它會造成極大程度的神經衰弱。」</p>
+    <h1 class="rv">那個「它」，<br>現在就站在你家廚房的櫃子裡。</h1>
+    <p class="hint rv">這一頁會發出聲音——<b>先把音量調小</b>，再往下。</p>
+  </div>
+</header>
+
+<main class="pk-wrap">
+
+  <!-- 實驗一 -->
+  <section class="exp rv" id="s1">
+    <span class="tag">實驗一</span>
+    <h2>一只空杯子</h2>
+    <p>想像食指剛沾過水。在下面那只杯子上<em>畫圈</em>——別敲，要畫，慢慢加速，像在磨一圈看不見的杯緣。</p>
+    <div class="bench">
+      <div class="pad" id="pad1" tabindex="0" role="application" aria-label="空玻璃杯。用滑鼠或手指在杯子上畫圈讓它發聲；鍵盤可連按左右方向鍵。" aria-describedby="r1"></div>
+      <div class="readout" id="r1" aria-hidden="true"><span>音高 <b data-hz>—</b> Hz</span><span>畫了 <b data-laps>0</b> 圈</span><i class="meter"><i data-meter></i></i></div>
+    </div>
+    <p class="lockhint" id="h1">（畫滿三圈，下一段才會出現）</p>
+    <div class="lock" id="s1more">
+      <p>那不是手指摩擦的沙沙聲。是杯壁自己在抖。</p>
+      <p>濕手指在玻璃上並不是平滑滑過去的：黏住、滑開、又黏住，一秒幾百次。每一次滑開，都像輕輕推了鞦韆一把——剛好推在杯壁自己想擺動的節拍上。杯口於是被擠成橢圓、又彈回圓形，再擠成另一個方向的橢圓。你聽到的，是這圈玻璃唯一想唱的那個音。</p>
+    </div>
+  </section>
+
+  <!-- 實驗二 -->
+  <section class="exp lock" id="s2">
+    <span class="tag">實驗二</span>
+    <h2>倒一點水進去，再畫一次</h2>
+    <p class="dim">同一只杯子。先畫圈聽一次，再加水，再聽。</p>
+    <div class="bench">
+      <div class="pad" id="pad2" tabindex="0" role="application" aria-label="可加水的玻璃杯。畫圈讓它發聲；鍵盤可連按左右方向鍵。" aria-describedby="r2"></div>
+      <div class="readout" id="r2" aria-hidden="true"><span>音高 <b data-hz>—</b> Hz</span><span>水位 <b data-fill>0</b>%</span><i class="meter"><i data-meter></i></i></div>
+    </div>
+    <div class="ctrls">
+      <button class="pk-btn sm" id="addW" type="button">倒一點水</button>
+      <button class="pk-btn sm" id="subW" type="button">倒掉一些</button>
+    </div>
+    <p class="pk-sr" aria-live="polite" id="live2"></p>
+    <p class="lockhint" id="h2">（加過水、再畫一圈聽聽）</p>
+    <div class="lock" id="s2more">
+      <p>水越多，音越<em>低</em>。貼著杯壁的那圈水被一起拖著振動，杯壁變「重」，擺得就慢。</p>
+      <p>十八世紀中葉，倫敦的舞台上已經有人靠這招吃飯：一整排酒杯，每只倒不同的水，調成一套音階，濕著手指上台演奏。麻煩在於水會蒸發、會灑——每次開演前，整排杯子都得重新調一遍。</p>
+      <p>一七六一年前後，住在倫敦的班傑明・富蘭克林聽過朋友 Edward Delaval 演奏這種水杯。他覺得聲音好得不像話，只想把它做成「更方便的形式」。</p>
+    </div>
+  </section>
+
+  <!-- 實驗三 -->
+  <section class="exp lock" id="s3">
+    <span class="tag">實驗三</span>
+    <h2>把杯子串在一根鐵軸上</h2>
+    <p>富蘭克林的辦法：不靠水，直接請玻璃工吹出大小不同的碗，大碗低音、小碗高音，<em>一只套一只</em>串在橫躺的鐵軸上，腳踩踏板讓整根軸轉起來。杯子自己在轉，手指只要輕輕搭上去。三個八度、三十七只碗，從此不必再調音。</p>
+    <p>他還把每只碗的邊緣漆上顏色：C 紅、D 橙、E 黃、F 綠、G 藍、A 靛、B 紫，半音是白色。下面是那根軸的一小段——八只碗、一個八度。<em>用手指從上面劃過去。</em></p>
+    <div class="spindle">
+      <svg id="strip" viewBox="0 0 640 210" tabindex="0" role="application" aria-label="玻璃琴的一段轉軸，八只碗由低到高。手指或滑鼠橫向劃過即可演奏；鍵盤按 1 到 8。"></svg>
+      <div class="count" aria-hidden="true">已經奏出 <b id="notes">0</b> 個音</div>
+    </div>
+    <p class="pk-sr" aria-live="polite" id="live3"></p>
+    <p class="dim" id="s3hint">一七六二年一月，它在倫敦首演。名字是富蘭克林取的，借自義大利文的「和聲」：<em>Armonica</em>。接下來四十年，它紅遍歐洲的沙龍。繼續彈——它的病歷，會一張一張自己掉出來。</p>
+
+    <div class="cases" id="cases">
+      <article class="case" style="--r:-1.2deg"><span class="st">病歷 一</span><span class="yr">一七六〇年代｜倫敦</span>Marianne Davies，最早帶著玻璃琴巡演的明星。後來她病倒，關在房裡超過一年。</article>
+      <article class="case" style="--r:.9deg"><span class="st">病歷 二</span><span class="yr">一七七〇年代｜維也納</span>聽過的人形容它的聲音：甜、空靈、哀傷、<em style="color:var(--stamp)">憂鬱</em>。莫札特的父親在家書裡寫到，有位醫生家裡就有一台，彈得特別好。那位醫生叫 Mesmer——日後以「動物磁力」治病聞名，玻璃琴是他診療時的背景音。</article>
+      <article class="case" style="--r:-.6deg"><span class="st">病歷 三</span><span class="yr">一七九九年</span>Anthony Willich 在書中寫道：這種樂器應該受到譴責，因為它造成「極大程度的神經衰弱」。據說也有演奏者抱怨暈眩、手指發麻。</article>
+      <article class="case" style="--r:1.4deg"><span class="st">病歷 四</span><span class="yr">一八〇八年</span>盲眼演奏家 Marianne Kirchgessner 過世，三十九歲。十七年前，莫札特為她寫下 K.617《慢板與迴旋曲》。她死於一場冬季巡演後——多半是肺炎。人們怪罪的，是那些玻璃碗。</article>
+    </div>
+    <button class="pk-btn flip lock" id="flipBtn" type="button">把病歷翻到背面</button>
+  </section>
+
+  <!-- 背面 -->
+  <section class="exp lock" id="back">
+    <span class="tag">背面</span>
+    <h2>同一個年代，也有人彈了幾十年</h2>
+    <p>富蘭克林本人愛它愛到在家為客人演奏，活到八十四歲。Mesmer 也長年拿它伴著看診。翻遍檔案，找不到他們因此精神崩潰的紀錄。</p>
+    <p>十八世紀的醫學流行一種想像：神經像繃緊的弦，會跟著外界的振動一起顫抖。一種能讓玻璃唱歌的振動，透過指尖鑽進身體——在那套理論裡，聽起來就很危險。</p>
+    <p>另一個常被提起的線索在耳朵。玻璃琴幾乎是純音，落在一兩千赫上下；那個音域裡，大腦最難靠兩耳的時間差與音量差判斷聲音從哪來。聲音彷彿從四面八方、甚至從腦袋裡面冒出來。</p>
+    <p class="big">它讓人發瘋的本事，大概遠不如<br>讓人找不到它在哪裡。</p>
+    <p>不信的話，最後一只杯子。<em>閉上眼睛，畫圈。</em>（戴耳機更明顯）</p>
+    <div class="bench">
+      <div class="pad" id="pad3" tabindex="0" role="application" aria-label="最後一只杯子，聲音會在左右之間游移。畫圈讓它發聲；鍵盤可連按左右方向鍵。" aria-describedby="r3"></div>
+      <div class="readout" id="r3" aria-hidden="true"><span>它在 <b data-where>—</b></span><i class="meter"><i data-meter></i></i></div>
+    </div>
+  </section>
+
+  <section class="end lock" id="end">
+    <p class="big tally" id="tally">今晚你畫了 0 圈、奏了 0 個音。</p>
+    <p id="verdict">照一七九九年的醫學，你大概得在房裡躺上一年。</p>
+    <p class="dim">照今天的，你只需要一杯水——它還在廚房的櫃子裡，等你沾濕手指。</p>
+  </section>
+</main>
+
+<footer class="pk-foot pk-wrap">
+  資料來源：Franklin Papers（致 Beccaria 書信，1762）、Mental Floss、New York Almanack。
+</footer>
+
+<script src="../../../assets/page-kit.js"></script>
+<script>
+'use strict';
+const LS = 'arm1761.';
+const store = PK.store(LS);
+PK.reveal();
+
+// <pure>
+/* 角度差，包回 (-π, π] */
+function angDelta(a, b){ let d = b - a; while (d > Math.PI) d -= 2*Math.PI; while (d <= -Math.PI) d += 2*Math.PI; return d; }
+/* 加水後的音高（A.P. French 1983 近似：f = f0 / sqrt(1 + α·(h/H)^4)） */
+function pitchWithWater(f0, fill, alpha){ const a = alpha == null ? 1.3 : alpha; const h = Math.max(0, Math.min(1, fill)); return f0 / Math.sqrt(1 + a*Math.pow(h, 4)); }
+/* 畫圈角速度（rad/s）→ 目標音量 0..1 */
+function rubToAmp(omega){ const w = Math.abs(omega); return Math.max(0, Math.min(1, (w - 1.5) / 9)); }
+/* 劃過速度（px/s）→ 目標音量 0..1 */
+function swipeToAmp(v){ return Math.max(0, Math.min(1, (v - 60) / 900)); }
+/* 轉軸上 x 座標落在第幾只碗（八等分，越界回 -1） */
+function bowlAt(x, width, n){ if (x < 0 || x >= width) return -1; return Math.floor(x / (width / n)); }
+/* 累積弧度 → 圈數 */
+function lapsFrom(rad){ return Math.floor(Math.abs(rad) / (2*Math.PI)); }
+/* 已奏音數 → 掉出幾張病歷 */
+function casesFor(notes){ const th = [5, 11, 17, 23]; let k = 0; for (const t of th) if (notes >= t) k++; return k; }
+/* 聲像（-1..1）→ 方位文字 */
+function whereWord(p){ if (p < -0.55) return '左邊'; if (p < -0.18) return '偏左'; if (p <= 0.18) return '正前方？'; if (p <= 0.55) return '偏右'; return '右邊'; }
+// </pure>
+
+/* ── 聲音 ── */
+let ac = null, master = null;
+function audio(){
+  if (!ac){
+    const C = window.AudioContext || window.webkitAudioContext;
+    if (!C) return null;
+    ac = new C();
+    master = ac.createGain(); master.gain.value = .5;
+    const comp = ac.createDynamicsCompressor();
+    master.connect(comp); comp.connect(ac.destination);
+  }
+  if (ac.state === 'suspended') ac.resume();
+  return ac;
+}
+document.addEventListener('visibilitychange', () => { if (!ac) return; if (document.hidden) ac.suspend(); else ac.resume(); });
+
+function makeVoice(freq){
+  const a = audio(); if (!a) return null;
+  const g = a.createGain(); g.gain.value = 0;
+  let pan = null;
+  if (a.createStereoPanner){ pan = a.createStereoPanner(); g.connect(pan); pan.connect(master); } else g.connect(master);
+  const o1 = a.createOscillator(), o2 = a.createOscillator(), o3 = a.createOscillator();
+  const g2 = a.createGain(), g3 = a.createGain(); g2.gain.value = .32; g3.gain.value = .035;
+  o1.type = o2.type = o3.type = 'sine';
+  o1.connect(g); o2.connect(g2); g2.connect(g); o3.connect(g3); g3.connect(g);
+  function setF(f){ const t = a.currentTime; o1.frequency.setTargetAtTime(f, t, .06); o2.frequency.setTargetAtTime(f*1.0035, t, .06); o3.frequency.setTargetAtTime(f*2.76, t, .06); }
+  o1.frequency.value = freq; o2.frequency.value = freq*1.0035; o3.frequency.value = freq*2.76;
+  o1.start(); o2.start(); o3.start();
+  return { setAmp(v){ g.gain.setTargetAtTime(v*.2, a.currentTime, .05); }, setF, pan };
+}
+
+/* ── 杯子（SVG）── */
+const NS = 'http://www.w3.org/2000/svg';
+function el(tag, attrs, parent){ const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+let uid = 0;
+function buildGlass(pad){
+  const id = 'g' + (++uid);
+  const svg = el('svg', { viewBox: '0 0 200 260', 'aria-hidden': 'true' }, pad);
+  const defs = el('defs', {}, svg);
+  const lg = el('linearGradient', { id: id+'b', x1: '0', y1: '0', x2: '1', y2: '0' }, defs);
+  el('stop', { offset: '0', 'stop-color': '#bfe6ef', 'stop-opacity': '.28' }, lg);
+  el('stop', { offset: '.35', 'stop-color': '#bfe6ef', 'stop-opacity': '.05' }, lg);
+  el('stop', { offset: '.8', 'stop-color': '#bfe6ef', 'stop-opacity': '.12' }, lg);
+  el('stop', { offset: '1', 'stop-color': '#bfe6ef', 'stop-opacity': '.3' }, lg);
+  const bowlD = 'M30,40 C30,118 60,150 100,150 C140,150 170,118 170,40 Z';
+  const cp = el('clipPath', { id: id+'c' }, defs); el('path', { d: bowlD }, cp);
+  /* 光暈（掛在 g 上） */
+  const halo = el('ellipse', { cx: 100, cy: 90, rx: 92, ry: 80, fill: '#9fd8e6', opacity: 0 }, svg);
+  halo.style.filter = 'blur(18px)';
+  const body = el('g', {}, svg);
+  el('ellipse', { cx: 100, cy: 236, rx: 52, ry: 8, fill: 'rgba(0,0,0,.45)' }, body);
+  el('rect', { x: 96, y: 148, width: 8, height: 84, rx: 3, fill: 'url(#'+id+'b)', stroke: 'rgba(191,230,239,.35)', 'stroke-width': 1 }, body);
+  el('ellipse', { cx: 100, cy: 232, rx: 48, ry: 7, fill: 'rgba(191,230,239,.12)', stroke: 'rgba(191,230,239,.4)', 'stroke-width': 1 }, body);
+  const wobble = el('g', {}, body);
+  el('path', { d: bowlD, fill: 'url(#'+id+'b)', stroke: 'rgba(191,230,239,.5)', 'stroke-width': 1.2 }, wobble);
+  const wg = el('g', { 'clip-path': 'url(#'+id+'c)' }, wobble);
+  const water = el('rect', { x: 20, y: 150, width: 160, height: 0, fill: 'rgba(120,190,215,.35)' }, wg);
+  const surf = el('ellipse', { cx: 100, cy: 150, rx: 0, ry: 4, fill: 'rgba(200,240,250,.35)' }, wg);
+  const rim = el('ellipse', { cx: 100, cy: 40, rx: 70, ry: 11, fill: 'rgba(0,0,0,.25)', stroke: 'rgba(191,230,239,.65)', 'stroke-width': 1.4 }, wobble);
+  const rimGlow = el('ellipse', { cx: 100, cy: 40, rx: 70, ry: 11, fill: 'none', stroke: '#e9fbff', 'stroke-width': 2.6, opacity: 0 }, wobble);
+  el('path', { d: 'M44,52 C46,96 58,122 76,136', fill: 'none', stroke: 'rgba(255,255,255,.35)', 'stroke-width': 3, 'stroke-linecap': 'round' }, wobble);
+  const dot = el('circle', { cx: 100, cy: 40, r: 6, fill: '#e9fbff', opacity: 0 }, svg);
+  return {
+    setFill(f){ const top = 150 - f*104; water.setAttribute('y', top); water.setAttribute('height', 150 - top);
+      /* 水面寬度：依 bowl 曲線近似 */ const w = f <= 0 ? 0 : 70 * Math.sqrt(Math.min(1, f*1.15)); surf.setAttribute('cy', top); surf.setAttribute('rx', w); },
+    show(amp, phase, reduced){
+      halo.setAttribute('opacity', (amp*.35).toFixed(3));
+      rimGlow.setAttribute('opacity', (amp*.95).toFixed(3));
+      if (!reduced && amp > .02){ const s = amp*.012*Math.sin(phase*2); wobble.setAttribute('transform', 'translate(100 40) scale('+(1+s)+' '+(1-s)+') translate(-100 -40)'); }
+      else wobble.removeAttribute('transform');
+    },
+    finger(x, y, on){ dot.setAttribute('cx', x); dot.setAttribute('cy', y); dot.setAttribute('opacity', on ? .55 : 0); }
+  };
+}
+
+/* ── 可畫圈的杯子控制器 ── */
+function rubbable(pad, opts){
+  const g = buildGlass(pad);
+  const st = { amp: 0, omega: 0, total: 0, last: null, down: false, fill: opts.fill || 0, f0: opts.f0, voice: null, phase: 0, kbd: 0 };
+  g.setFill(st.fill);
+  const ro = pad.parentNode.querySelector('.readout');
+  const hzEl = ro.querySelector('[data-hz]'), lapEl = ro.querySelector('[data-laps]'), meter = ro.querySelector('[data-meter]');
+  function freq(){ return pitchWithWater(st.f0, st.fill); }
+  function ensure(){ if (!st.voice){ st.voice = makeVoice(freq()); } }
+  function local(e){ const r = pad.getBoundingClientRect(); return { x: e.clientX - r.left - r.width/2, y: e.clientY - r.top - r.height*0.42, w: r.width, h: r.height, r }; }
+  pad.addEventListener('pointerdown', e => { ensure(); st.down = true; pad.setPointerCapture(e.pointerId); const p = local(e); st.last = { a: Math.atan2(p.y, p.x), t: e.timeStamp }; e.preventDefault(); });
+  pad.addEventListener('pointermove', e => {
+    const p = local(e);
+    g.finger((e.clientX - p.r.left) / p.w * 200, (e.clientY - p.r.top) / p.h * 260, st.down);
+    if (!st.down || !st.last) return;
+    if (Math.hypot(p.x, p.y) < p.w*0.06) return;
+    const a = Math.atan2(p.y, p.x), dt = Math.max(1, e.timeStamp - st.last.t) / 1000;
+    const d = angDelta(st.last.a, a);
+    st.omega = PK.lerp(st.omega, d / dt, .35);
+    st.total += Math.abs(d);
+    st.last = { a, t: e.timeStamp };
+  });
+  const up = () => { st.down = false; st.last = null; g.finger(0, 0, false); };
+  pad.addEventListener('pointerup', up); pad.addEventListener('pointercancel', up); pad.addEventListener('lostpointercapture', up);
+  pad.addEventListener('keydown', e => {
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === ' '){
+      ensure(); e.preventDefault(); st.kbd = .35; st.total += .55; st.omega = Math.max(st.omega, 7);
+    }
+  });
+  return {
+    st,
+    setFill(f){ st.fill = PK.clamp(f, 0, .85); g.setFill(st.fill); if (st.voice) st.voice.setF(freq()); },
+    laps(){ return lapsFrom(st.total); },
+    step(dt, reduced){
+      if (st.kbd > 0) st.kbd -= dt; else if (!st.down) st.omega *= Math.pow(.02, dt); else st.omega *= Math.pow(.25, dt);
+      const target = rubToAmp(st.omega);
+      st.amp += (target - st.amp) * Math.min(1, dt * (target > st.amp ? 5 : 2.2));
+      st.phase += dt * 40;
+      g.show(st.amp, st.phase, reduced);
+      if (st.voice) st.voice.setAmp(st.amp);
+      meter.style.transform = 'scaleX(' + st.amp.toFixed(3) + ')';
+      if (hzEl) hzEl.textContent = st.amp > .03 ? Math.round(freq()) : '—';
+      if (lapEl) lapEl.textContent = lapsFrom(st.total);
+      return st.amp;
+    }
+  };
+}
+
+const R = { v: PK.reduced() };
+PK.onMotionChange(m => { R.v = m; });
+
+const G1 = rubbable(document.getElementById('pad1'), { f0: 784 });
+const G2 = rubbable(document.getElementById('pad2'), { f0: 784, fill: 0 });
+const G3 = rubbable(document.getElementById('pad3'), { f0: 1568 });
+const fillEl = document.querySelector('#r2 [data-fill]');
+const whereEl = document.querySelector('#r3 [data-where]');
+
+function open(id){ const e = document.getElementById(id); if (e && !e.classList.contains('open')){ e.classList.add('open'); e.querySelectorAll('.rv').forEach(x => x.classList.add('in')); return true; } return false; }
+
+/* 實驗二：加水 */
+let poured = false, heardAfterPour = 0;
+function pour(d){
+  G2.setFill(G2.st.fill + d);
+  fillEl.textContent = Math.round(G2.st.fill / .85 * 100);
+  if (d > 0 && G2.st.fill > 0) poured = true;
+  document.getElementById('live2').textContent = '水位 ' + fillEl.textContent + '%，音高約 ' + Math.round(pitchWithWater(784, G2.st.fill)) + ' 赫';
+}
+document.getElementById('addW').addEventListener('click', () => pour(.17));
+document.getElementById('subW').addEventListener('click', () => pour(-.17));
+
+/* ── 轉軸 ── */
+const NOTES = [
+  { n: 'G', f: 392.00, c: '#4f7fe0' }, { n: 'A', f: 440.00, c: '#5b4bc4' }, { n: 'B', f: 493.88, c: '#9a52c9' },
+  { n: 'C', f: 523.25, c: '#d9443a' }, { n: 'D', f: 587.33, c: '#e98a2f' }, { n: 'E', f: 659.25, c: '#e8cf3c' },
+  { n: 'F♯', f: 739.99, c: '#f2f2ee' }, { n: 'G', f: 783.99, c: '#4f7fe0' }
+];
+const strip = document.getElementById('strip');
+const SW = 640, BW = SW / NOTES.length;
+el('rect', { x: 0, y: 103, width: SW, height: 4, rx: 2, fill: '#5a5d66' }, strip); /* 鐵軸用 rect，不用零面積 line */
+const bowls = NOTES.map((nt, i) => {
+  const cx = BW*i + BW/2, h = 82 - i*5.5, w = 34 - i*1.6;
+  const grp = el('g', {}, strip);
+  const glow = el('ellipse', { cx, cy: 105, rx: w+10, ry: h+8, fill: nt.c, opacity: 0 }, grp);
+  glow.style.filter = 'blur(10px)';
+  el('ellipse', { cx, cy: 105, rx: w, ry: h, fill: 'rgba(191,230,239,.07)', stroke: 'rgba(191,230,239,.38)', 'stroke-width': 1.2 }, grp);
+  const rimE = el('ellipse', { cx: cx - w + 6, cy: 105, rx: 6, ry: h, fill: 'none', stroke: nt.c, 'stroke-width': 3, opacity: .75 }, grp);
+  el('text', { x: cx, y: 200, 'text-anchor': 'middle', fill: '#8d8a84', 'font-size': 13, 'font-family': 'system-ui,sans-serif' }, grp).textContent = nt.n;
+  return { nt, glow, rimE, amp: 0, energy: 0, voice: null, lit: false };
+});
+let noteCount = 0, sDown = false, sLast = null;
+function sx(e){ const r = strip.getBoundingClientRect(), k = SW / Math.max(1, r.width); return { x: (e.clientX - r.left) * k, px: e.clientX * k, py: e.clientY * k, t: e.timeStamp }; }
+function bowlVoice(b){ if (!b.voice) b.voice = makeVoice(b.nt.f); }
+strip.addEventListener('pointerdown', e => { audio(); sDown = true; strip.setPointerCapture(e.pointerId); sLast = sx(e); e.preventDefault(); });
+strip.addEventListener('pointermove', e => {
+  if (!sDown || !sLast) return;
+  const p = sx(e), dt = Math.max(1, p.t - sLast.t) / 1000, v = Math.hypot(p.px - sLast.px, p.py - sLast.py) / dt;
+  const i = bowlAt(p.x, SW, NOTES.length);
+  if (i >= 0){ bowlVoice(bowls[i]); bowls[i].energy = Math.max(bowls[i].energy * .7, swipeToAmp(v)); }
+  sLast = p;
+});
+const sUp = () => { sDown = false; sLast = null; };
+strip.addEventListener('pointerup', sUp); strip.addEventListener('pointercancel', sUp); strip.addEventListener('lostpointercapture', sUp);
+strip.addEventListener('keydown', e => {
+  const k = '12345678'.indexOf(e.key);
+  if (k >= 0){ e.preventDefault(); const b = bowls[k]; bowlVoice(b); b.energy = 1; b.hold = .45; }
+});
+
+/* ── 病歷 ── */
+const caseEls = Array.from(document.querySelectorAll('.case'));
+let shown = 0;
+function updateCases(){
+  const k = casesFor(noteCount);
+  while (shown < k){
+    const c = caseEls[shown]; c.classList.add('on');
+    requestAnimationFrame(() => requestAnimationFrame(() => c.classList.add('in')));
+    shown++;
+    document.getElementById('dusk').style.opacity = (shown * .14).toFixed(2);
+    document.getElementById('live3').textContent = '病歷 ' + shown + ' 掉了出來。';
+    if (shown === caseEls.length) open('flipBtn');
+  }
+}
+document.getElementById('flipBtn').addEventListener('click', () => {
+  document.getElementById('dusk').style.opacity = 0;
+  open('back'); open('end');
+  PK.scrollTo(document.getElementById('back'));
+  PK.announce('病歷背面打開了。');
+});
+
+/* ── 主迴圈 ── */
+let s1open = false, s2done = false;
+let panT = 0;
+const saved = store.get('best', { laps: 0, notes: 0 });
+function frame(dt){
+  const reduced = R.v;
+  G1.step(dt, reduced);
+  const a2 = G2.step(dt, reduced);
+  const a3 = G3.step(dt, reduced);
+  if (!s1open && G1.laps() >= 3){ s1open = true; document.getElementById('h1').classList.add('gone'); open('s1more'); open('s2'); PK.announce('杯子唱起來了。下一段打開。'); }
+  if (poured && a2 > .25) heardAfterPour += dt;
+  if (!s2done && heardAfterPour > .8){ s2done = true; document.getElementById('h2').classList.add('gone'); open('s2more'); open('s3'); }
+  /* 轉軸 */
+  for (const b of bowls){
+    if (b.hold > 0) b.hold -= dt; else b.energy *= Math.pow(sDown ? .15 : .04, dt);
+    b.amp += (b.energy - b.amp) * Math.min(1, dt * (b.energy > b.amp ? 16 : 3));
+    if (b.voice) b.voice.setAmp(b.amp * .85);
+    b.glow.setAttribute('opacity', (b.amp * .7).toFixed(3));
+    b.rimE.setAttribute('opacity', (.75 + b.amp * .25).toFixed(3));
+    if (!b.lit && b.amp > .26){ b.lit = true; noteCount++; document.getElementById('notes').textContent = noteCount; updateCases(); }
+    else if (b.lit && b.amp < .12) b.lit = false;
+  }
+  /* 游移的聲像 */
+  if (G3.st.voice && G3.st.voice.pan){
+    panT += dt;
+    const p = Math.sin(panT * .9) * .6 + Math.sin(panT * 2.3 + 1) * .3;
+    G3.st.voice.pan.pan.value = PK.clamp(p, -1, 1);
+    whereEl.textContent = a3 > .05 ? whereWord(p) : '—';
+  } else if (a3 > .05) whereEl.textContent = '某處';
+  /* 結尾統計 */
+  const laps = G1.laps() + G2.laps() + G3.laps();
+  if (frame.lastLaps !== laps || frame.lastNotes !== noteCount){
+    frame.lastLaps = laps; frame.lastNotes = noteCount;
+    document.getElementById('tally').textContent = '今晚你畫了 ' + laps + ' 圈、奏了 ' + noteCount + ' 個音。';
+    if (laps > saved.laps || noteCount > saved.notes){ saved.laps = Math.max(saved.laps, laps); saved.notes = Math.max(saved.notes, noteCount); store.set('best', saved); }
+  }
+}
+PK.tick(frame);
+if (saved.laps > 0) document.getElementById('verdict').textContent = '照一七九九年的醫學，你大概得在房裡躺上一年。（上次你畫了 ' + saved.laps + ' 圈，看來恢復得不錯。）';
+</script>
+</body>
+</html>

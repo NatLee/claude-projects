@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>別把河堵住｜每日小專案</title>
+<meta name="description" content="公元前 256 年，蜀郡郡守的印交到你手上。四道題、一場洪水，看你能不能不築壩就馴服岷江。">
+<link rel="stylesheet" href="../../../assets/page-kit.css">
+<style>
+:root{
+  --pk-bg:#0e1416; --pk-ink:#e9e4d6; --pk-dim:#8d958f; --pk-accent:#d9a35b;
+  --pk-line:rgba(233,228,214,.13);
+  --water:#79bfd6; --water-deep:#2f6377; --sand:#cf9c5c; --seal:#c4493a; --jade:#7fb39a;
+  --paper:#151d20;
+}
+body{background:
+  radial-gradient(120% 70% at 50% -10%, #17262a 0%, transparent 60%),
+  var(--pk-bg);}
+.pk-hero h1{letter-spacing:.02em}
+.hero-kicker{font-size:13px;letter-spacing:.32em;color:var(--pk-dim);margin:0 0 26px}
+.hero-have{margin-top:34px;padding:16px 18px;border-left:2px solid var(--seal);color:var(--pk-dim);font-size:15px;line-height:2}
+.hero-have b{color:var(--pk-ink);font-weight:500}
+.cue{display:inline-block;margin-top:40px;font-size:13px;color:var(--pk-dim);letter-spacing:.2em;animation:bob 2.4s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(6px)}}
+
+/* 工地 */
+.site{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;max-width:980px;margin:0 auto;padding:0 22px;align-items:start}
+.mapbox{position:sticky;top:56px;width:100%;max-width:420px;justify-self:center;aspect-ratio:400/560;max-height:82vh;
+  background:var(--paper);border:1px solid var(--pk-line);border-radius:14px;overflow:hidden}
+.mapbox svg,.mapbox canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.mapbox canvas{pointer-events:none}
+.lyr{opacity:0;transition:opacity 1.1s ease}
+.lyr.on{opacity:1}
+.lbl{font-size:11px;fill:var(--pk-dim);letter-spacing:.08em;font-family:var(--pk-sans)}
+.lbl.big{font-size:13px;fill:var(--pk-ink)}
+.lbl.red{fill:var(--seal)}
+.fld{fill:var(--jade);opacity:.12;transition:opacity 1.2s ease}
+.fld.wet{opacity:.55}
+.fld.drown{fill:var(--water)}
+.compass{font-size:10px;fill:var(--pk-dim)}
+.ghost{opacity:0;transition:opacity .5s}
+.ghost.on{opacity:1}
+
+.panel{min-height:70vh;padding:8px 0 40px}
+.step-no{font-size:12px;letter-spacing:.3em;color:var(--pk-dim)}
+.q{font-family:var(--pk-serif);font-size:clamp(20px,4.6vw,26px);line-height:1.6;margin:10px 0 8px}
+.ctx{color:var(--pk-dim);font-size:15px;margin:0 0 20px}
+.opts{display:flex;flex-direction:column;gap:12px}
+.opt{appearance:none;text-align:left;font:inherit;font-size:16px;line-height:1.6;color:var(--pk-ink);cursor:pointer;
+  background:rgba(255,255,255,.03);border:1px solid var(--pk-line);border-radius:12px;padding:14px 16px 14px 46px;position:relative;
+  transition:border-color .25s,background .25s,transform .15s}
+.opt::before{content:attr(data-k);position:absolute;left:14px;top:14px;width:22px;height:22px;border-radius:50%;border:1px solid var(--pk-dim);
+  font-size:12px;line-height:20px;text-align:center;color:var(--pk-dim)}
+.opt:hover,.opt:focus-visible{border-color:var(--pk-accent);background:rgba(217,163,91,.07)}
+.opt:active{transform:scale(.99)}
+.opt.bad{border-color:var(--seal);opacity:.5;text-decoration:line-through;text-decoration-color:rgba(196,73,58,.6)}
+.opt:disabled{cursor:default}
+.res{min-height:3em;margin:18px 0 0;font-size:15.5px;line-height:1.95}
+.res.fail{color:#e7a397}
+.res .mk{display:inline-block;font-size:12px;letter-spacing:.2em;padding:1px 8px;border-radius:4px;margin-right:6px;vertical-align:2px}
+.res.fail .mk{background:rgba(196,73,58,.18);color:var(--seal)}
+.res.ok .mk{background:rgba(127,179,154,.18);color:var(--jade)}
+.next{margin-top:18px}
+.shake{animation:shake .45s}
+@keyframes shake{20%{transform:translateX(-6px)}40%{transform:translateX(5px)}60%{transform:translateX(-3px)}80%{transform:translateX(2px)}}
+
+.log{margin:34px 0 0;padding:14px 0 0;border-top:1px dashed var(--pk-line);font-size:13.5px;color:var(--pk-dim);list-style:none}
+.log li{padding:3px 0}
+.log li::before{content:"・";color:var(--pk-accent)}
+.log:empty{display:none}
+
+.meters{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:22px 0 6px}
+.meter{border:1px solid var(--pk-line);border-radius:12px;padding:12px 14px}
+.meter .k{font-size:12px;color:var(--pk-dim);letter-spacing:.1em}
+.meter .v{font-family:var(--pk-serif);font-size:30px;line-height:1.3;font-variant-numeric:tabular-nums}
+.meter .bar{height:4px;border-radius:2px;background:rgba(255,255,255,.08);overflow:hidden;margin-top:6px}
+.meter .bar i{display:block;height:100%;width:100%;transform-origin:left;transform:scaleX(0);transition:transform .4s ease}
+.meter.w .bar i{background:var(--water)} .meter.s .bar i{background:var(--sand)}
+.season{font-family:var(--pk-serif);font-size:18px;margin:26px 0 4px;color:var(--pk-accent)}
+
+.pk-foot.pk-wrap{margin-left:auto;margin-right:auto}
+.site{margin-bottom:12vh}
+/* 尾聲 */
+.ep{max-width:640px;margin:0 auto;padding:0 22px}
+.ep section{margin:22vh 0}
+.huge{font-family:var(--pk-serif);font-size:clamp(40px,11vw,76px);line-height:1.2;margin:0}
+.facts{display:flex;flex-wrap:wrap;gap:26px 40px;margin:28px 0 0}
+.facts div{min-width:120px}
+.facts b{display:block;font-family:var(--pk-serif);font-size:28px;font-weight:500;color:var(--pk-ink)}
+.facts span{font-size:13px;color:var(--pk-dim)}
+.stele{margin:40px auto 0;width:max-content;max-width:100%;padding:28px 30px;border:1px solid rgba(233,228,214,.25);border-radius:4px;
+  background:linear-gradient(180deg,#1b2427,#141b1d);display:flex;gap:22px;justify-content:center}
+.stele span{writing-mode:vertical-rl;font-family:var(--pk-serif);font-size:clamp(30px,8vw,46px);letter-spacing:.35em;color:#efe7d2;
+  text-shadow:0 1px 0 #000}
+.stele span i{font-style:normal;opacity:0;display:inline-block;transition:opacity .7s ease}
+.stele.in span i{opacity:1}
+.last{font-family:var(--pk-serif);font-size:clamp(22px,5.4vw,32px);line-height:1.7}
+.seal{display:inline-block;margin-top:24px;border:2px solid var(--seal);color:var(--seal);padding:6px 10px;font-family:var(--pk-serif);
+  font-size:18px;letter-spacing:.2em;transform:rotate(-4deg)}
+
+@media (max-width:760px){
+  .site{grid-template-columns:1fr;gap:18px;padding:0 16px}
+  .mapbox{position:sticky;top:44px;max-height:46vh;width:auto;height:46vh;justify-self:center}
+  .panel{min-height:auto}
+}
+@media (max-width:560px){ .meters{grid-template-columns:1fr 1fr} .meter .v{font-size:24px} }
+@media (prefers-reduced-motion: reduce){
+  .cue{animation:none}
+  .shake{animation:none}
+  .lyr,.fld,.stele span i{transition:none}
+}
+</style>
+</head>
+<body>
+<a class="pk-home" href="../../../index.html">← 回首頁</a>
+
+<header class="pk-hero">
+  <div class="pk-wrap">
+    <p class="hero-kicker rv">秦昭王末年・蜀郡</p>
+    <h1 class="rv">公元前二五六年前後，岷江每到夏天，就從山裡衝出來，把成都平原整片吞掉。</h1>
+    <p class="rv">郡守的印，今天交到你手上。</p>
+    <p class="hero-have rv">你有：<b>一條暴躁的江、一座擋路的山、竹籠、卵石、幾萬個人。</b><br>你缺：水泥、鋼筋、火藥。</p>
+    <span class="cue rv" aria-hidden="true">往下 ↓ 開工</span>
+  </div>
+</header>
+
+<div class="site" id="site">
+  <div class="mapbox" id="mapbox">
+    <svg id="map" viewBox="0 0 400 560" role="img" aria-label="岷江與工地示意地圖，隨你的決定逐步長出工程">
+      <!-- 平原田地 -->
+      <g id="fields"></g>
+      <!-- 山 -->
+      <path d="M0 330 L40 300 L70 318 L110 286 L150 330 L176 352 L190 400 L170 450 L120 470 L60 446 L0 452 Z" fill="#1d2a2c" stroke="#2c3d40"/>
+      <text class="lbl" x="44" y="360">玉壘山</text>
+      <path d="M260 0 L330 40 L400 20 L400 180 L340 150 L300 90 Z" fill="#1a2628" stroke="#2a393c"/>
+      <path d="M0 0 L120 0 L150 60 L120 140 L60 120 L0 160 Z" fill="#1a2628" stroke="#2a393c"/>
+      <text class="lbl" x="22" y="70">岷山</text>
+      <text class="compass" x="372" y="548">N↑</text>
+      <!-- 舊河道（未分流前）：整條江 -->
+      <path id="pMainBed" fill="none" stroke="var(--water-deep)" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
+      <path id="pOuterBed" fill="none" stroke="var(--water-deep)" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
+      <text class="lbl big" x="226" y="96">岷江</text>
+      <!-- 第一步：魚嘴＋內江上段 -->
+      <g id="L1" class="lyr">
+        <path id="pInnerTop" fill="none" stroke="var(--water-deep)" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M206 206 L222 236 L214 262 L200 238 Z" fill="#c9bd9f" stroke="#efe6cc" stroke-width="1"/>
+        <text class="lbl big" x="238" y="238">魚嘴</text>
+        <text class="lbl" x="128" y="268">內江</text>
+        <text class="lbl" x="292" y="330">外江</text>
+      </g>
+      <!-- 第二步：彎道環流 -->
+      <g id="L2" class="lyr">
+        <path d="M190 150 q-18 30 -2 50" fill="none" stroke="var(--water)" stroke-width="1.6" stroke-dasharray="3 3"/>
+        <path d="M184 196 l4 6 l3 -7" fill="none" stroke="var(--water)" stroke-width="1.6"/>
+        <path d="M226 150 q16 30 4 52" fill="none" stroke="var(--sand)" stroke-width="1.6" stroke-dasharray="3 3"/>
+        <path d="M226 198 l4 6 l3 -7" fill="none" stroke="var(--sand)" stroke-width="1.6"/>
+        <text class="lbl" x="92" y="168">凹岸・表層清水</text>
+        <text class="lbl" x="232" y="168">凸岸・底沙</text>
+      </g>
+      <!-- 第三步：寶瓶口＋內江下段 -->
+      <g id="L3" class="lyr">
+        <path id="pInnerLow" fill="none" stroke="var(--water-deep)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M116 398 L136 398 M114 428 L140 424" stroke="#efe6cc" stroke-width="1.5"/>
+        <text class="lbl big" x="150" y="425">寶瓶口</text>
+      </g>
+      <!-- 第四步：飛沙堰 -->
+      <g id="L4" class="lyr">
+        <path id="pSpillBed" fill="none" stroke="var(--water-deep)" stroke-width="8" stroke-linecap="round" opacity=".7"/>
+        <rect x="200" y="320" width="5" height="18" fill="#efe6cc"/>
+        <text class="lbl big" x="176" y="312">飛沙堰</text>
+      </g>
+      <!-- 失敗示意 -->
+      <g id="G0" class="ghost">
+        <rect x="170" y="128" width="70" height="8" fill="var(--seal)"/>
+        <path d="M180 60 Q205 120 232 60 L232 126 L180 126 Z" fill="var(--sand)" opacity=".7"/>
+        <text class="lbl red" x="250" y="135">高壩・淤滿</text>
+      </g>
+      <g id="G1" class="ghost">
+        <text class="lbl red" x="96" y="292">渠口年年被沙填平</text>
+      </g>
+      <g id="G2" class="ghost">
+        <path d="M146 380 Q100 380 60 440" fill="none" stroke="var(--seal)" stroke-width="2" stroke-dasharray="4 4"/>
+        <text class="lbl red" x="20" y="300">繞山：太長、太緩</text>
+      </g>
+      <g id="G3" class="ghost">
+        <path d="M150 330 q-10 -40 40 -60" fill="none" stroke="var(--seal)" stroke-width="2" stroke-dasharray="4 4"/>
+        <text class="lbl red" x="196" y="286">倒灌</text>
+      </g>
+      <text class="lbl" x="14" y="460">成都平原</text>
+    </svg>
+    <canvas id="cv" aria-hidden="true"></canvas>
+  </div>
+
+  <div class="panel" id="panel">
+    <div id="stage" aria-live="polite">
+      <p class="step-no" id="stepNo"></p>
+      <h2 class="q" id="q"></h2>
+      <p class="ctx" id="ctx"></p>
+      <div class="opts" id="opts"></div>
+      <p class="res" id="res"></p>
+      <div id="nextWrap"></div>
+    </div>
+    <div id="flood" hidden>
+      <p class="season" id="season">清明</p>
+      <p id="fText">冬天的歲修做完了。上游的臨時圍堰是一排排木架子——杩槎。堰工拿著斧頭，等你一聲令下。</p>
+      <button class="pk-btn" id="btnGo">砍倒杩槎，放水</button>
+      <div class="meters" aria-live="polite">
+        <div class="meter w"><div class="k">流進內江的水</div><div class="v" id="mW">—</div><div class="bar"><i id="bW"></i></div></div>
+        <div class="meter s"><div class="k">流進內江的沙</div><div class="v" id="mS">—</div><div class="bar"><i id="bS"></i></div></div>
+      </div>
+      <p class="ctx" id="fNote"></p>
+    </div>
+    <ol class="log" id="log" aria-label="工程日誌"></ol>
+  </div>
+</div>
+
+<div class="ep" id="ep" hidden>
+  <section class="rv">
+    <p class="huge">沒有壩。</p>
+    <p>一道削尖的魚嘴、一個燒出來的山口、一道矮到不像話的堰。古時候，它沒有一扇閘門要人守著開關：水量大了，它自己分；沙多了，它自己甩。江還是那條江，它被說服了。</p>
+  </section>
+  <section class="rv">
+    <div class="facts">
+      <div><b>2,200+</b><span>年，至今仍在供水</span></div>
+      <div><b>1194.5</b><span>萬畝灌區（2026，8 市 41 縣）</span></div>
+      <div><b>2000</b><span>年列入世界遺產</span></div>
+    </div>
+    <p style="margin-top:26px">它不靠蓋得多堅固活下來。竹籠會爛、卵石會被沖走——古時候的飛沙堰，就是一籠一籠石頭堆的。它能活兩千年，靠的是另一件事。</p>
+  </section>
+  <section class="rv">
+    <p>每年冬天斷流，堰工下到河床把沙淘掉。淘多深？相傳河底埋著石馬，挖到看見它為止。堰頂呢？不准加高。交接的時候，前人留下六個字：</p>
+    <div class="stele" id="stele" aria-label="深淘灘，低作堰">
+      <span><i>深</i><i>淘</i><i>灘</i></span>
+      <span><i>低</i><i>作</i><i>堰</i></span>
+    </div>
+  </section>
+  <section class="rv">
+    <p id="mine"></p>
+    <p class="last">兩千多年來，每一代接下這顆印的人，收到的都是同一張交接單。上面還有一句沒刻出來的：<br>別把河堵住。讓它自己分開。</p>
+    <span class="seal" aria-hidden="true">蜀郡守印</span>
+  </section>
+</div>
+
+<footer class="pk-foot pk-wrap">
+  資料來源：中國新聞網／央視新聞（2026）、聯合國教科文組織世界遺產名錄。比例動畫為示意。
+</footer>
+
+<script src="../../../assets/page-kit.js"></script>
+<script>
+'use strict';
+const LS = 'djy256.';
+const store = PK.store(LS);
+
+/* ───────── 純函式（node 斷言） ───────── */
+const SPLIT = {
+  dry:   { waterIn: 0.6, sandIn: 0.2, waterSpill: 0,    sandSpill: 0 },
+  flood: { waterIn: 0.4, sandIn: 0.2, waterSpill: 0.35, sandSpill: 0.7 }
+};
+/* r1 決定進內/外江，r2 決定內江裡的會不會從飛沙堰甩出去 */
+function routeOf(season, kind, r1, r2){
+  const p = SPLIT[season]; if(!p) throw new Error('season');
+  const inP = kind === 'sand' ? p.sandIn : p.waterIn;
+  if (r1 >= inP) return 'outer';
+  const sp = kind === 'sand' ? p.sandSpill : p.waterSpill;
+  return r2 < sp ? 'spill' : 'inner';
+}
+/* 「進內江」包含從飛沙堰甩回去的那些（它們先進了內江） */
+function shareIn(c){
+  const w = c.wIn + c.wSpill + c.wOut, s = c.sIn + c.sSpill + c.sOut;
+  return { water: w ? (c.wIn + c.wSpill) / w : 0, sand: s ? (c.sIn + c.sSpill) / s : 0 };
+}
+function expected(season){ const p = SPLIT[season]; return { water: p.waterIn, sand: p.sandIn }; }
+function frac(x){ return x - Math.floor(x); }
+function pct(x){ return Math.round(x * 100) + '%'; }
+/* 折線長度表與取點 */
+function polyTable(pts){
+  const L = [0];
+  for (let i = 1; i < pts.length; i++){
+    const dx = pts[i][0]-pts[i-1][0], dy = pts[i][1]-pts[i-1][1];
+    L.push(L[i-1] + Math.hypot(dx, dy));
+  }
+  return { pts, L, len: L[L.length-1] };
+}
+function pointAt(tb, s){
+  const { pts, L } = tb;
+  if (s <= 0) return pts[0];
+  if (s >= tb.len) return pts[pts.length-1];
+  let i = 1; while (L[i] < s) i++;
+  const k = (s - L[i-1]) / (L[i] - L[i-1] || 1);
+  return [pts[i-1][0] + (pts[i][0]-pts[i-1][0])*k, pts[i-1][1] + (pts[i][1]-pts[i-1][1])*k];
+}
+function dOf(pts){ return 'M' + pts.map(p => p[0] + ' ' + p[1]).join(' L'); }
+
+/* ───────── 河道幾何（SVG 與 canvas 共用） ───────── */
+const MAIN  = [[205,-10],[200,60],[212,140],[206,212]];
+const OUTER = [[206,212],[248,290],[282,390],[296,470],[300,570]];
+const INNER = [[206,212],[178,272],[162,326],[146,380],[128,412],[100,470],[66,570]];
+const SPILL = [[164,328],[262,330]];
+const ROUTES = {
+  outer: polyTable(MAIN.concat(OUTER.slice(1))),
+  inner: polyTable(MAIN.concat(INNER.slice(1))),
+  spill: polyTable(MAIN.concat(INNER.slice(1,3), SPILL.slice(1), OUTER.slice(2)))
+};
+
+if (typeof document !== 'undefined') (function(){
+  const $ = id => document.getElementById(id);
+  $('pMainBed').setAttribute('d', dOf(MAIN));
+  $('pOuterBed').setAttribute('d', dOf(OUTER));
+  $('pInnerTop').setAttribute('d', dOf(INNER.slice(0,4)));
+  $('pInnerLow').setAttribute('d', dOf(INNER.slice(3)));
+  $('pSpillBed').setAttribute('d', dOf([INNER[2]].concat(SPILL.slice(1))));
+
+  /* 田 */
+  const fg = $('fields'); const fields = [];
+  for (let r = 0; r < 5; r++) for (let c = 0; c < 6; c++){
+    const x = 8 + c*22 + (r%2)*8, y = 468 + r*18;
+    if (x > 180 - r*6) continue;
+    const el = document.createElementNS('http://www.w3.org/2000/svg','rect');
+    el.setAttribute('x', x); el.setAttribute('y', y); el.setAttribute('width', 18); el.setAttribute('height', 14); el.setAttribute('rx', 2);
+    el.setAttribute('class', 'fld'); fg.appendChild(el); fields.push(el);
+  }
+
+  /* ───────── 四道題 ───────── */
+  const STEPS = [
+    { q:'江要怎麼管？',
+      ctx:'夏天的水太多，冬天的水又不夠平原上的田用。你要兩件事一起解決。',
+      opts:[
+        { t:'築一道高壩，把整條江攔下來，想放多少就放多少。', ok:false, g:'G0',
+          r:'想像一下第五年：岷江從山裡帶出來的卵石和泥沙，一年年堆在壩後面，水庫越淤越淺。某個夏天，壩撐不住了——下游淹得比以前還慘。' },
+        { t:'在江心堆一條長堤，把江劈成兩條：一條灌田，一條洩洪。', ok:true, L:'L1',
+          r:'竹籠裝滿卵石，一籠一籠沉進江心。堤頭削尖，迎著水，像一張魚的嘴。東邊那條叫內江，通往平原；西邊那條叫外江，負責把多的水帶走。',
+          log:'在江心立魚嘴，一江分兩江' }
+      ]},
+    { q:'魚嘴要放在哪？',
+      ctx:'岷江出山的這一段，有筆直的河段，也有一個大彎。',
+      opts:[
+        { t:'放在河道轉彎的地方，讓內江開在凹岸那一側。', ok:true, L:'L2',
+          r:'彎道上，水會自己打轉：表層較清的水被甩向凹岸，貼著河底滾動的沙石被推向凸岸。內江吃到的是上層的水——沙大約只分到兩成，八成跟著外江走了。',
+          log:'借彎道環流：二八分沙' },
+        { t:'找一段筆直、水流平穩的河段，分得比較準。', ok:false, g:'G1',
+          r:'直的河段沒有環流，水和沙一起被平分。內江的渠口每年都被泥沙填平，幾萬人一整年都在挖沙。' }
+      ]},
+    { q:'玉壘山擋在內江前面。',
+      ctx:'平原在山的另一邊。這是戰國，你沒有火藥，鐵器也不夠硬。',
+      opts:[
+        { t:'繞過山腳，挖一條長渠過去。', ok:false, g:'G2',
+          r:'渠繞得太遠，坡度太緩，水走到一半就沒了力氣，到不了平原的高處。' },
+        { t:'在岩石上堆柴猛燒，燒紅了，潑冷水。', ok:true, L:'L3',
+          r:'熱脹冷縮，岩石一層層崩裂。相傳鑿了八年，山上開出一個口子，像瓶頸——寶瓶口。它也是一個不用人顧的水龍頭：口就這麼寬，再多的水也擠不進去。',
+          log:'火燒水激，鑿開寶瓶口' }
+      ]},
+    { q:'洪水季，寶瓶口吞不下的水怎麼辦？',
+      ctx:'內江的水被瓶頸擋住，會在口前越堆越高。',
+      opts:[
+        { t:'在內江邊做一道很矮的堰，滿出來的就讓它翻回外江。', ok:true, L:'L4',
+          r:'被寶瓶口頂回來的水在堰前打旋，旋渦把沙石甩過矮堰、丟回外江。所以它叫飛沙堰。水小的時候，它安安靜靜什麼都不做。',
+          log:'低作飛沙堰，多的水和沙自己翻出去' },
+        { t:'把內江兩岸築高、築牢，一滴都不讓它跑。', ok:false, g:'G3',
+          r:'水在寶瓶口前越堆越高，往上游倒灌回村子。你守住了每一滴水，也守住了每一粒沙——它們全堆在你的渠裡。' }
+      ]}
+  ];
+  let step = 0, wrong = 0; const wrongAt = [];
+  const logEl = $('log');
+
+  function renderStep(){
+    const S = STEPS[step];
+    $('stepNo').textContent = '第 ' + (step+1) + ' 道題／共 4 道';
+    $('q').textContent = S.q; $('ctx').textContent = S.ctx;
+    $('res').textContent = ''; $('res').className = 'res'; $('nextWrap').innerHTML = '';
+    const box = $('opts'); box.innerHTML = '';
+    S.opts.forEach((o, i) => {
+      const b = document.createElement('button');
+      b.className = 'opt'; b.type = 'button'; b.dataset.k = '甲乙'[i]; b.textContent = o.t;
+      b.addEventListener('click', () => choose(o, b));
+      box.appendChild(b);
+    });
+  }
+  function flash(gid){
+    const g = $(gid); g.classList.add('on');
+    setTimeout(() => g.classList.remove('on'), 3200);
+  }
+  function choose(o, b){
+    const res = $('res');
+    if (!o.ok){
+      wrong++; if (wrongAt.indexOf(step) < 0) wrongAt.push(step);
+      b.classList.add('bad'); b.disabled = true;
+      res.className = 'res fail'; res.innerHTML = '<span class="mk">行不通</span>' + o.r;
+      flash(o.g);
+      if (!PK.reduced()){ res.classList.remove('shake'); void res.getBoundingClientRect(); res.classList.add('shake'); }
+      return;
+    }
+    [...$('opts').children].forEach(x => x.disabled = true);
+    res.className = 'res ok'; res.innerHTML = '<span class="mk">成了</span>' + o.r;
+    $(o.L).classList.add('on');
+    const li = document.createElement('li'); li.textContent = o.log; logEl.appendChild(li);
+    const nb = document.createElement('button'); nb.className = 'pk-btn next'; nb.type = 'button';
+    nb.textContent = step < STEPS.length-1 ? '下一道題 →' : '工程完成，等汛期 →';
+    nb.addEventListener('click', () => {
+      step++;
+      if (step < STEPS.length){ renderStep(); $('q').focus({preventScroll:true}); }
+      else startFlood();
+    });
+    $('nextWrap').appendChild(nb); nb.focus({preventScroll:true});
+  }
+  $('q').tabIndex = -1;
+  renderStep();
+
+  /* ───────── 高潮：放水、洪水 ───────── */
+  const cv = $('cv'), ctx = cv.getContext('2d');
+  let geo = { w: 0, h: 0, dpr: 1 };
+  function layout(){
+    const r = $('mapbox').getBoundingClientRect();
+    if (r.width < 80) return;
+    geo = PK.fitCanvas(cv, r.height);
+  }
+  layout();
+  if (window.ResizeObserver) new ResizeObserver(layout).observe($('mapbox'));
+  else window.addEventListener('resize', layout);
+
+  let season = null, parts = [], acc = 0, tSeason = 0, phaseDone = false;
+  const counts = { dry: zero(), flood: zero() };
+  function zero(){ return { wIn:0, wOut:0, wSpill:0, sIn:0, sOut:0, sSpill:0 }; }
+  function tally(c, kind, route){
+    const k = (kind === 'sand' ? 's' : 'w') + (route === 'inner' ? 'In' : route === 'outer' ? 'Out' : 'Spill');
+    c[k]++;
+  }
+  function showMeters(sh){
+    $('mW').textContent = pct(sh.water); $('mS').textContent = pct(sh.sand);
+    $('bW').style.transform = 'scaleX(' + sh.water + ')'; $('bS').style.transform = 'scaleX(' + sh.sand + ')';
+  }
+  function wetFields(level){
+    fields.forEach((f, i) => f.classList.toggle('wet', i / fields.length < level));
+  }
+
+  function spawn(n){
+    for (let i = 0; i < n; i++){
+      const kind = Math.random() < (season === 'flood' ? 0.28 : 0.12) ? 'sand' : 'water';
+      const sq = seq[kind]++;   /* 低差異序列：比例穩定收斂，不靠運氣 */
+      const route = routeOf(season, kind, frac(sq * 0.6180339887 + 0.13), frac(sq * 0.7548776662 + 0.41));
+      tally(counts[season], kind, route);
+      parts.push({ kind, tb: ROUTES[route], s: Math.random()*6, v: (season === 'flood' ? 95 : 60) * (0.75 + Math.random()*0.5) * (kind === 'sand' ? 0.8 : 1), j: (Math.random()-0.5)*7 });
+    }
+  }
+  const seq = { water: 0, sand: 0 };
+  let meterT = 0;
+  function frame(dt){
+    if (!season) return;
+    tSeason += dt; acc += dt * (season === 'flood' ? 90 : 34);
+    const n = Math.floor(acc); acc -= n; if (parts.length < 900) spawn(n);
+    const { w, h, dpr } = geo; if (!w) return;
+    const sc = w / 400;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    for (let i = parts.length - 1; i >= 0; i--){
+      const p = parts[i]; p.s += p.v * dt;
+      if (p.s >= p.tb.len){ parts.splice(i, 1); continue; }
+      const q = pointAt(p.tb, p.s);
+      ctx.globalAlpha = p.kind === 'sand' ? 0.95 : 0.75;
+      ctx.fillStyle = p.kind === 'sand' ? '#cf9c5c' : '#9fd6e8';
+      ctx.beginPath(); ctx.arc((q[0] + p.j*0.5) * sc, q[1] * sc, (p.kind === 'sand' ? 2.1 : 1.5) * sc, 0, 6.283); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    meterT += dt;
+    if (meterT > 0.25){ meterT = 0; showMeters(shareIn(counts[season])); }
+    if (!phaseDone && tSeason > (season === 'dry' ? 5 : 6.5)){ phaseDone = true; endPhase(); }
+  }
+
+  function startFlood(){
+    $('stage').hidden = true; $('flood').hidden = false;
+    $('btnGo').focus({preventScroll:true});
+    PK.scrollTo($('site'));
+  }
+  $('btnGo').addEventListener('click', () => {
+    const b = $('btnGo');
+    if (season === null) runSeason('dry');
+    else if (season === 'dry') runSeason('flood');
+    b.disabled = true;
+  });
+  function runSeason(s){
+    season = s; tSeason = 0; phaseDone = false; acc = 0; seq.water = 0; seq.sand = 0;
+    $('fNote').textContent = '';
+    if (s === 'dry'){
+      $('fText').textContent = '杩槎倒下。春天水少，田正等著插秧——看看魚嘴怎麼分。';
+      PK.announce('放水了，枯水期');
+    } else {
+      $('season').textContent = '七月';
+      $('fText').textContent = '上游連下了三天雨，江水暴漲成平常的好幾倍。沒有閘門可關。你只能看。';
+      PK.announce('洪水來了');
+    }
+    if (PK.reduced()){ showMeters(expected(s)); endPhase(); return; }
+    PK.tick(frame);
+  }
+  function endPhase(){
+    const sh = PK.reduced() ? expected(season) : shareIn(counts[season]);
+    showMeters(sh);
+    if (season === 'dry'){
+      wetFields(1);
+      $('fNote').innerHTML = '水少的時候，約 <b>六成</b> 的水轉進內江，沙只分到兩成。田全濕了。';
+      setTimeout(() => {
+        $('btnGo').textContent = '讓洪水來'; $('btnGo').disabled = false;
+        $('season').textContent = '幾個月後';
+        $('fText').textContent = '春耕順利。可是岷江真正的脾氣在夏天。';
+        PK.announce('枯水期分水完成，可以讓洪水來了');
+      }, PK.reduced() ? 0 : 900);
+    } else {
+      $('fNote').innerHTML = '同一道魚嘴，水一大，比例自己翻過來：只剩約 <b>四成</b> 進內江，六成被推去外江；進了內江的多餘水和沙，再被飛沙堰甩出去一次。平原上的田——一塊都沒淹。';
+      PK.announce('洪水期分水完成：進內江的水約四成，田沒有淹');
+      const ep = $('ep'); ep.hidden = false;
+      store.set('runs', (store.get('runs', 0) || 0) + 1);
+      const names = ['築壩','直河段','繞山','加高堤'];
+      $('mine').textContent = wrong
+        ? '你在路上想過「' + wrongAt.map(i => names[i]).join('」「') + '」。別難過——把它攔住，本來就是人最先想到的辦法。'
+        : '四道題，你一次都沒有想去攔它。';
+      setTimeout(() => { const c = document.createElement('button'); c.className='pk-btn'; c.type='button'; c.textContent='往下看它後來怎麼了 ↓';
+        c.addEventListener('click', () => PK.scrollTo(ep)); $('flood').appendChild(c); c.focus({preventScroll:true}); }, PK.reduced() ? 0 : 1200);
+    }
+  }
+  PK.onMotionChange(r => { if (r){ PK.untick(frame); parts = []; ctx.clearRect(0,0,cv.width,cv.height); if (season && !phaseDone){ phaseDone = true; endPhase(); } } else if (season) PK.tick(frame); });
+
+  /* 碑文逐字 */
+  const stele = $('stele');
+  if ('IntersectionObserver' in window){
+    new IntersectionObserver((es, o) => es.forEach(e => {
+      if (!e.isIntersecting) return; o.disconnect();
+      const is = stele.querySelectorAll('i');
+      is.forEach((el, k) => el.style.transitionDelay = (PK.reduced() ? 0 : k * 0.35) + 's');
+      stele.classList.add('in');
+    }), { threshold: .6 }).observe(stele);
+  } else stele.classList.add('in');
+
+  PK.reveal();
+})();
+
+if (typeof module !== 'undefined') module.exports = { routeOf, shareIn, expected, polyTable, pointAt, SPLIT, ROUTES, pct };
+</script>
+</body>
+</html>

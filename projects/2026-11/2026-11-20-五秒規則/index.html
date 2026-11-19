@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>我撿得比細菌快｜每日小專案</title>
+<meta name="description" content="凌晨一點，西瓜掉到地上，你半秒就撿起來。2016 年有人把食物摔了 2,560 次，算出那半秒裡搬了多少細菌。">
+<link rel="stylesheet" href="../../../assets/page-kit.css">
+<style>
+:root{
+  --pk-bg:#0a0e13; --pk-ink:#e7edf1; --pk-dim:#7f8c96; --pk-accent:#ff5d72;
+  --fridge:#cfe6ff; --germ:#a6ff8f; --rind:#3aa65a;
+}
+body{background:
+  radial-gradient(120% 60% at 85% -10%, rgba(207,230,255,.10), transparent 60%),
+  var(--pk-bg);}
+.pk-hero{flex-direction:column;justify-content:center;padding:80px 0 40px}
+.pk-hero .pk-wrap{width:100%}
+.kicker{font-size:12px;letter-spacing:.28em;color:var(--pk-dim);margin:0 0 18px}
+.lede{font-size:17px;color:#c6d0d7;margin:0 0 6px}
+.beat{margin:96px 0}
+.beat h2{font-family:var(--pk-serif);font-weight:600;font-size:clamp(22px,5vw,30px);line-height:1.5;margin:0 0 18px}
+.beat p{margin:0 0 16px}
+.dim{color:var(--pk-dim)}
+.big{font-family:var(--pk-serif);font-size:clamp(46px,13vw,84px);line-height:1;font-variant-numeric:tabular-nums;color:var(--fridge);margin:18px 0 8px;letter-spacing:-.02em}
+.big small{font-size:.32em;color:var(--pk-dim);margin-left:.25em;letter-spacing:.1em}
+.round{font-size:12px;letter-spacing:.3em;color:var(--pk-accent);margin:0 0 10px}
+[hidden]{display:none!important}
+footer.pk-foot{margin-left:auto;margin-right:auto}
+
+/* ── 舞台：廚房一角 ── */
+.stage{position:relative;height:260px;margin:26px 0 18px;border-radius:18px;overflow:hidden;
+  background:linear-gradient(#0f151c,#141c25 58%,#0e1318 58.2%);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
+.stage::before{content:"";position:absolute;right:-30px;top:-40px;width:200px;height:220px;border-radius:50%;
+  background:radial-gradient(closest-side,rgba(207,230,255,.22),transparent);pointer-events:none}
+.floor{position:absolute;left:0;right:0;bottom:0;height:42%;transform-origin:50% 0;}
+.floor.tile{background:
+  linear-gradient(90deg,rgba(0,0,0,.35) 2px,transparent 2px) 0 0/44px 44px,
+  linear-gradient(rgba(0,0,0,.35) 2px,transparent 2px) 0 0/44px 44px,
+  linear-gradient(#aab4bc,#7f8a93)}
+.floor.steel{background:
+  repeating-linear-gradient(90deg,rgba(255,255,255,.05) 0 1px,transparent 1px 4px),
+  linear-gradient(100deg,#6f7980,#c6ced3 38%,#79838a 62%,#aeb7bd)}
+.floor.carpet{background:
+  radial-gradient(circle at 25% 30%,rgba(0,0,0,.35) 1.2px,transparent 1.6px) 0 0/6px 6px,
+  radial-gradient(circle at 75% 70%,rgba(255,255,255,.12) 1px,transparent 1.5px) 0 0/5px 5px,
+  linear-gradient(#7a5a44,#5a4031)}
+.floorlbl{position:absolute;right:12px;bottom:8px;font-size:11px;letter-spacing:.2em;color:rgba(255,255,255,.7);
+  background:rgba(0,0,0,.35);padding:2px 8px;border-radius:999px}
+.food{position:absolute;left:50%;bottom:34px;width:120px;margin-left:-60px;
+  transform:translateY(-150px) rotate(-8deg);transition:transform .46s cubic-bezier(.55,0,1,.45)}
+.food.down{transform:translateY(0) rotate(0)}
+.food.up{transform:translateY(-120px) rotate(4deg);transition:transform .5s cubic-bezier(.2,.8,.3,1)}
+.food svg{display:block;width:100%;height:auto;overflow:visible}
+.shadow{position:absolute;left:50%;bottom:26px;width:110px;height:14px;margin-left:-55px;border-radius:50%;
+  background:rgba(0,0,0,.45);transform:scaleX(.45);opacity:.3;transition:transform .46s,opacity .46s}
+.stage.landed .shadow{transform:none;opacity:.8}
+.germs{position:absolute;inset:0;pointer-events:none}
+.germs i{position:absolute;width:5px;height:5px;border-radius:50%;background:var(--germ);
+  box-shadow:0 0 6px rgba(166,255,143,.8);opacity:0;transition:transform .7s cubic-bezier(.2,.8,.3,1),opacity .4s}
+.stage.lit .germs i{opacity:.85}
+.germs i{z-index:1}
+.food{z-index:2}
+.stage .germs i.on{opacity:1;z-index:3}
+.stage.lifted .germs i.on{translate:0 -120px}
+.germs i{transition-property:transform,opacity,translate}
+.splat{position:absolute;left:50%;bottom:30px;width:150px;height:30px;margin-left:-75px;border-radius:50%;
+  background:radial-gradient(closest-side,rgba(166,255,143,.0),transparent);opacity:0;transform:scale(.4);transition:transform .35s,opacity .5s}
+.stage.landed .splat{opacity:1;transform:none;background:radial-gradient(closest-side,rgba(255,255,255,.18),transparent)}
+
+/* ── 按鈕 ── */
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.grab{font-size:18px;padding:16px 34px;background:var(--pk-accent);color:#160408;border-color:var(--pk-accent);font-weight:700}
+.grab:hover{background:#ff8494}
+.grab.armed{animation:pulse 1s ease-in-out infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 10px rgba(255,93,114,.0),0 0 0 4px rgba(255,93,114,.35)}}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}
+.chip{appearance:none;font:inherit;font-size:14px;cursor:pointer;color:var(--pk-ink);background:rgba(255,255,255,.04);
+  border:1px solid var(--pk-line);border-radius:999px;padding:8px 14px;transition:background .2s,border-color .2s,transform .12s}
+.chip:hover{border-color:rgba(255,255,255,.35)}
+.chip[aria-pressed="true"]{background:rgba(255,93,114,.16);border-color:var(--pk-accent)}
+.chip:active{transform:translateY(1px)}
+.chip:disabled{opacity:.4;cursor:default}
+.lbl{font-size:12px;letter-spacing:.2em;color:var(--pk-dim);margin:18px 0 8px}
+
+/* ── 儀表：對數刻度 ── */
+.meter{margin:14px 0 6px}
+.bar{position:relative;height:12px;border-radius:999px;background:rgba(255,255,255,.07);overflow:hidden}
+.bar i{position:absolute;left:0;top:0;bottom:0;width:100%;border-radius:999px;transform-origin:0 50%;transform:scaleX(0);
+  background:linear-gradient(90deg,#2f6f3a,var(--germ));transition:transform .5s cubic-bezier(.2,.8,.3,1)}
+.bar.live i{transition:none}
+.ticks{display:flex;justify-content:space-between;font-size:10.5px;color:var(--pk-dim);margin-top:4px;font-variant-numeric:tabular-nums}
+.read{display:flex;gap:18px;align-items:baseline;flex-wrap:wrap;margin-top:8px;font-variant-numeric:tabular-nums}
+.read b{font-size:26px;color:var(--germ);font-family:var(--pk-serif)}
+.read span{color:#c6d0d7}
+.clock{font-variant-numeric:tabular-nums;color:var(--fridge);font-size:15px;min-width:5em}
+
+/* ── 紀錄 ── */
+.log{list-style:none;padding:0;margin:18px 0 0;font-size:14px}
+.log li{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:9px 0;border-top:1px solid var(--pk-line)}
+.log li em{font-style:normal;color:var(--germ);font-variant-numeric:tabular-nums}
+.log li small{grid-column:1/-1;color:var(--pk-dim);font-size:12.5px}
+
+/* ── 對決 ── */
+.duel{margin:26px 0;display:grid;gap:18px}
+.side{padding:16px 18px;border-radius:14px;background:rgba(255,255,255,.035);border:1px solid var(--pk-line)}
+.side h3{margin:0 0 4px;font-size:15px;font-weight:600}
+.side .sec{color:var(--fridge);font-variant-numeric:tabular-nums}
+.verdict{font-family:var(--pk-serif);font-size:clamp(22px,5.4vw,32px);line-height:1.5;margin:28px 0 0}
+.verdict b{color:var(--germ)}
+blockquote{margin:28px 0;padding:0 0 0 18px;border-left:2px solid var(--germ);font-family:var(--pk-serif);font-size:19px;line-height:1.8}
+blockquote cite{display:block;font-style:normal;font-size:13px;color:var(--pk-dim);margin-top:6px;font-family:var(--pk-sans)}
+.coda{font-family:var(--pk-serif);font-size:clamp(26px,7vw,44px);line-height:1.45;margin:40px 0 20px}
+.fridge-off{transition:opacity 1.6s}
+body.dark::after{content:"";position:fixed;inset:0;background:#000;opacity:.35;pointer-events:none;transition:opacity 2s}
+
+@media (max-width:560px){ .stage{height:230px} .grab{width:100%} }
+@media (prefers-reduced-motion: reduce){
+  .food,.food.up,.shadow,.germs i,.splat,.bar i{transition:none!important}
+  .grab.armed{animation:none}
+}
+</style>
+</head>
+<body>
+<a class="pk-home" href="../../../index.html">← 回首頁</a>
+
+<header class="pk-hero" id="top">
+  <div class="pk-wrap">
+    <p class="kicker rv">凌晨 01:12 · 廚房</p>
+    <h1 class="rv">冰箱的燈，是整間廚房唯一的光。</h1>
+    <p class="lede rv">你切好最後一片西瓜，轉身——</p>
+
+    <div class="stage rv" id="st1" aria-hidden="true"></div>
+
+    <div class="row rv">
+      <button class="pk-btn" id="bite" type="button">咬一口</button>
+      <button class="pk-btn grab" id="grab1" type="button" hidden aria-label="撿起來（也可按空白鍵）">撿起來！</button>
+    </div>
+    <div id="r1" hidden aria-live="polite">
+      <p class="big"><span id="r1sec">0.00</span><small>秒</small></p>
+      <p id="r1line"></p>
+      <p class="dim">你吹了吹，正要放進嘴裡——</p>
+      <p><button class="pk-btn" id="wait" type="button">等一下。</button></p>
+    </div>
+  </div>
+</header>
+
+<main class="pk-wrap">
+
+  <section class="beat" id="ch1" hidden>
+    <p class="round">插曲 · 這條規則從哪來</p>
+    <h2>2003 年夏天，一個高中生把餅乾丟到磁磚上。</h2>
+    <p>她叫吉莉安・克拉克，在伊利諾大學的實驗室當實習生。她先做問卷：<b>56%</b> 的男性、<b>70%</b> 的女性聽過「掉地上五秒內撿起來就沒事」。</p>
+    <p>然後她把大腸桿菌抹上磁磚，把食物丟上去。不到五秒，食物就沾上了。隔年，這份作業替她拿下搞笑諾貝爾獎的公共衛生獎。</p>
+    <p>2007 年，克萊姆森大學的團隊把沙門氏菌留在乾燥的地板上——二十八天後牠們還活著。麵包和香腸碰上去，五秒內就帶走一批。</p>
+    <p>但把「秒」一格一格拆開來量的，要等到 2016 年。</p>
+    <p>羅格斯大學的唐納・沙夫納和羅賓・米蘭達準備了四種食物、四種地面、四種接觸時間：不到一秒、五秒、三十秒、五分鐘。每次從 12.5 公分高放手。一共摔了 <b>2,560</b> 次。</p>
+    <p class="dim">地上抹的是一種無害、但附著習性很像沙門氏菌的細菌。每塊地面，大約一千萬隻。</p>
+    <p>所以，你那片西瓜呢？</p>
+    <p><button class="pk-btn" id="check1" type="button">把燈打開，看看地板</button></p>
+    <div id="r1b" hidden>
+      <div class="meter" id="m1"></div>
+      <p id="r1verdict"></p>
+      <p>西瓜是論文裡最慘的食物。水分活性 0.99，幾乎是一塊會走路的水。而且它的數字<b>幾乎不隨秒數變</b>：不到一秒和五分鐘，差不了多少。你撿得再快，該搬的早就搬完了。</p>
+      <p>那麼，秒數到底有沒有用？</p>
+      <p><button class="pk-btn" id="go2" type="button">再掉一次，這次換你挑</button></p>
+    </div>
+  </section>
+
+  <section class="beat" id="ch2" hidden>
+    <p class="round">第二回合 · 你挑</p>
+    <h2>這一回合，秒數攤開給你看。</h2>
+    <p>挑一樣食物、一塊地。放手之後，綠色的光會開始爬。什麼時候撿，你說了算。</p>
+    <p class="lbl" id="lf">掉什麼</p>
+    <div class="chips" id="foods" role="group" aria-labelledby="lf"></div>
+    <p class="lbl" id="lg">掉在哪</p>
+    <div class="chips" id="floors" role="group" aria-labelledby="lg"></div>
+    <div class="stage" id="st2" aria-hidden="true"></div>
+    <div class="row">
+      <button class="pk-btn" id="drop2" type="button">放手</button>
+      <button class="pk-btn grab" id="grab2" type="button" hidden aria-label="撿起來（也可按空白鍵）">撿起來</button>
+      <span class="clock" id="clk2" aria-hidden="true"></span>
+    </div>
+    <div class="meter" id="m2"></div>
+    <p id="note2" class="dim" aria-live="polite"></p>
+    <ul class="log" id="log" aria-label="你的掉落紀錄"></ul>
+    <div id="to3" hidden>
+      <p>你大概發現了：秒數會推它，但推得很慢。真正決定數字的，是另外兩樣東西。</p>
+      <p><button class="pk-btn" id="go3" type="button">最後一回合</button></p>
+    </div>
+  </section>
+
+  <section class="beat" id="ch3" hidden>
+    <p class="round">最後一回合 · 忍住</p>
+    <h2>這次反過來：不准快。</h2>
+    <p>軟糖，掉在地毯上。<b>不看錶</b>，在心裡數三十秒，覺得到了再撿。</p>
+    <div class="stage" id="st3" aria-hidden="true"></div>
+    <div class="row">
+      <button class="pk-btn" id="drop3" type="button">放手，開始數</button>
+      <button class="pk-btn grab" id="grab3" type="button" hidden aria-label="數到三十了，撿起來（也可按空白鍵）">數到了，撿</button>
+    </div>
+    <p id="counting" class="dim" hidden>……一、二、三……（這裡不給你看秒數）</p>
+    <div id="r3" hidden aria-live="polite">
+      <p>你心裡的三十秒，實際上是 <b id="r3sec"></b> 秒。</p>
+      <div class="duel">
+        <div class="side">
+          <h3>第一回合 · 西瓜 × 磁磚</h3>
+          <p class="sec" id="d1t"></p>
+          <div class="meter" id="md1"></div>
+        </div>
+        <div class="side">
+          <h3>最後一回合 · 軟糖 × 地毯</h3>
+          <p class="sec" id="d3t"></p>
+          <div class="meter" id="md3"></div>
+        </div>
+      </div>
+      <p class="verdict" id="verdict"></p>
+    </div>
+  </section>
+
+  <section class="beat" id="end" hidden>
+    <p>地毯很粗，軟糖碰到的只有毛尖。軟糖很乾，水分活性 0.72，細菌爬不上去。西瓜又平又濕，一落地就整面貼住。</p>
+    <blockquote>「細菌沒有腳。牠們跟著水走——食物越濕，風險越高。」<cite>唐納・沙夫納，羅格斯大學</cite></blockquote>
+    <p>論文的原話是：有些轉移「瞬間」就發生，不到一秒。時間越長確實越多，但食物和地面的性質，<b>同樣重要，甚至更重要</b>。</p>
+    <p class="coda">五秒規則數錯了單位。<br>該數的不是秒，是濕。</p>
+    <p class="dim" id="tally"></p>
+    <p>冰箱的燈還亮著。地上那片西瓜——你還吃嗎？</p>
+    <div class="row">
+      <button class="pk-btn" id="again" type="button">再掉一次</button>
+      <button class="pk-btn" id="lightsoff" type="button">不吃了，關燈</button>
+    </div>
+  </section>
+
+</main>
+
+<footer class="pk-foot pk-wrap">
+  資料來源：Miranda &amp; Schaffner, <i>Applied and Environmental Microbiology</i> (2016)；Rutgers University；Dawson et al., <i>J. Appl. Microbiol.</i> (2007)。轉移率依論文區間內插，示意用。
+</footer>
+
+<script src="../../../assets/page-kit.js"></script>
+<script src="model.js"></script>
+<script>
+'use strict';
+const LS = 'pick5s.';
+const store = PK.store(LS);
+const $ = (s) => document.querySelector(s);
+PK.reveal();
+
+const FOODS = {
+  watermelon: { name: '西瓜', svg: '<svg viewBox="0 0 120 64"><path d="M6 10 Q60 78 114 10 Z" fill="#ff4d63"/><path d="M6 10 Q60 78 114 10" fill="none" stroke="#2f8f4c" stroke-width="7" stroke-linecap="round"/><path d="M12 13 Q60 66 108 13" fill="none" stroke="#d9f5c8" stroke-width="2"/><g fill="#1b1012"><ellipse cx="40" cy="22" rx="2.2" ry="3.4"/><ellipse cx="60" cy="30" rx="2.2" ry="3.4"/><ellipse cx="80" cy="22" rx="2.2" ry="3.4"/><ellipse cx="52" cy="17" rx="2" ry="3"/><ellipse cx="70" cy="17" rx="2" ry="3"/></g></svg>' },
+  bread: { name: '白吐司', svg: '<svg viewBox="0 0 120 64"><rect x="14" y="6" width="92" height="52" rx="12" fill="#f4e3c1"/><rect x="14" y="6" width="92" height="52" rx="12" fill="none" stroke="#e2c595" stroke-width="3"/><g fill="#e6d2a8"><circle cx="40" cy="24" r="1.6"/><circle cx="70" cy="38" r="1.6"/><circle cx="86" cy="20" r="1.4"/><circle cx="54" cy="44" r="1.3"/></g></svg>' },
+  butter: { name: '奶油吐司', svg: '<svg viewBox="0 0 120 64"><rect x="14" y="6" width="92" height="52" rx="12" fill="#f4e3c1"/><rect x="14" y="6" width="92" height="52" rx="12" fill="none" stroke="#e2c595" stroke-width="3"/><path d="M34 18 Q60 10 86 20 Q92 34 80 44 Q56 50 38 42 Q28 30 34 18 Z" fill="#ffe27a" opacity=".92"/><path d="M44 22 Q58 18 70 22" fill="none" stroke="#fff6c9" stroke-width="2.5" stroke-linecap="round"/></svg>' },
+  gummy: { name: '草莓軟糖', svg: '<svg viewBox="0 0 120 64"><path d="M60 60 C30 50 32 18 46 14 C52 12 56 15 60 18 C64 15 68 12 74 14 C88 18 90 50 60 60 Z" fill="#e8324a"/><path d="M48 12 L60 4 L72 12 L60 17 Z" fill="#48b35d"/><g fill="#ffd0d7"><circle cx="50" cy="30" r="1.4"/><circle cx="66" cy="27" r="1.4"/><circle cx="58" cy="41" r="1.4"/><circle cx="72" cy="40" r="1.4"/></g><path d="M46 22 Q52 18 56 24" fill="none" stroke="#ff9aa8" stroke-width="2.5" stroke-linecap="round"/></svg>' }
+};
+const FLOORS = { tile: '磁磚', steel: '不鏽鋼', carpet: '地毯' };
+const NOTES = {
+  watermelon: '西瓜：最濕的食物；在硬地上一落地就整面貼住，秒數幾乎推不動它。',
+  bread: '白吐司：剛落地時沾得少，在硬地上躺越久爬得越多。',
+  butter: '奶油吐司：抹了油反而比白吐司少一些——油不是水。',
+  gummy: '軟糖：乾、黏、表面有紋路，論文裡最乾淨的食物。'
+};
+const FLOOR_NOTES = { tile: '磁磚光滑、接觸面大。', steel: '不鏽鋼最平，接觸面幾乎全滿。', carpet: '地毯很粗，食物只碰到毛尖。' };
+const N = 48;
+/* 固定亂數（相鄰 i 也會散開，不像 FNV 對尾字元變化太小） */
+const rnd = (i, s) => { const x = Math.sin(i * 127.1 + s * 311.7) * 43758.5453; return x - Math.floor(x); };
+
+/* ── 舞台 ── */
+function Stage(el, food, floor) {
+  el.innerHTML = '<div class="floor"></div><span class="floorlbl"></span><div class="splat"></div><div class="shadow"></div><div class="germs"></div><div class="food"></div>';
+  const g = el.querySelector('.germs'), dots = [];
+  for (let i = 0; i < N; i++) {
+    const d = document.createElement('i');
+    const ox = (rnd(i, 1) - .5) * 240, by = 8 + rnd(i, 2) * 70;
+    d.style.left = 'calc(50% + ' + ox.toFixed(1) + 'px)';
+    d.style.bottom = by.toFixed(1) + 'px';
+    /* 終點：落地後食物的範圍（距底 42–78px、水平 ±36px） */
+    d.dataset.tx = (-ox * .7).toFixed(1);
+    d.dataset.ty = (by - (42 + rnd(i, 3) * 36)).toFixed(1);
+    g.appendChild(d); dots.push(d);
+  }
+  const api = {
+    el, food: null, floor: null,
+    set(fd, fl) {
+      api.food = fd; api.floor = fl;
+      el.querySelector('.food').innerHTML = FOODS[fd].svg;
+      el.querySelector('.floor').className = 'floor ' + fl;
+      el.querySelector('.floorlbl').textContent = FLOORS[fl];
+    },
+    reset() { el.classList.remove('landed', 'lit', 'lifted'); el.querySelector('.food').className = 'food'; api.germs(0, true); },
+    drop(cb) {
+      const f = el.querySelector('.food');
+      f.className = 'food';
+      void f.getBoundingClientRect();
+      requestAnimationFrame(() => {
+        f.classList.add('down');
+        setTimeout(() => { el.classList.add('landed'); cb && cb(); }, PK.reduced() ? 0 : 470);
+      });
+    },
+    lift() { el.querySelector('.food').className = 'food up'; el.classList.add('lifted'); },
+    /* k 顆細菌搬上食物（食物落地時座標） */
+    germs(k, instant) {
+      dots.forEach((d, i) => {
+        const on = i < k;
+        if (instant) d.style.transition = 'none';
+        d.classList.toggle('on', on);
+        d.style.transform = on ? 'translate(' + d.dataset.tx + 'px,' + d.dataset.ty + 'px)' : '';
+        if (instant) { void d.offsetWidth; d.style.transition = ''; }
+      });
+    },
+    light(on) { el.classList.toggle('lit', on); }
+  };
+  api.set(food, floor);
+  return api;
+}
+
+/* ── 儀表 ── */
+function Meter(el) {
+  el.innerHTML = '<div class="bar"><i></i></div><div class="ticks"><span>0.01%</span><span>0.1%</span><span>1%</span><span>10%</span><span>100%</span></div><div class="read"><b>—</b><span></span></div>';
+  const bar = el.querySelector('.bar'), fill = el.querySelector('.bar i'), b = el.querySelector('b'), s = el.querySelector('.read span');
+  return {
+    show(p, live) {
+      bar.classList.toggle('live', !!live);
+      fill.style.transform = 'scaleX(' + M5.logPos(p).toFixed(4) + ')';
+      b.textContent = M5.fmtPct(p);
+      s.textContent = '約 ' + M5.fmtCount(p) + ' 隻細菌上了食物';
+    }
+  };
+}
+
+/* ── 第一回合 ── */
+const st1 = Stage($('#st1'), 'watermelon', 'tile');
+let t0 = 0, armed1 = false, r1 = null, timer1 = 0;
+$('#bite').addEventListener('click', () => {
+  $('#bite').hidden = true;
+  $('#grab1').hidden = false; $('#grab1').disabled = true; $('#grab1').textContent = '……';
+  st1.drop(() => {
+    t0 = performance.now(); armed1 = true;
+    const g = $('#grab1'); g.disabled = false; g.textContent = '撿起來！'; g.classList.add('armed'); g.focus({ preventScroll: true });
+    PK.announce('西瓜掉到地上了，快撿！');
+    timer1 = setTimeout(() => armed1 && grab1(), 60000);
+  });
+});
+function grab1() {
+  if (!armed1) return;
+  armed1 = false; clearTimeout(timer1);
+  r1 = (performance.now() - t0) / 1000;
+  store.set('r1', r1);
+  const g = $('#grab1'); g.classList.remove('armed'); g.hidden = true;
+  st1.lift();
+  $('#r1').hidden = false;
+  countUp($('#r1sec'), r1);
+  $('#r1line').textContent = r1 < 5
+    ? '比五秒快了 ' + M5.times(5 / r1) + ' 倍。照規矩，你安全了。'
+    : '超過五秒了。不過你看了看——地板很乾淨啊。';
+  PK.announce('你花了 ' + M5.fmtSec(r1) + ' 秒撿起西瓜。');
+}
+$('#grab1').addEventListener('click', grab1);
+
+function countUp(el, v) {
+  if (PK.reduced()) { el.textContent = M5.fmtSec(v); return; }
+  let t = 0; const dur = 0.7;
+  const f = (dt) => { t += dt; const k = Math.min(1, t / dur); el.textContent = M5.fmtSec(v * (1 - Math.pow(1 - k, 3))); if (k >= 1) PK.untick(f); };
+  PK.tick(f);
+}
+
+function unlock(id) { const s = $(id); s.hidden = false; PK.reveal(id + ' .rv'); PK.scrollTo(s); }
+$('#wait').addEventListener('click', () => { $('#wait').disabled = true; unlock('#ch1'); });
+
+const m1 = Meter($('#m1'));
+$('#check1').addEventListener('click', () => {
+  $('#check1').disabled = true;
+  const p = M5.transferPct('watermelon', 'tile', r1);
+  $('#r1b').hidden = false;
+  st1.reset(); st1.el.querySelector('.food').className = 'food down'; st1.el.classList.add('landed');
+  st1.light(true); st1.germs(0, true);
+  requestAnimationFrame(() => requestAnimationFrame(() => { st1.germs(M5.dotsFor(p, N)); m1.show(p); }));
+  $('#r1verdict').innerHTML = '你的 <b>' + M5.fmtSec(r1) + '</b> 秒裡，照他們的數據，磁磚上約 <b>' + M5.fmtPct(p) + '</b> 的細菌已經搬到西瓜上——大約 ' + M5.fmtCount(p) + ' 隻。';
+  PK.scrollTo($('#st1'));
+  setTimeout(() => PK.scrollTo($('#r1b')), PK.reduced() ? 0 : 1600);
+  PK.announce('磁磚上約 ' + M5.fmtPct(p) + ' 的細菌搬到了西瓜上。');
+});
+$('#go2').addEventListener('click', () => { $('#go2').disabled = true; unlock('#ch2'); });
+
+/* ── 第二回合 ── */
+let food2 = 'bread', floor2 = 'tile';
+function chips(box, map, cur, on) {
+  box.innerHTML = '';
+  Object.keys(map).forEach((k) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'chip'; b.dataset.k = k;
+    b.textContent = typeof map[k] === 'string' ? map[k] : map[k].name;
+    b.setAttribute('aria-pressed', String(k === cur));
+    b.addEventListener('click', () => { if (state2 === 'down') return; box.querySelectorAll('.chip').forEach((c) => c.setAttribute('aria-pressed', String(c === b))); on(k); });
+    box.appendChild(b);
+  });
+}
+const st2 = Stage($('#st2'), food2, floor2);
+const m2 = Meter($('#m2'));
+let state2 = 'idle', t2 = 0, drops = 0, lastK = -1;
+chips($('#foods'), FOODS, food2, (k) => { food2 = k; st2.set(food2, floor2); st2.reset(); state2 = 'idle'; });
+chips($('#floors'), FLOORS, floor2, (k) => { floor2 = k; st2.set(food2, floor2); st2.reset(); state2 = 'idle'; });
+
+function tick2() {
+  const t = (performance.now() - t2) / 1000;
+  const p = M5.transferPct(food2, floor2, t);
+  $('#clk2').textContent = M5.fmtSec(t) + ' 秒';
+  m2.show(p, true);
+  const k = M5.dotsFor(p, N);
+  if (k !== lastK) { lastK = k; st2.germs(k); }
+  if (t >= M5.T_MAX) grab2(true);
+}
+$('#drop2').addEventListener('click', () => {
+  if (state2 === 'down' || state2 === 'falling') return;
+  state2 = 'falling';
+  st2.reset(); st2.light(true);
+  $('#drop2').hidden = true; $('#grab2').hidden = false; $('#grab2').disabled = true;
+  document.querySelectorAll('#ch2 .chip').forEach((c) => c.disabled = true);
+  $('#note2').textContent = '';
+  st2.drop(() => {
+    state2 = 'down'; t2 = performance.now(); lastK = -1;
+    const g = $('#grab2'); g.disabled = false; g.classList.add('armed'); g.focus({ preventScroll: true });
+    PK.tick(tick2);
+    PK.announce(FOODS[food2].name + '掉在' + FLOORS[floor2] + '上，開始計時。');
+  });
+});
+function grab2(capped) {
+  if (state2 !== 'down') return;
+  state2 = 'idle'; PK.untick(tick2);
+  const t = Math.min((performance.now() - t2) / 1000, M5.T_MAX);
+  const p = M5.transferPct(food2, floor2, t);
+  m2.show(p); st2.germs(M5.dotsFor(p, N)); st2.lift();
+  $('#clk2').textContent = M5.fmtSec(t) + ' 秒';
+  const g = $('#grab2'); g.classList.remove('armed'); g.hidden = true; $('#drop2').hidden = false; $('#drop2').textContent = '再放手一次';
+  document.querySelectorAll('#ch2 .chip').forEach((c) => c.disabled = false);
+  $('#note2').textContent = (capped === true ? '五分鐘到了——論文也只量到這裡。' : '') + NOTES[food2] + FLOOR_NOTES[floor2];
+  addLog(food2, floor2, t, p);
+  drops++;
+  if (drops >= 2) $('#to3').hidden = false;
+  PK.announce(M5.fmtSec(t) + ' 秒，' + M5.fmtPct(p) + ' 的細菌上了' + FOODS[food2].name + '。');
+}
+$('#grab2').addEventListener('click', grab2);
+
+function addLog(fd, fl, t, p) {
+  const li = document.createElement('li');
+  li.innerHTML = '<span>' + FOODS[fd].name + ' × ' + FLOORS[fl] + ' · ' + M5.fmtSec(t) + ' 秒</span><em>' + M5.fmtPct(p) + '</em>';
+  const ul = $('#log'); ul.insertBefore(li, ul.firstChild);
+  while (ul.children.length > 6) ul.removeChild(ul.lastChild);
+  const n = store.get('drops', 0) + 1; store.set('drops', n);
+}
+$('#go3').addEventListener('click', () => { $('#go3').disabled = true; unlock('#ch3'); });
+
+/* ── 最後一回合 ── */
+const st3 = Stage($('#st3'), 'gummy', 'carpet');
+const md1 = Meter($('#md1')), md3 = Meter($('#md3'));
+let state3 = 'idle', t3s = 0;
+$('#drop3').addEventListener('click', () => {
+  if (state3 !== 'idle') return;
+  state3 = 'falling';
+  $('#drop3').hidden = true; $('#grab3').hidden = false; $('#grab3').disabled = true;
+  st3.reset(); st3.light(true);
+  st3.drop(() => {
+    state3 = 'down'; t3s = performance.now();
+    $('#counting').hidden = false;
+    const g = $('#grab3'); g.disabled = false; g.focus({ preventScroll: true });
+    PK.announce('軟糖落地。心裡數三十秒。');
+  });
+});
+function grab3() {
+  if (state3 !== 'down') return;
+  state3 = 'done';
+  const t3 = Math.min((performance.now() - t3s) / 1000, M5.T_MAX);
+  const a = r1 == null ? 0.5 : r1;
+  const p1 = M5.transferPct('watermelon', 'tile', a), p3 = M5.transferPct('gummy', 'carpet', t3);
+  $('#grab3').hidden = true; $('#counting').hidden = true;
+  st3.germs(M5.dotsFor(p3, N)); setTimeout(() => st3.lift(), PK.reduced() ? 0 : 700);
+  $('#r3').hidden = false;
+  $('#r3sec').textContent = M5.fmtSec(t3);
+  $('#d1t').textContent = M5.fmtSec(a) + ' 秒';
+  $('#d3t').textContent = M5.fmtSec(t3) + ' 秒';
+  md1.show(0.01); md3.show(0.01);
+  setTimeout(() => { md1.show(p1); }, PK.reduced() ? 0 : 250);
+  setTimeout(() => { md3.show(p3); }, PK.reduced() ? 0 : 900);
+  const slow = t3 / a, clean = p1 / p3;
+  $('#verdict').innerHTML = slow > 1
+    ? '你在地上多躺了 <b>' + M5.times(slow) + '</b> 倍的時間，<br>卻乾淨了 <b>' + M5.times(clean) + '</b> 倍。'
+    : '這次你比西瓜那回還快，<br>但乾淨了 <b>' + M5.times(clean) + '</b> 倍——快不快，不是重點。';
+  store.set('r3', t3);
+  PK.announce('實際 ' + M5.fmtSec(t3) + ' 秒。軟糖在地毯上只沾到 ' + M5.fmtPct(p3) + '，比西瓜乾淨 ' + M5.times(clean) + ' 倍。');
+  setTimeout(() => {
+    const e = $('#end'); e.hidden = false;
+    const n = store.get('drops', 0);
+    $('#tally').textContent = n > 0 ? '你在這頁一共摔了 ' + (n + 2) + ' 次。羅格斯的實驗室摔了 2,560 次。' : '';
+  }, PK.reduced() ? 0 : 1400);
+}
+$('#grab3').addEventListener('click', grab3);
+
+/* 空白鍵＝撿 */
+document.addEventListener('keydown', (e) => {
+  if (e.code !== 'Space' && e.key !== ' ') return;
+  if (armed1) { e.preventDefault(); grab1(); }
+  else if (state2 === 'down') { e.preventDefault(); grab2(); }
+  else if (state3 === 'down') { e.preventDefault(); grab3(); }
+});
+/* 點舞台也能撿 */
+$('#st1').addEventListener('pointerdown', () => armed1 && grab1());
+$('#st2').addEventListener('pointerdown', () => state2 === 'down' && grab2());
+$('#st3').addEventListener('pointerdown', () => state3 === 'down' && grab3());
+
+$('#again').addEventListener('click', () => { PK.scrollTo($('#ch2')); $('#drop2').focus({ preventScroll: true }); });
+$('#lightsoff').addEventListener('click', () => {
+  document.body.classList.add('dark');
+  $('#lightsoff').disabled = true;
+  $('#lightsoff').textContent = '晚安';
+  PK.announce('燈關了。晚安。');
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>還沒打完的球，等到了夏天｜每日小專案</title>
+<meta name="description" content="1981 年復活節前夜，一場小聯盟比賽打到凌晨四點還分不出勝負，最後一棒要等到六月才揮出去——那一棒，換你來揮。">
+<link rel="stylesheet" href="../../../assets/page-kit.css">
+<style>
+:root{
+  --pk-bg:#070a12; --pk-ink:#ece6d6; --pk-dim:#8b8676; --pk-accent:#ffc964;
+  --bulb:#ffcf6a; --bulb-off:rgba(255,207,106,.12); --board:#0c1410; --grass:#0f2a1a;
+  --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+html,body{height:100%}
+body{overscroll-behavior:none}
+
+/* ── 舞台：沉浸全螢幕 ── */
+.stage{position:relative; min-height:100svh; display:flex; flex-direction:column; overflow:hidden;
+  background:
+    radial-gradient(120% 60% at 18% -10%, rgba(255,214,140,var(--glow,.22)), transparent 60%),
+    radial-gradient(120% 60% at 82% -10%, rgba(255,214,140,var(--glow,.22)), transparent 60%),
+    linear-gradient(#070a12 0%, #0a1220 55%, #0c1a14 100%);
+}
+.stage::after{content:""; position:absolute; inset:auto 0 0 0; height:22svh; pointer-events:none;
+  background: linear-gradient(transparent, rgba(15,42,26,.55));}
+.towers{position:absolute; top:0; left:0; right:0; height:120px; pointer-events:none}
+.tower{position:absolute; top:18px; width:64px; height:18px; border-radius:3px;
+  background:repeating-linear-gradient(90deg, #ffe3a6 0 6px, transparent 6px 10px);
+  box-shadow:0 0 28px 10px rgba(255,220,150,.28); opacity:.85; transition:opacity 1.2s}
+.tower.l{left:8%} .tower.r{right:8%}
+.tower.dead{opacity:.08; box-shadow:none}
+
+/* ── 計分板 ── */
+.board-wrap{position:relative; z-index:2; margin:58px auto 0; width:min(960px, calc(100% - 24px));
+  background:var(--board); border:1px solid rgba(255,255,255,.08); border-radius:10px;
+  box-shadow:0 20px 60px rgba(0,0,0,.55), inset 0 0 0 4px rgba(0,0,0,.4); padding:10px 10px 8px;}
+.board-title{display:flex; justify-content:space-between; font:600 11px/1.4 var(--mono);
+  letter-spacing:.18em; color:rgba(255,207,106,.55); margin:0 4px 6px; text-transform:uppercase}
+.board{overflow-x:auto; scrollbar-width:thin; scroll-behavior:smooth}
+.grid{display:grid; grid-template-columns:62px repeat(33, 26px) 40px; gap:3px; width:max-content}
+.grid div{font:700 15px/26px var(--mono); text-align:center; height:26px; border-radius:3px;
+  background:rgba(0,0,0,.35); color:var(--bulb-off)}
+.grid .h{font-size:10px; color:rgba(255,255,255,.35); background:none}
+.grid .t{position:sticky; left:0; z-index:1; background:var(--board) !important; color:#d9d2bd; font-size:11.5px; text-align:left; padding-left:6px; background:none; letter-spacing:.04em}
+.grid .on{color:var(--bulb); text-shadow:0 0 8px rgba(255,207,106,.75)}
+.grid .run{color:#fff3d2; text-shadow:0 0 10px #ffcf6a, 0 0 2px #fff}
+.grid .now{outline:1px solid rgba(255,207,106,.45)}
+.grid .tot{color:var(--bulb); background:rgba(255,207,106,.07)}
+.grid .pop{animation:pop .5s ease-out}
+@keyframes pop{from{transform:scale(1.6); opacity:.2} to{transform:none; opacity:1}}
+
+/* ── 中景：時鐘、看台人數、旁白 ── */
+.mid{position:relative; z-index:2; flex:1; display:flex; flex-direction:column; align-items:center;
+  justify-content:center; text-align:center; padding:18px 18px 8px}
+.meta{display:flex; gap:28px; align-items:flex-end; justify-content:center; flex-wrap:wrap}
+.clock{font:300 clamp(46px,12vw,92px)/1 var(--mono); letter-spacing:.02em; color:#f6efdc;
+  font-variant-numeric:tabular-nums}
+.clock small{font-size:.28em; letter-spacing:.2em; color:var(--pk-dim); margin-left:.3em}
+.fans{font:500 13px/1.5 var(--pk-sans); color:var(--pk-dim); text-align:left}
+.fans b{display:block; font:600 28px/1.1 var(--mono); color:var(--pk-ink); font-variant-numeric:tabular-nums}
+.inning-lbl{margin-top:10px; font:600 12px/1 var(--mono); letter-spacing:.3em; color:var(--pk-accent)}
+.say{max-width:34em; min-height:6.4em; margin:22px auto 0; font-family:var(--pk-serif);
+  font-size:clamp(16px,4.2vw,20px); line-height:1.85; color:#efe8d4}
+.say p{margin:0}
+.say .fade{animation:sayin .7s ease-out both}
+@keyframes sayin{from{opacity:0; transform:translateY(8px)} to{opacity:1; transform:none}}
+.say em{font-style:normal; color:var(--pk-accent)}
+
+/* 看台：每個點≈10 人 */
+.stands{position:absolute; z-index:1; left:50%; bottom:92px; transform:translateX(-50%);
+  width:min(720px, 94%); display:grid; grid-template-columns:repeat(29, 1fr); gap:5px; opacity:.75; pointer-events:none}
+.stands i{display:block; aspect-ratio:1; border-radius:50%; background:#c9bea0; transition:opacity 1.6s ease, transform 1.6s ease}
+.stands i.gone{opacity:0; transform:translateY(-6px)}
+.stands i.last{background:var(--bulb); box-shadow:0 0 8px var(--bulb)}
+
+/* 底部操作 */
+.ctl{position:relative; z-index:3; display:flex; justify-content:center; gap:12px; padding:14px 16px 26px}
+.big{font-size:17px; padding:14px 34px; background:rgba(7,10,18,.7)}
+.hint{position:relative; z-index:3; text-align:center; font-size:12px; color:var(--pk-dim); margin:-14px 0 18px}
+
+/* ── 片頭 ── */
+.intro{position:absolute; inset:0; z-index:6; background:#05070c; display:flex; align-items:center;
+  justify-content:center; padding:24px; transition:opacity 1.1s ease}
+.intro.out{opacity:0; pointer-events:none}
+.intro .in-box{max-width:560px}
+.intro h1{font-family:var(--pk-serif); font-weight:600; font-size:clamp(26px,6.6vw,42px); line-height:1.5; margin:0 0 22px}
+.intro p{color:#cfc8b4; margin:0 0 14px; font-size:16px}
+.intro .date{font:600 12px/1 var(--mono); letter-spacing:.32em; color:var(--pk-accent); margin-bottom:26px}
+
+/* ── 黑幕過場 ── */
+.curtain{position:absolute; inset:0; z-index:5; background:#030407; display:flex; align-items:center;
+  justify-content:center; text-align:center; padding:24px; opacity:0; pointer-events:none; transition:opacity 1.4s ease}
+.curtain.show{opacity:1; pointer-events:auto}
+.curtain .big-num{font:200 clamp(64px,20vw,150px)/1 var(--mono); color:#f6efdc}
+.curtain p{font-family:var(--pk-serif); font-size:clamp(16px,4.4vw,20px); color:#d9d1bb; max-width:30em; margin:18px auto}
+
+/* ── 打擊區 ── */
+.bat{position:absolute; inset:0; z-index:7; display:none; flex-direction:column; align-items:center;
+  justify-content:center; padding:70px 16px 24px; background:
+  radial-gradient(90% 60% at 50% 0%, rgba(255,230,170,.32), transparent 70%), linear-gradient(#0b1424, #10301d 70%)}
+.bat.show{display:flex}
+.bat .tag{font:600 12px/1.4 var(--mono); letter-spacing:.24em; color:var(--pk-accent); text-align:center}
+.bat .sit{font-family:var(--pk-serif); text-align:center; max-width:30em; margin:10px auto 6px; font-size:clamp(15px,4vw,18px)}
+.field{width:min(380px, 92vw); height:auto; display:block; overflow:visible}
+.ball{transform-box:view-box}
+.lamp{transition:opacity .05s}
+.bat .verdict{min-height:3.6em; text-align:center; font-family:var(--pk-serif); max-width:30em; font-size:16px; color:#efe8d4}
+.swing{font-size:20px; padding:16px 52px; letter-spacing:.3em}
+.swing.armed{background:var(--pk-accent); color:#1a1306}
+
+/* ── 片尾（可捲動） ── */
+.outro{padding-top:14svh}
+.outro h2{font-family:var(--pk-serif); font-weight:600; font-size:clamp(24px,6vw,36px); line-height:1.5; margin:0 0 26px}
+.outro p{font-size:17px}
+.stats{display:flex; flex-wrap:wrap; gap:26px 34px; margin:34px 0}
+.stats div{min-width:120px}
+.stats b{display:block; font:300 44px/1 var(--mono); color:var(--bulb); text-shadow:0 0 14px rgba(255,207,106,.35); font-variant-numeric:tabular-nums}
+.stats span{font-size:13px; color:var(--pk-dim)}
+.nineteen{display:flex; flex-wrap:wrap; gap:10px; margin:30px 0 8px}
+.nineteen i{width:14px; height:14px; border-radius:50%; background:var(--bulb); box-shadow:0 0 10px var(--bulb); opacity:0; transform:scale(.4); transition:opacity .6s, transform .6s}
+.nineteen.in i{opacity:1; transform:none}
+.coda{font-family:var(--pk-serif); font-size:clamp(19px,5vw,24px); line-height:1.8; margin:56px 0 0; color:#f6efdc}
+.again{margin-top:28px}
+
+@media (max-width:560px){
+  .board-wrap{margin-top:52px}
+  .stands{grid-template-columns:repeat(20,1fr); gap:4px; bottom:96px}
+  .meta{gap:18px}
+}
+@media (prefers-reduced-motion: reduce){
+  .grid .pop,.say .fade{animation:none}
+  .stands i{transition:none}
+  .nineteen i{transition:none}
+  .board{scroll-behavior:auto}
+}
+</style>
+</head>
+<body>
+<a class="pk-home" href="../../../index.html">← 回首頁</a>
+
+<div class="stage" id="stage">
+  <div class="towers" aria-hidden="true"><span class="tower l dead" id="tw1"></span><span class="tower r dead" id="tw2"></span></div>
+
+  <section class="board-wrap" aria-label="計分板">
+    <div class="board-title"><span>McCoy Stadium · Pawtucket, R.I.</span><span id="bdDate">APR 18 1981</span></div>
+    <div class="board" id="board"><div class="grid" id="grid" role="table" aria-label="逐局比分"></div></div>
+  </section>
+
+  <div class="mid">
+    <div class="meta">
+      <div class="clock" id="clock" aria-label="現在時間">20:25<small id="ampm">PM</small></div>
+      <div class="fans">看台上還有<b id="fans">1,740</b>人</div>
+    </div>
+    <div class="inning-lbl" id="inLbl">開打前</div>
+    <div class="say" id="say" aria-live="polite"></div>
+  </div>
+
+  <div class="stands" id="stands" aria-hidden="true"></div>
+
+  <div class="ctl"><button class="pk-btn big" id="next" type="button">再打一局 ▸</button></div>
+  <div class="hint" id="hint">空白鍵也可以</div>
+
+  <!-- 片頭 -->
+  <div class="intro" id="intro">
+    <div class="in-box">
+      <div class="date">1981 · 04 · 18 · 復活節前夜</div>
+      <h1>羅德島，一座小聯盟球場。<br>燈塔壞了四座，開打晚了半小時。</h1>
+      <p>這是一場不重要的比賽：3A 的 Pawtucket 紅襪，對 Rochester 紅翼。看台上一千七百多人，大多以為九局打完就能回家。</p>
+      <p>他們不知道，這場球要等到夏天才會結束。</p>
+      <p style="margin-top:30px"><button class="pk-btn big" id="start" type="button">走進球場</button></p>
+    </div>
+  </div>
+
+  <!-- 黑幕 -->
+  <div class="curtain" id="curtain" role="dialog" aria-modal="false" aria-labelledby="ctNum">
+    <div>
+      <div class="big-num" id="ctNum">4:07</div>
+      <p id="ctTxt"></p>
+      <button class="pk-btn big" id="ctBtn" type="button">…</button>
+    </div>
+  </div>
+
+  <!-- 打擊區 -->
+  <div class="bat" id="bat">
+    <div class="tag">1981 · 06 · 23 · 第 33 局下 · 滿壘 · 無人出局 · 2:2</div>
+    <p class="sit">打擊區上的是 Dave Koza，這場已經打出四支安打。<br>球數兩好兩壞。投手抬腿——</p>
+    <svg class="field" id="field" viewBox="0 0 300 300" role="img" aria-label="投手丘到本壘板">
+      <defs>
+        <radialGradient id="dirt" gradientUnits="userSpaceOnUse" cx="150" cy="200" r="150">
+          <stop offset="0" stop-color="#7a5232"/><stop offset="1" stop-color="#3a2717"/>
+        </radialGradient>
+      </defs>
+      <path d="M150 40 L290 200 L150 300 L10 200 Z" fill="#14381f"/>
+      <ellipse cx="150" cy="70" rx="34" ry="12" fill="url(#dirt)"/>
+      <ellipse cx="150" cy="262" rx="70" ry="26" fill="url(#dirt)" opacity=".9"/>
+      <path d="M138 258 h24 l-4 8 h-16 z" fill="#efe9da"/>
+      <rect x="120" y="196" width="60" height="50" fill="none" stroke="rgba(255,255,255,.18)" stroke-dasharray="3 4"/>
+      <circle cx="150" cy="62" r="5" fill="#c9bea0"/>
+      <circle class="lamp" id="lamp" cx="270" cy="40" r="10" fill="#ff5a3c" opacity="0"/>
+      <g id="ballG" class="ball"><circle id="ball" cx="0" cy="0" r="6" fill="#fffaf0" stroke="#d33" stroke-width=".8" opacity="0"/></g>
+    </svg>
+    <div class="verdict" id="verdict" aria-live="polite"></div>
+    <div class="ctl" style="padding-bottom:0"><button class="pk-btn swing" id="swing" type="button" aria-label="揮棒（空白鍵）">投球</button></div>
+    <div class="hint" style="margin-top:10px" id="batHint">看準球進壘那一刻按下（或空白鍵）</div>
+  </div>
+</div>
+
+<main class="pk-wrap outro" id="outro" hidden>
+  <h2 class="rv">3:2。<br>比賽結束，距離開打六十六天。</h2>
+  <p class="rv">第 33 局下，Koza 把一顆兩好兩壞的曲球送過三壘手頭頂。那位三壘手叫 Cal Ripken Jr.，兩個月後升上大聯盟，後來連續出賽 2,632 場。地主隊這邊的三壘手叫 Wade Boggs——第 21 局就是他把比分扳平的。兩人後來都進了名人堂。</p>
+  <p class="rv">復賽那天，大聯盟球員正在罷工，全美國沒有別的職業棒球可報。五千多人買票、上百名記者擠進這座小球場——只為了看一局。它打了十八分鐘。</p>
+  <div class="stats rv" id="stats" aria-label="這場比賽的數字">
+    <div><b data-n="33">0</b><span>局</span></div>
+    <div><b data-n="8.25" data-fmt="h">0</b><span>小時 25 分</span></div>
+    <div><b data-n="882">0</b><span>球（總投球數）</span></div>
+    <div><b data-n="19">0</b><span>個人撐到凌晨四點</span></div>
+  </div>
+  <p class="rv">那 19 個撐到最後的人，每人拿到一張這座球場的季票。他們沒有親眼看到結局——四月那一夜，比賽是以 2:2 收場的。</p>
+  <div class="nineteen rv" id="nineteen" aria-hidden="true"></div>
+  <p class="coda rv" id="coda">那一夜，你按了 32 下按鈕。<br>他們沒有按鈕可以按。他們只是坐著，把冷掉的熱可可喝完，等天亮。</p>
+  <p class="rv again"><button class="pk-btn" id="again" type="button">從四月那一夜重來</button></p>
+  <footer class="pk-foot">資料來源：MLB.com／MiLB.com、Wikipedia〈Longest professional baseball game〉、美國棒球名人堂。</footer>
+</main>
+
+<script src="../../../assets/page-kit.js"></script>
+<script>
+'use strict';
+const LS = 'paw33.';
+const store = PK.store(LS);
+
+/* ══════════ 純函式（node 斷言用）══════ BEGIN-PURE */
+const RUNS = { top: { 7: 1, 21: 1 }, bot: { 9: 1, 21: 1, 33: 1 } };
+/* 第 i 局結束時的時鐘（分鐘，從 0:00 起算；跨午夜 +1440） */
+const CLOCK_KEYS = [[0, 20 * 60 + 25], [9, 23 * 60 + 10], [13, 24 * 60 + 8], [15, 24 * 60 + 45], [21, 26 * 60], [24, 26 * 60 + 35], [32, 28 * 60 + 7]];
+const FAN_KEYS = [[0, 1740], [9, 1000], [15, 300], [21, 50], [31, 20], [32, 19]];
+function interp(keys, x) {
+  if (x <= keys[0][0]) return keys[0][1];
+  for (let i = 1; i < keys.length; i++) {
+    const a = keys[i - 1], b = keys[i];
+    if (x <= b[0]) return a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]);
+  }
+  return keys[keys.length - 1][1];
+}
+function clockAt(inning) {
+  const m = Math.round(interp(CLOCK_KEYS, inning)) % 1440;
+  const h = Math.floor(m / 60), mm = m % 60;
+  return { h: h, m: mm, text: h + ':' + String(mm).padStart(2, '0'), pm: h >= 12 };
+}
+function fansAt(inning) { return Math.round(interp(FAN_KEYS, inning)); }
+function scoreThrough(inning, side) {
+  let s = 0; const r = RUNS[side];
+  for (const k in r) if (+k <= inning) s += r[k];
+  return s;
+}
+/* 揮棒判定：dt＝按下時刻 − 球進壘時刻（ms）；tol＝安打容許 */
+function judge(dt, tol) {
+  const a = Math.abs(dt), t = tol || 75;
+  if (a <= t) return 'hit';
+  if (a <= t + 95) return dt < 0 ? 'foul-early' : 'foul-late';
+  return dt < 0 ? 'whiff-early' : 'whiff-late';
+}
+function tolFor(misses, reduced) { return Math.min((reduced ? 130 : 75) + misses * 25, 220); }
+/* ══════════ END-PURE */
+
+const $ = (id) => document.getElementById(id);
+const grid = $('grid'), board = $('board');
+const LINES = {
+  1: '一局上。0 比 0。看台上的人還在找位子、剝花生。',
+  3: '風從中外野往內野灌，飛球都被吹回來。這晚很難打。',
+  7: '七局上，Rochester 紅翼先拿 1 分。',
+  9: '九局下，Pawtucket 一支高飛犧牲打追平。<em>1:1。</em>延長賽。大家想：頂多再一兩局吧。',
+  11: '十一局。兩隊都沒人上得了本壘。',
+  13: '午夜到了。廣播說：「Pawtucket 紅襪祝各位<em>復活節快樂</em>。」',
+  15: '聯盟有條規定：凌晨 12:50 之後不開新局。主審翻開手上那本規則書——<em>那一段，沒有印上去。</em>',
+  16: '球團請裁判打完這局就收工。裁判長搖頭：規則書上沒寫，就得打下去。',
+  18: '球員的手開始發紫。牛棚裡有人點起一桶火，燒斷掉的球棒、拆下來的舊長椅。',
+  21: '二十一局上，紅翼再拿 1 分。二十一局下，一個叫 <em>Wade Boggs</em> 的年輕三壘手把它追回來。<em>2:2。</em>球場請剩下的人喝熱可可。',
+  22: '主審把地主隊總教練趕出場。他是少數能提早回家睡覺的人。',
+  24: '凌晨兩點半。主審的十歲姪子還在看台上。孩子家人急著報警，警察說：延長賽，還在打。回去睡吧。',
+  26: '記錄員已經換到第三種顏色的墨水。',
+  27: '一位早早被換下場的投手，終於到家了。球場這邊，第二十七局。',
+  29: '紅翼的三壘手才二十歲，叫 <em>Cal Ripken Jr.</em>。這一晚他會站上打擊區十五次。',
+  31: '看台上剩二十來個人。他們開始互相認識了。',
+  32: '三點多，球團終於撥通聯盟主席家的電話。命令：<em>打完這一局，停。</em>'
+};
+const IDLE = ['又是零分。', '三上三下。', '殘壘。', '投手換人。', '一支安打，然後雙殺。', '誰都不肯先眨眼。', '球場的音樂停了。', '風更冷了。'];
+
+let inning = 0, phase = 'intro', misses = 0, swings = 0, busy = false;
+
+function buildGrid() {
+  const cells = ['<div class="h"></div>'];
+  for (let i = 1; i <= 33; i++) cells.push('<div class="h">' + i + '</div>');
+  cells.push('<div class="h">R</div>');
+  ['top', 'bot'].forEach((s) => {
+    cells.push('<div class="t">' + (s === 'top' ? 'ROC 紅翼' : 'PAW 紅襪') + '</div>');
+    for (let i = 1; i <= 33; i++) cells.push('<div id="c' + s + i + '" role="cell"></div>');
+    cells.push('<div class="tot" id="t' + s + '">0</div>');
+  });
+  grid.innerHTML = cells.join('');
+}
+function fillInning(i, bottomToo) {
+  ['top', 'bot'].forEach((s) => {
+    if (s === 'bot' && !bottomToo) return;
+    const c = $('c' + s + i); const r = RUNS[s][i] || 0;
+    c.textContent = r; c.className = (r ? 'run' : 'on') + (PK.reduced() ? '' : ' pop');
+    $('t' + s).textContent = scoreThrough(i, s);
+  });
+  document.querySelectorAll('.grid .now').forEach((n) => n.classList.remove('now'));
+  const cur = $('ctop' + i); if (cur) cur.classList.add('now');
+  const x = cur ? cur.offsetLeft - board.clientWidth / 2 : 0;
+  board.scrollLeft = Math.max(0, x);
+}
+
+/* 看台：174 個點≈1,740 人 */
+const DOTS = 174; let dotOrder = [];
+function buildStands() {
+  const st = $('stands'); st.innerHTML = '';
+  for (let i = 0; i < DOTS; i++) st.appendChild(document.createElement('i'));
+  dotOrder = Array.from({ length: DOTS }, (_, i) => i);
+  for (let i = DOTS - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [dotOrder[i], dotOrder[j]] = [dotOrder[j], dotOrder[i]]; }
+}
+function showFans(n) {
+  $('fans').textContent = n.toLocaleString('en-US');
+  const keep = Math.min(DOTS, Math.max(2, Math.round(n / 10)));
+  const dots = $('stands').children;
+  dotOrder.forEach((d, k) => { dots[d].classList.toggle('gone', k >= keep); dots[d].classList.toggle('last', n < 25 && k < keep); });
+}
+function showClock(i) {
+  const c = clockAt(i);
+  const h12 = ((c.h + 11) % 12) + 1;
+  $('clock').firstChild.nodeValue = h12 + ':' + String(c.m).padStart(2, '0');
+  $('ampm').textContent = c.pm ? 'PM' : 'AM';
+  $('clock').setAttribute('aria-label', '現在時間 ' + c.text);
+}
+function say(html) {
+  const p = document.createElement('p'); p.innerHTML = html;
+  if (!PK.reduced()) p.className = 'fade';
+  $('say').replaceChildren(p);
+}
+
+function nextInning() {
+  if (phase !== 'night' || busy) return;
+  inning++;
+  fillInning(inning, true);
+  showClock(inning); showFans(fansAt(inning));
+  $('inLbl').textContent = '第 ' + inning + ' 局';
+  document.documentElement.style.setProperty('--glow', String(Math.max(.08, .22 - inning * .004)));
+  say(LINES[inning] || IDLE[(inning * 7) % IDLE.length]);
+  if (inning === 9) $('next').textContent = '延長賽 ▸';
+  if (inning === 10) $('next').textContent = '再打一局 ▸';
+  if (inning >= 32) { phase = 'stop'; $('next').disabled = true; setTimeout(stopNight, PK.reduced() ? 600 : 2600); }
+}
+
+function stopNight() {
+  curtain('4:07', '凌晨四點零七分，第 32 局打完，2:2。比賽暫停。<br>看台上撐到最後的，是 <em>19</em> 個人。外面，天快亮了，有人已經穿好衣服要去復活節禮拜。', '六十六天後 ▸', () => {
+    curtain('06 · 23', '六月。大聯盟球員正在罷工，全國沒有職業棒球可看。<br>這場被遺忘的小聯盟比賽，突然變成全美國唯一的新聞：五千多人買票、上百名記者，只為了看<em>一局</em>。', '走上打擊區 ▸', openBat);
+  });
+}
+function curtain(num, txt, btn, next) {
+  const c = $('curtain');
+  $('ctNum').textContent = num; $('ctTxt').innerHTML = txt;
+  const b = $('ctBtn'); b.textContent = btn; b.onclick = () => { c.classList.remove('show'); next(); };
+  c.classList.add('show');
+  setTimeout(() => b.focus(), 300);
+}
+
+/* ── 打擊 ── */
+let pitch = null;
+const M = { x: 150, y: 66 }, P = { x: 150, y: 226 };
+function openBat() {
+  phase = 'bat'; $('bdDate').textContent = 'JUN 23 1981';
+  fillInning(33, false);
+  showFans(5746); $('clock').firstChild.nodeValue = '6/23'; $('ampm').textContent = '';
+  $('bat').classList.add('show');
+  $('swing').textContent = '投球'; $('swing').classList.remove('armed');
+  setTimeout(() => $('swing').focus(), 200);
+  const best = store.get('best', null);
+  $('verdict').textContent = best ? '上次你揮了 ' + best + ' 棒才打出去。' : '';
+}
+function setBall(x, y, s, o) {
+  $('ballG').setAttribute('transform', 'translate(' + x.toFixed(1) + ' ' + y.toFixed(1) + ') scale(' + s.toFixed(2) + ')');
+  $('ball').setAttribute('opacity', o);
+}
+function throwPitch() {
+  const red = PK.reduced();
+  const wind = 700 + Math.random() * 700, travel = 470 + Math.random() * 230;
+  const t0 = performance.now() + wind;
+  pitch = { t0: t0, arrive: t0 + travel + (red ? 220 : 0), travel: travel, done: false, red: red };
+  $('swing').textContent = '揮棒'; $('swing').classList.add('armed');
+  $('verdict').textContent = red ? '紅燈亮起就揮。' : '';
+  $('lamp').setAttribute('opacity', 0);
+  if (red) { setBall(P.x, P.y - 12, 1.2, 0); pitch.lampAt = t0 + travel; }
+  PK.tick(flight);
+}
+function flight() {
+  if (!pitch) return;
+  const now = performance.now();
+  if (pitch.red) {
+    if (now >= pitch.lampAt) $('lamp').setAttribute('opacity', 1);
+  } else if (now >= pitch.t0 && !pitch.done) {
+    const k = Math.min((now - pitch.t0) / pitch.travel, 1.15);
+    const e = k * k * .35 + k * .65;           /* 越近越快 */
+    const drop = Math.sin(Math.min(k, 1) * Math.PI * .9) * -8 + k * k * 10; /* 曲球下墜 */
+    setBall(PK.lerp(M.x, P.x, e) + Math.sin(k * 3) * 3, PK.lerp(M.y, P.y, e) + drop, .55 + e * 1.5, 1);
+  }
+  if (!pitch.done && now > pitch.arrive + 400) { resolve(null); }
+}
+function resolve(dt) {
+  if (!pitch || pitch.done) return;
+  pitch.done = true; PK.untick(flight);
+  const r = dt === null ? 'take' : judge(dt, tolFor(misses, pitch.red));
+  if (dt !== null) swings++;
+  $('swing').classList.remove('armed');
+  if (r === 'hit') return homeRun();
+  misses++;
+  const msg = {
+    'take': '你看著它進了捕手手套。主審抬了抬手——算你運氣好，這球偏低。再一球。',
+    'foul-early': '太早了一點。球被拉向三壘邊線外，界外。兩好球後的界外，還活著。',
+    'foul-late': '慢了半拍，球擦棒飛向一壘看台。界外。還活著。',
+    'whiff-early': '揮早了——曲球還沒到。好在捕手沒接穩，就當這球沒發生。',
+    'whiff-late': '球已經進了手套，你的棒子才出來。歷史等你，再一球。'
+  }[r];
+  $('verdict').textContent = msg + (misses >= 3 ? '（球好像變慢了一點。）' : '');
+  $('swing').textContent = '再一球';
+  setBall(P.x, P.y, 1, 0); $('lamp').setAttribute('opacity', 0);
+  pitch = null;
+}
+function onSwing() {
+  if (phase !== 'bat') return;
+  if (!pitch) return throwPitch();
+  const now = performance.now();
+  if (now < pitch.t0 - 50) { $('verdict').textContent = '投手還沒出手。沉住氣。'; return; }
+  resolve(now - pitch.arrive);
+}
+function homeRun() {
+  phase = 'won'; pitch = null;
+  const best = store.get('best', null);
+  if (!best || swings < best) store.set('best', swings);
+  store.set('done', true);
+  $('verdict').innerHTML = '<b>喀。</b>球越過三壘手頭頂，落在左外野草皮上。三壘跑者 Marty Barrett 踩上本壘。';
+  PK.announce('安打！再見分，3 比 2。');
+  if (!PK.reduced()) {
+    const t0 = performance.now();
+    const fly = () => {
+      const k = Math.min((performance.now() - t0) / 1300, 1);
+      setBall(PK.lerp(P.x, 30, k), PK.lerp(P.y, -40, k) - Math.sin(k * Math.PI) * 60, 1.6 - k * 1.2, 1 - k * .7);
+      if (k >= 1) PK.untick(fly);
+    };
+    PK.tick(fly);
+  }
+  $('swing').disabled = true;
+  setTimeout(() => {
+    $('bat').classList.remove('show');
+    fillInning(33, true);
+    $('inLbl').textContent = '第 33 局 · 比賽結束';
+    say('<em>3:2。</em>從第一球到最後一球，隔了六十六天。');
+    $('clock').firstChild.nodeValue = '8h25m'; $('ampm').textContent = '';
+    $('next').hidden = true; $('hint').hidden = true;
+    showOutro();
+  }, PK.reduced() ? 1200 : 2600);
+}
+
+/* ── 片尾 ── */
+function showOutro() {
+  const o = $('outro'); o.hidden = false;
+  const n = $('nineteen'); n.innerHTML = '<i></i>'.repeat(19);
+  PK.reveal();
+  const io = 'IntersectionObserver' in window ? new IntersectionObserver((es) => es.forEach((e) => {
+    if (!e.isIntersecting) return; io.unobserve(e.target);
+    if (e.target.id === 'stats') countUp(); else e.target.classList.add('in');
+  }), { threshold: .4 }) : null;
+  if (io) { io.observe($('stats')); io.observe(n); } else { countUp(); n.classList.add('in'); }
+  setTimeout(() => PK.scrollTo(o), PK.reduced() ? 100 : 900);
+}
+function countUp() {
+  const bs = document.querySelectorAll('#stats b');
+  const fmt = (b, v) => b.textContent = b.dataset.fmt === 'h' ? String(Math.floor(v)) : Math.round(v).toLocaleString('en-US');
+  if (PK.reduced()) { bs.forEach((b) => fmt(b, +b.dataset.n)); return; }
+  const t0 = performance.now();
+  const f = () => {
+    const k = Math.min((performance.now() - t0) / 1600, 1), e = 1 - Math.pow(1 - k, 3);
+    bs.forEach((b) => fmt(b, +b.dataset.n * e));
+    if (k >= 1) PK.untick(f);
+  };
+  PK.tick(f);
+}
+
+/* ── 啟動 ── */
+function begin() {
+  phase = 'night'; inning = 0; misses = 0; swings = 0;
+  buildGrid(); buildStands(); showFans(1740); showClock(0);
+  $('bdDate').textContent = 'APR 18 1981';
+  $('inLbl').textContent = '開打前';
+  $('next').disabled = false; $('next').hidden = false; $('hint').hidden = false; $('next').textContent = '開打 ▸';
+  $('swing').disabled = false;
+  say('燈終於亮了。主審戴上面罩。');
+  ['tw1', 'tw2'].forEach((t) => $(t).classList.remove('dead'));
+  document.documentElement.style.setProperty('--glow', '.22');
+}
+$('start').addEventListener('click', () => { $('intro').classList.add('out'); begin(); setTimeout(() => $('next').focus(), 300); });
+$('next').addEventListener('click', nextInning);
+$('swing').addEventListener('click', onSwing);
+$('again').addEventListener('click', () => { $('outro').hidden = true; window.scrollTo(0, 0); begin(); $('next').focus(); });
+document.addEventListener('keydown', (e) => {
+  if (e.code !== 'Space' || e.target.tagName === 'BUTTON' || e.target.tagName === 'A') return;
+  if (phase === 'night') { e.preventDefault(); nextInning(); }
+  else if (phase === 'bat') { e.preventDefault(); onSwing(); }
+});
+/* 按鈕上按空白鍵會觸發 click；按鈕外的空白鍵由上面處理。揮棒按 keydown 比 click 準時 */
+$('swing').addEventListener('keydown', (e) => { if (e.code === 'Space' || e.key === 'Enter') { e.preventDefault(); onSwing(); } });
+$('next').addEventListener('keydown', (e) => { if (e.code === 'Space' && e.repeat) e.preventDefault(); });
+$('swing').addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse' || e.button === 0) { e.preventDefault(); onSwing(); } });
+$('swing').removeEventListener('click', onSwing);
+$('swing').addEventListener('click', (e) => { if (e.detail === 0) onSwing(); }); /* 輔助技術觸發的 click */
+PK.onMotionChange(() => { if (pitch) resolve(null); });
+buildGrid(); buildStands(); showClock(0);
+</script>
+</body>
+</html>

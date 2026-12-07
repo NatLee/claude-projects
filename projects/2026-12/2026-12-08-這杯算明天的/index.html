@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>這杯算明天的｜每日小專案</title>
+<meta name="description" content="把今天喝下的每一杯咖啡、茶、可樂報上來，印一張咖啡因帳單：睡覺那一刻還欠多少、哪一杯滾到了明天、明天最後一杯該在幾點前。">
+<link rel="stylesheet" href="../../../assets/page-kit.css">
+<style>
+:root{
+  --pk-bg:#15100c; --pk-ink:#efe6d8; --pk-dim:#9b8b78; --pk-accent:#e3a15b;
+  --paper:#f5f0e4; --paper-ink:#2a231c; --paper-dim:#8a7d6c; --stamp:#c8382d;
+  --mono:"SFMono-Regular",Consolas,"Liberation Mono","Noto Sans Mono CJK TC","Microsoft JhengHei",monospace;
+}
+body{
+  background:
+    radial-gradient(120% 70% at 50% -10%, #2a1d14 0%, transparent 60%),
+    radial-gradient(80% 60% at 80% 120%, #21170f 0%, transparent 70%),
+    var(--pk-bg);
+  background-attachment:fixed;
+}
+
+/* ── 第一屏 ── */
+.hook{min-height:100svh;display:flex;flex-direction:column;justify-content:center}
+.clock{font-family:var(--mono);font-size:clamp(54px,17vw,120px);letter-spacing:.02em;line-height:1;
+  color:var(--pk-accent);margin:0 0 26px;font-variant-numeric:tabular-nums;text-shadow:0 0 40px rgba(227,161,91,.25)}
+.clock .colon{animation:blink 2s steps(1) infinite}
+@keyframes blink{50%{opacity:.25}}
+.hook h1{font-size:clamp(22px,5.6vw,32px)}
+.hook .sub{color:var(--pk-dim);margin:0}
+.cue{margin-top:46px;font-size:13px;letter-spacing:.2em;color:var(--pk-dim)}
+.cue span{display:inline-block;animation:bob 2.4s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(5px)}}
+
+.prose{margin:0 0 30px}
+.prose p{margin:0 0 14px}
+.prose .big{font-family:var(--pk-serif);font-size:clamp(20px,4.8vw,26px);line-height:1.6}
+.prose em{font-style:normal;color:var(--pk-accent)}
+.gap{height:18vh}
+
+/* ── 點單台 ── */
+.counter{border:1px solid var(--pk-line);border-radius:18px;padding:20px;background:rgba(255,255,255,.025);margin:0 0 26px}
+.counter h2{font-size:14px;letter-spacing:.18em;color:var(--pk-dim);font-weight:500;margin:0 0 12px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 14px}
+.row label{font-size:14px;color:var(--pk-dim)}
+input[type=time],input[type=number],select{
+  font:inherit;font-size:15px;color:var(--pk-ink);background:#221912;border:1px solid #4a3a2c;border-radius:10px;padding:8px 10px;
+  color-scheme:dark}
+input[type=number]{width:90px}
+.chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:8px;margin:0 0 14px}
+.chip{appearance:none;cursor:pointer;font:inherit;text-align:left;color:var(--pk-ink);background:#1f1610;
+  border:1px solid #4a3a2c;border-radius:12px;padding:9px 12px;line-height:1.35;transition:border-color .2s,transform .12s,background .2s}
+.chip b{display:block;font-weight:600;font-size:14.5px}
+.chip small{color:var(--pk-dim);font-family:var(--mono);font-size:12px}
+.chip:hover,.chip:focus-visible{border-color:var(--pk-accent);background:#291d14}
+.chip:active{transform:scale(.97)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:1px}
+.note{font-size:12.5px;color:var(--pk-dim);margin:4px 0 0}
+
+/* ── 收據 ── */
+.receipt-wrap{display:flex;justify-content:center;margin:10px 0 30px;perspective:900px}
+.receipt{
+  --zig:10px;
+  position:relative;width:min(100%,380px);background:var(--paper);color:var(--paper-ink);
+  font-family:var(--mono);font-size:13.5px;line-height:1.65;padding:26px 22px 30px;
+  -webkit-mask:
+    conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) bottom/var(--zig) 51% repeat-x,
+    conic-gradient(from 135deg at top,#0000,#000 1deg 89deg,#0000 90deg) top/var(--zig) 51% repeat-x;
+          mask:
+    conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) bottom/var(--zig) 51% repeat-x,
+    conic-gradient(from 135deg at top,#0000,#000 1deg 89deg,#0000 90deg) top/var(--zig) 51% repeat-x;
+  filter:drop-shadow(0 18px 30px rgba(0,0,0,.45));
+  transition:opacity 7s ease, filter 7s ease;
+}
+.receipt.faded{opacity:.22}
+.r-head{text-align:center;margin-bottom:10px}
+.r-head .shop{font-size:17px;font-weight:700;letter-spacing:.12em}
+.r-head .meta{color:var(--paper-dim);font-size:12px}
+.hr{border:0;border-top:1px dashed #b5a993;margin:10px 0}
+.line{display:grid;grid-template-columns:3.2em 1fr auto auto;gap:8px;align-items:center}
+.line .x{appearance:none;border:0;background:none;cursor:pointer;color:var(--paper-dim);font:inherit;padding:0 2px;border-radius:4px}
+.line .x:hover,.line .x:focus-visible{color:var(--stamp)}
+.line.new{animation:feed .5s cubic-bezier(.2,.7,.3,1)}
+@keyframes feed{from{opacity:0;transform:translateY(-8px)}}
+.empty{color:var(--paper-dim);text-align:center;padding:6px 0}
+.tot{display:flex;justify-content:space-between;font-weight:700}
+.muted{color:var(--paper-dim)}
+
+/* 列印出來的帳 */
+.ledger .hrow{display:grid;grid-template-columns:3.6em 1fr 4.2em;gap:8px;align-items:center;opacity:0;transform:translateY(-6px);
+  transition:opacity .35s ease,transform .35s ease}
+.ledger .hrow.on{opacity:1;transform:none}
+.bar{height:9px;background:#e6dcc8;border-radius:2px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--paper-ink);transform-origin:left;transform:scaleX(0);transition:transform .5s ease}
+.hrow.on .bar i{transform:scaleX(var(--k,0))}
+.hrow .mg{text-align:right;font-variant-numeric:tabular-nums}
+.hrow.bed{font-weight:700;background:#ece2cc;margin:2px -8px;padding:2px 8px;border-radius:3px}
+.hrow.bed .bar{background:#d9cbb0}
+.hrow.wake{font-weight:700}
+.hrow .tag{grid-column:1/-1;font-size:11.5px;color:var(--paper-dim);margin-top:-4px}
+.result{margin-top:10px;opacity:0;transition:opacity .6s ease}
+.result.on{opacity:1}
+.result .k{display:flex;justify-content:space-between}
+.result .k b{font-variant-numeric:tabular-nums}
+
+.stamp{
+  position:absolute;right:14px;top:var(--st,40%);
+  border:3px double var(--stamp);color:var(--stamp);border-radius:8px;padding:4px 10px;
+  font-family:var(--pk-serif);font-weight:700;font-size:20px;letter-spacing:.12em;
+  transform:rotate(-12deg) scale(2.4);opacity:0;pointer-events:none;mix-blend-mode:multiply;
+  transition:transform .32s cubic-bezier(.3,1.6,.5,1),opacity .2s ease}
+.stamp.on{transform:rotate(-12deg) scale(1);opacity:.88}
+.stamp.ok{color:#2e7d4f;border-color:#2e7d4f}
+
+.coupon{margin-top:16px;border-top:2px dashed var(--paper-dim);padding-top:14px;position:relative;opacity:0;transform:translateY(8px);
+  transition:opacity .6s ease .2s,transform .6s ease .2s}
+.coupon.on{opacity:1;transform:none}
+.coupon::before{content:"✂";position:absolute;top:-12px;left:-4px;background:var(--paper);padding:0 4px;color:var(--paper-dim);font-size:14px}
+.coupon .cut{font-size:24px;font-weight:700;letter-spacing:.06em;text-align:center;margin:4px 0}
+.coupon p{margin:0}
+
+.go{display:flex;justify-content:center;margin:0 0 20px}
+.go .pk-btn{font-size:16px;padding:14px 30px}
+.end{min-height:40vh}
+.end .reprint{margin-top:10px}
+
+@media (max-width:560px){
+  .receipt{font-size:12.5px;padding:24px 16px 28px}
+  .stamp{font-size:17px;right:8px}
+  .counter{padding:16px}
+}
+@media (prefers-reduced-motion: reduce){
+  .clock .colon,.cue span,.line.new{animation:none}
+  .receipt{transition:none}
+  .stamp{transition:none}
+  .ledger .hrow,.bar i,.result,.coupon{transition:none}
+}
+</style>
+</head>
+<body>
+<a class="pk-home" href="../../../index.html">← 回首頁</a>
+
+<header class="pk-wrap hook">
+  <p class="clock rv" id="clock" aria-label="現在時間">--<span class="colon">:</span>--</p>
+  <h1 class="rv" id="hookLine">你下午三點那杯拿鐵，現在還醒著。</h1>
+  <p class="sub rv" id="hookSub">它沒有下班。它在你血裡值夜班，等你關燈。</p>
+  <p class="cue rv" aria-hidden="true">往下，對帳 <span>↓</span></p>
+</header>
+
+<main class="pk-wrap">
+  <section class="prose rv">
+    <p class="big">每一杯，都是一筆賒帳。</p>
+    <p>咖啡因喝下去大約半小時到一小時衝到高峰，然後交給肝臟慢慢還。還款規則很怪：<em>不是每小時還一點，是每隔一段固定時間，還掉「剩下的一半」</em>。</p>
+    <p>那段時間叫半衰期。一般成年人平均約 5 小時——所以帳永遠還不完，只會越欠越少。</p>
+  </section>
+
+  <section class="prose rv">
+    <p class="big">先把今天的單報上來。</p>
+    <p>選時間，再點你喝的東西。台灣的現煮咖啡杯身有紅黃綠標，照著點就好。</p>
+  </section>
+
+  <section class="counter rv" aria-labelledby="ordH">
+    <h2 id="ordH">點單台</h2>
+    <div class="row">
+      <label for="tIn">幾點喝的</label>
+      <input type="time" id="tIn" value="08:30">
+    </div>
+    <div class="chips" id="chips" role="group" aria-label="飲料品項，點一下入帳"></div>
+    <div class="row">
+      <label for="mgIn">自訂</label>
+      <input type="number" id="mgIn" min="1" max="1000" step="1" placeholder="mg" aria-label="自訂咖啡因毫克數">
+      <button class="chip" id="addCustom" type="button" style="padding:8px 14px"><b>入帳</b></button>
+    </div>
+    <hr style="border:0;border-top:1px solid var(--pk-line);margin:6px 0 14px">
+    <div class="row">
+      <label for="bedIn">今晚幾點睡</label>
+      <input type="time" id="bedIn" value="23:30">
+    </div>
+    <div class="row">
+      <label for="spd">你的肝還款速度</label>
+      <select id="spd">
+        <option value="3">快：約 3 小時（如吸菸者）</option>
+        <option value="5" selected>一般：約 5 小時</option>
+        <option value="10">慢：約 10 小時（如服用口服避孕藥）</option>
+        <option value="15">很慢：可達 15 小時（如懷孕後期）</option>
+      </select>
+    </div>
+    <p class="note">粗略估算，不是醫療建議；個人差異很大。</p>
+  </section>
+
+  <div class="receipt-wrap">
+    <article class="receipt" id="receipt" aria-label="咖啡因帳單">
+      <div class="r-head">
+        <div class="shop">肝 臟 商 行</div>
+        <div class="meta">咖啡因賒帳部・夜班　<span id="rDate"></span></div>
+      </div>
+      <hr class="hr">
+      <div id="lines" aria-live="polite"></div>
+      <hr class="hr">
+      <div class="tot"><span>今日入帳</span><span id="sum">0 mg</span></div>
+      <div class="muted" id="sumNote" style="font-size:12px"></div>
+      <div class="ledger" id="ledger"></div>
+      <div class="result" id="result"></div>
+      <div class="coupon" id="coupon"></div>
+      <div class="stamp" id="stamp" aria-hidden="true">這杯算明天的</div>
+    </article>
+  </div>
+
+  <section class="prose rv">
+    <p class="big">收銀員看了一眼，沒找錢。</p>
+    <p>他把帳單往印表機裡一塞：「我幫你印到你睡著那一刻，順便印到明天早上。」</p>
+  </section>
+
+  <div class="go"><button class="pk-btn" id="printBtn" type="button" disabled>列印到明天早上</button></div>
+  <p class="note" id="printHint" style="text-align:center">先在點單台入帳至少一杯。</p>
+
+  <section class="prose end" id="end" hidden>
+    <div class="gap"></div>
+    <p class="big" id="endBig"></p>
+    <p id="endTxt"></p>
+    <p id="endLast" class="muted" style="color:var(--pk-dim)"></p>
+    <button class="pk-btn reprint" id="reprint" type="button">重印一張</button>
+  </section>
+</main>
+
+<footer class="pk-foot pk-wrap">
+  資料：Drake et al., <i>J Clin Sleep Med</i> 2013；Harvard T.H. Chan Nutrition Source；衛福部食品藥物管理署咖啡因標示。
+</footer>
+
+<script src="../../../assets/page-kit.js"></script>
+<script>
+'use strict';
+const LS = 'cafbill.';
+const store = PK.store(LS);
+
+/* ───────── 純函式（node 斷言用） ───────── */
+const THR = 50; /* 就寢「大致結清」門檻 mg */
+function remain(dose, dtH, half){ return dtH < 0 ? 0 : dose * Math.pow(0.5, dtH / half); }
+function balance(drinks, tMin, half){
+  let s = 0;
+  for (const d of drinks) s += remain(d.mg, (tMin - d.t) / 60, half);
+  return s;
+}
+function normBed(bedMin){ return bedMin < 12 * 60 ? bedMin + 1440 : bedMin; }
+function normDrink(tMin, bedN){ return (bedN >= 1440 && tMin < 5 * 60) ? tMin + 1440 : tMin; }
+function cutoffMin(dose, bedN, half, thr){
+  if (dose <= thr) return bedN;
+  return bedN - half * 60 * Math.log2(dose / thr);
+}
+function timeBelow(drinks, fromMin, half, thr){
+  for (let m = fromMin; m <= fromMin + 72 * 60; m += 5) if (balance(drinks, m, half) < thr) return m;
+  return null;
+}
+function fmt(min){
+  const m = ((Math.round(min) % 1440) + 1440) % 1440;
+  return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+}
+function parseT(s){ const p = String(s || '').split(':'); const h = +p[0], m = +p[1]; return (isFinite(h) && isFinite(m)) ? h * 60 + m : null; }
+/* 哪一杯在就寢時留下最多 */
+function worstCup(drinks, bedN, half){
+  let best = null, v = -1;
+  for (const d of drinks){ const r = remain(d.mg, (bedN - d.t) / 60, half); if (r > v){ v = r; best = d; } }
+  return best ? { cup: best, left: v } : null;
+}
+/* 鉤子：挑一杯過去的拿鐵，算它現在剩幾成 */
+function hookCalc(nowMin){
+  let t = 15 * 60, label = '下午三點';
+  if (nowMin < 15 * 60){ if (nowMin >= 8 * 60 + 30){ t = 8 * 60; label = '早上八點'; } else { t = 15 * 60 - 1440; label = '昨天下午三點'; } }
+  const frac = Math.pow(0.5, (nowMin - t) / 60 / 5);
+  return { label, frac, tenths: Math.round(frac * 10) };
+}
+/* Drake 2013：400mg 於睡前 6 小時 → 就寢時殘量 */
+function drakeLeft(half){ return remain(400, 6, half); }
+
+if (typeof module !== 'undefined'){ module.exports = { remain, balance, normBed, normDrink, cutoffMin, timeBelow, fmt, parseT, worstCup, hookCalc, drakeLeft, THR }; }
+if (typeof document === 'undefined'){ /* node 測試時到此為止 */ }
+else {
+
+const MENU = [
+  { id:'esp',  name:'濃縮一份', mg:65,  c:'#c9a27a' },
+  { id:'drip', name:'美式／滴濾一杯', mg:95,  c:'#3f9b5c' },
+  { id:'yel',  name:'黃標大杯', mg:150, c:'#e0b52f' },
+  { id:'red',  name:'紅標特大杯', mg:200, c:'#d0453a' },
+  { id:'blk',  name:'紅茶一杯', mg:47,  c:'#a5623a' },
+  { id:'grn',  name:'綠茶一杯', mg:28,  c:'#7aa65a' },
+  { id:'cola', name:'可樂一罐', mg:40,  c:'#6b4a3a' }
+];
+const $ = (id) => document.getElementById(id);
+let drinks = store.get('drinks', []);
+if (!Array.isArray(drinks)) drinks = [];
+drinks = drinks.filter(d => d && isFinite(d.t) && isFinite(d.mg)).slice(0, 30);
+$('bedIn').value = store.get('bed', '23:30');
+$('spd').value = String(store.get('half', 5));
+if (!$('spd').value) $('spd').value = '5';
+
+/* 時鐘與鉤子 */
+function nowMin(){ const d = new Date(); return d.getHours() * 60 + d.getMinutes(); }
+function paintClock(){
+  const n = nowMin();
+  $('clock').innerHTML = fmt(n).replace(':', '<span class="colon">:</span>');
+  $('clock').setAttribute('aria-label', '現在 ' + fmt(n));
+}
+paintClock(); setInterval(paintClock, 20000);
+(function(){
+  const h = hookCalc(nowMin());
+  const t = h.tenths;
+  const amount = t >= 10 ? '幾乎一口都還沒少' : t >= 1 ? '還剩' + '零一二三四五六七八九'[t] + '成' : '還剩一點點';
+  $('hookLine').textContent = '你' + h.label + '那杯拿鐵，現在' + amount + '。';
+  $('hookSub').textContent = '它沒有下班。它在你血裡值夜班，等你關燈。';
+})();
+const d0 = new Date();
+$('rDate').textContent = d0.getFullYear() + '/' + String(d0.getMonth() + 1).padStart(2, '0') + '/' + String(d0.getDate()).padStart(2, '0');
+
+/* 點單 */
+const chips = $('chips');
+MENU.forEach(m => {
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'chip';
+  b.innerHTML = '<b><span class="dot" style="background:' + m.c + '"></span>' + m.name + '</b><small>' + m.mg + ' mg</small>';
+  b.setAttribute('aria-label', m.name + '，' + m.mg + ' 毫克，入帳');
+  b.addEventListener('click', () => addDrink(m.name, m.mg));
+  chips.appendChild(b);
+});
+$('addCustom').addEventListener('click', () => {
+  const v = Math.round(+$('mgIn').value);
+  if (!(v > 0 && v <= 1000)){ $('mgIn').focus(); PK.announce('請輸入 1 到 1000 之間的毫克數'); return; }
+  addDrink('自訂', v); $('mgIn').value = '';
+});
+function addDrink(name, mg){
+  const t = parseT($('tIn').value);
+  if (t === null){ $('tIn').focus(); return; }
+  drinks.push({ t, mg, name, k: Date.now() + Math.random() });
+  drinks.sort((a, b) => a.t - b.t);
+  const next = Math.min(t + 180, 23 * 60 + 30);
+  $('tIn').value = fmt(next);
+  save(); renderLines(true); resetPrint();
+  PK.announce('入帳：' + fmt(t) + ' ' + name + ' ' + mg + ' 毫克');
+}
+function save(){
+  store.set('drinks', drinks.map(d => ({ t: d.t, mg: d.mg, name: d.name })));
+  store.set('bed', $('bedIn').value);
+  store.set('half', +$('spd').value);
+}
+let lastNewK = null;
+function renderLines(animateLast){
+  const box = $('lines'); box.innerHTML = '';
+  if (!drinks.length){ box.innerHTML = '<div class="empty">（尚未入帳）</div>'; }
+  let maxK = -1, maxIdx = -1;
+  drinks.forEach((d, i) => { if (!d.k) d.k = i + 1; if (d.k > maxK){ maxK = d.k; maxIdx = i; } });
+  drinks.forEach((d, i) => {
+    const el = document.createElement('div');
+    el.className = 'line' + (animateLast && i === maxIdx ? ' new' : '');
+    el.dataset.k = d.k;
+    el.innerHTML = '<span>' + fmt(d.t) + '</span><span>' + d.name + '</span><span>' + d.mg + 'mg</span>';
+    const x = document.createElement('button');
+    x.type = 'button'; x.className = 'x'; x.textContent = '×';
+    x.setAttribute('aria-label', '刪除 ' + fmt(d.t) + ' ' + d.name);
+    x.addEventListener('click', () => { drinks.splice(i, 1); save(); renderLines(false); resetPrint(); });
+    el.appendChild(x);
+    box.appendChild(el);
+  });
+  const sum = drinks.reduce((s, d) => s + d.mg, 0);
+  $('sum').textContent = sum + ' mg';
+  $('sumNote').textContent = sum > 400 ? '已超過一般成人每日 400 mg 上限參考值' : sum > 300 ? '超過衛福部建議的每日 300 mg' : '';
+  $('printBtn').disabled = !drinks.length;
+  $('printHint').hidden = !!drinks.length;
+}
+$('bedIn').addEventListener('change', () => { save(); resetPrint(); });
+$('spd').addEventListener('change', () => { save(); resetPrint(); });
+
+/* 列印（高潮） */
+let printing = 0;
+function resetPrint(){
+  printing++;
+  $('ledger').innerHTML = ''; $('result').innerHTML = ''; $('result').classList.remove('on');
+  $('coupon').innerHTML = ''; $('coupon').classList.remove('on');
+  $('stamp').classList.remove('on', 'ok');
+  $('receipt').classList.remove('faded');
+  $('end').hidden = true;
+}
+function print(){
+  resetPrint();
+  const run = printing;
+  const half = +$('spd').value || 5;
+  const bedN = normBed(parseT($('bedIn').value) ?? 23 * 60 + 30);
+  const ds = drinks.map(d => ({ ...d, t: normDrink(d.t, bedN) })).sort((a, b) => a.t - b.t);
+  const start = Math.ceil(ds[0].t / 60) * 60;
+  const wake = Math.max(bedN + 60, 1440 + 7 * 60);
+  /* 列：每整點一列，外加就寢與起床 */
+  const pts = [];
+  if (ds[0].t < start) pts.push({ m: ds[0].t, kind: '' });
+  for (let m = start; m <= wake; m += 60) pts.push({ m, kind: '' });
+  pts.push({ m: bedN, kind: 'bed' });
+  if (!pts.some(p => p.m === wake)) pts.push({ m: wake, kind: 'wake' }); else pts.find(p => p.m === wake).kind = 'wake';
+  pts.sort((a, b) => a.m - b.m || (a.kind === 'bed' ? 1 : -1));
+  const rows = pts.filter((p, i, a) => !(p.kind === '' && a.some(q => q.kind && Math.abs(q.m - p.m) < 1)));
+  const vals = rows.map(r => balance(ds, r.m, half));
+  const peak = Math.max(1, ...vals);
+  const L = $('ledger');
+  L.innerHTML = '<hr class="hr"><div class="muted" style="text-align:center;font-size:12px;margin-bottom:4px">— 未清償餘額（每小時）—</div>';
+  const els = rows.map((r, i) => {
+    const el = document.createElement('div');
+    el.className = 'hrow' + (r.kind ? ' ' + r.kind : '');
+    el.style.setProperty('--k', (vals[i] / peak).toFixed(3));
+    const tag = r.kind === 'bed' ? '<span class="tag">↑ 就寢。燈關了，帳沒關。</span>' : r.kind === 'wake' ? '<span class="tag">↑ 隔天起床</span>' : '';
+    el.innerHTML = '<span>' + (r.m >= 1440 && r.kind !== 'bed' && r.m % 1440 === 0 ? '隔天' : fmt(r.m)) + '</span><span class="bar"><i></i></span><span class="mg">' + Math.round(vals[i]) + 'mg</span>' + tag;
+    L.appendChild(el);
+    return el;
+  });
+  const bedBal = balance(ds, bedN, half);
+  const wakeBal = balance(ds, wake, half);
+  const worst = worstCup(ds, bedN, half);
+  const fav = ds.reduce((a, d) => (d.mg >= a.mg ? d : a), ds[0]);
+  const cut = cutoffMin(fav.mg, bedN, half, THR);
+  const below = timeBelow(ds, bedN, half, THR);
+  const drake = drakeLeft(half);
+  const esp = (bedBal / 65);
+
+  const finish = () => {
+    if (run !== printing) return;
+    $('result').innerHTML =
+      '<hr class="hr">' +
+      '<div class="k"><span>就寢時未清償</span><b>' + Math.round(bedBal) + ' mg</b></div>' +
+      '<div class="k muted"><span>≈ 濃縮咖啡</span><span>' + esp.toFixed(1) + ' 份</span></div>' +
+      '<div class="k"><span>明早 ' + fmt(wake) + ' 仍欠</span><b>' + Math.round(wakeBal) + ' mg</b></div>' +
+      '<div class="k muted"><span>就寢時最大筆</span><span>' + fmt(worst.cup.t) + ' ' + worst.cup.name + '</span></div>' +
+      '<p class="muted" style="font-size:12px;margin:8px 0 0">對照：研究裡睡前 6 小時吞下 400 mg，睡眠少了一小時以上；那時體內約剩 ' + Math.round(drake) + ' mg。你今晚是它的 ' + Math.round(bedBal / drake * 100) + '%。</p>';
+    $('result').classList.add('on');
+    const st = $('stamp');
+    const over = bedBal >= THR;
+    st.textContent = over ? '這杯算明天的' : '大致結清';
+    st.classList.toggle('ok', !over);
+    /* 蓋在最大筆那一行上 */
+    const line = [...document.querySelectorAll('#lines .line')].find(el => +el.dataset.k === worst.cup.k);
+    const rc = $('receipt').getBoundingClientRect();
+    const target = over && line ? line : $('result');
+    const tr = target.getBoundingClientRect();
+    st.style.setProperty('--st', Math.max(10, tr.top - rc.top - 8) + 'px');
+    requestAnimationFrame(() => st.classList.add('on'));
+    const early = cut < 6 * 60;
+    $('coupon').innerHTML =
+      '<p class="muted" style="font-size:12px">明日截止券｜憑本券睡得像沒喝</p>' +
+      '<div class="cut">' + (early ? '改喝小杯吧' : fmt(cut) + ' 前') + '</div>' +
+      '<p style="font-size:12.5px">' + (early
+        ? '以你的還款速度，一杯「' + fav.name + '」（' + fav.mg + ' mg）就算清晨六點喝，睡前也還不到 ' + THR + ' mg 以下。'
+        : '想照樣喝一杯「' + fav.name + '」（' + fav.mg + ' mg），最晚在這個時間喝完，到就寢時它就還到 ' + THR + ' mg 以下。') + '</p>';
+    $('coupon').classList.add('on');
+    PK.announce('就寢時還欠 ' + Math.round(bedBal) + ' 毫克，明早仍欠 ' + Math.round(wakeBal) + ' 毫克。' + (over ? '這杯算明天的。' : '大致結清。'));
+    showEnd(over, below, bedN, wakeBal);
+  };
+
+  if (PK.reduced()){
+    els.forEach(e => e.classList.add('on')); finish(); return;
+  }
+  let i = 0;
+  const step = () => {
+    if (run !== printing) return;
+    if (i < els.length){
+      els[i].classList.add('on');
+      if (els[i].classList.contains('bed')) els[i].scrollIntoView({ block: 'center', behavior: 'smooth' });
+      i++; setTimeout(step, els[i - 1].classList.contains('bed') ? 700 : 110);
+    } else setTimeout(finish, 350);
+  };
+  step();
+}
+$('printBtn').addEventListener('click', print);
+
+function showEnd(over, below, bedN, wakeBal){
+  const e = $('end'); e.hidden = false;
+  if (over){
+    $('endBig').textContent = '所以今晚那杯，記在明天的帳上。';
+    $('endTxt').textContent = '它不會讓你睡不著那麼戲劇化。它比較像一個不肯離席的客人：你睡了，它還坐在客廳，把深睡切得零零碎碎。帳要到 ' + (below ? (below >= 1440 ? '隔天 ' : '') + fmt(below) : '很久以後') + ' 才淡到 ' + THR + ' mg 以下——那時鬧鐘說不定已經響過了。';
+  } else {
+    $('endBig').textContent = '今晚的帳，睡前就淡得差不多了。';
+    $('endTxt').textContent = '明早起床時還欠 ' + Math.round(wakeBal) + ' mg，大概是半杯綠茶。照今天這個時刻表喝，明天也能這樣結帳。';
+  }
+  $('endLast').textContent = '熱感紙收據收進抽屜，幾年後會褪成一張白紙。這張也是——不過它褪色的速度，由你的肝決定。';
+  if (!PK.reduced()){
+    const io = new IntersectionObserver(es => {
+      if (es[0].isIntersecting){ setTimeout(() => $('receipt').classList.add('faded'), 1500); io.disconnect(); }
+    }, { threshold: .6 });
+    io.observe($('endLast'));
+  }
+}
+$('reprint').addEventListener('click', () => { PK.scrollTo($('receipt')); setTimeout(print, PK.reduced() ? 0 : 500); });
+
+PK.onMotionChange(r => { if (r) $('receipt').classList.remove('faded'); });
+renderLines(false);
+PK.reveal();
+}
+</script>
+</body>
+</html>

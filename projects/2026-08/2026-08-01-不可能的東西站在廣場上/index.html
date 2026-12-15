@@ -445,6 +445,7 @@ function gapWorld(yaw, pitch){        // 頭尾兩顆在畫面上分開多遠
 var cv = $('cv'), ctx = cv.getContext('2d');
 var painted = false;
 var img = null, buf32 = null, zb = null, cw = 0, chh = 0, cssW = 0, scale = 1, BG32 = 0;
+var ccx = 0, ccy = 0;                 // 2026-12-16 保養：draw() 會寫入這兩個值，原本漏宣告，嚴格模式下 ReferenceError 讓雕塑整張空白
 var yaw = MY, pitch = MP, marked = false;
 try { marked = localStorage.getItem(LS + 'mark') === '1'; } catch (e){}
 
@@ -514,7 +515,7 @@ function draw(){
     var sx0 = 1e9, sx1 = -1e9, sy0 = 1e9, sy1 = -1e9, k2;
     for (k2 = 0; k2 < 8; k2++){
       var p = proj([cx + OFF[k2][0], cy + OFF[k2][1], cz + OFF[k2][2]], B);
-      var qx = p[0]*scale + halfW, qy = p[1]*scale + halfH;
+      var qx = (p[0] - ccx)*scale + halfW, qy = (p[1] - ccy)*scale + halfH;
       if (qx < sx0) sx0 = qx;
       if (qx > sx1) sx1 = qx;
       if (qy < sy0) sy0 = qy;
@@ -531,10 +532,10 @@ function draw(){
     var cr = col[0], cg = col[1], cb = col[2];
 
     for (var yy = ay0; yy <= ay1; yy++){
-      var wy = -((yy + 0.5 - halfH) / scale);
+      var wy = -((yy + 0.5 - halfH) / scale + ccy);
       var row = yy * cw;
       for (var xx = ax0; xx <= ax1; xx++){
-        var wx = (xx + 0.5 - halfW) / scale;
+        var wx = (xx + 0.5 - halfW) / scale + ccx;
         var ox = b0 + r0*wx + u0*wy, oy = b1 + r1*wx + u1*wy, oz = b2 + r2*wx + u2*wy;
 
         var ta = (lox - ox) * ivx, tb = (hix - ox) * ivx, sg = -1, tmp;

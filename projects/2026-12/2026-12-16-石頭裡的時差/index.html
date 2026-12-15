@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>石頭裡的時差｜每日小專案</title>
+<meta name="description" content="地震會寄兩封信：第一封輕、第二封會推倒高架橋。1992 年起，新幹線讀第一封信就剎車。換你守在地震計前，四回合，比砂石車、比機器、比距離。">
+<link rel="stylesheet" href="../../../assets/page-kit.css">
+<style>
+:root{
+  --pk-bg:#0a0e12; --pk-ink:#e6eaec; --pk-dim:#8a979f; --pk-accent:#ff6a3d;
+  --pk-line:rgba(230,234,236,.12);
+  --p:#5fd3c6; --s:#ff6a3d; --truck:#c9b36a; --you:#f2f2f2; --box:#8fb3ff;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+}
+body{background:
+  linear-gradient(rgba(95,211,198,.035) 1px,transparent 1px) 0 0/100% 32px,
+  var(--pk-bg);}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.22em;color:var(--pk-dim);margin:0 0 20px}
+.pk-hero h1 em{font-style:normal;color:var(--p)}
+.pk-hero h1 strong{font-weight:inherit;color:var(--s)}
+.pk-hero p{font-size:17px}
+.hero-wave{display:block;width:100%;height:60px;margin:6px 0 18px;overflow:visible}
+.hero-wave path{fill:none;stroke-width:1.6;stroke-linecap:round}
+.hero-wave .hp{stroke:var(--p)} .hero-wave .hs{stroke:var(--s)}
+.hero-wave .dot{fill:var(--pk-ink)}
+
+.chap{padding:14vh 0 2vh;display:none}
+.chap.on{display:block}
+.chap .no{font-family:var(--mono);font-size:12px;letter-spacing:.25em;color:var(--pk-accent);margin:0 0 10px}
+.chap h2{font-family:var(--pk-serif);font-weight:600;font-size:clamp(22px,5vw,30px);line-height:1.45;margin:0 0 18px}
+.chap p{font-size:16.5px}
+.pull{font-family:var(--pk-serif);font-size:clamp(19px,4.4vw,24px);line-height:1.6;margin:26px 0;padding-left:16px;border-left:3px solid var(--p)}
+.go{margin:26px 0 0}
+.dim{color:var(--pk-dim)}
+
+/* 地震計台 */
+.stage{margin:26px 0 8px;border:1px solid var(--pk-line);border-radius:10px;background:#070a0d;overflow:hidden;
+  box-shadow:inset 0 0 40px rgba(0,0,0,.6)}
+.stage.quake{animation:quake .6s cubic-bezier(.36,.07,.19,.97) 2}
+@keyframes quake{10%,90%{transform:translateX(-2px)}20%,80%{transform:translateX(4px)}30%,50%,70%{transform:translate(-7px,2px)}40%,60%{transform:translate(7px,-2px)}}
+.st-head{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 14px;font-family:var(--mono);
+  font-size:12px;letter-spacing:.1em;color:var(--pk-dim);border-bottom:1px solid var(--pk-line)}
+.st-head b{color:var(--pk-ink);font-weight:500}
+.rec{display:inline-block;width:8px;height:8px;border-radius:50%;background:#444;margin-right:6px;vertical-align:1px}
+.rec.on{background:var(--s);animation:pulse 1s steps(2) infinite}
+@keyframes pulse{50%{opacity:.25}}
+canvas.trace{display:block;width:100%;height:180px}
+.st-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border-top:1px solid var(--pk-line);flex-wrap:wrap}
+.st-msg{font-size:14px;color:var(--pk-dim);min-height:1.6em;flex:1;min-width:12em}
+.st-msg.hot{color:var(--pk-ink)}
+.box-tag{font-family:var(--mono);font-size:12px;color:var(--box);padding:3px 8px;border:1px solid rgba(143,179,255,.4);border-radius:4px;display:none}
+.box-tag.on{display:inline-block}
+.box-tag.fired{background:var(--box);color:#07101c}
+.stop{appearance:none;cursor:pointer;font:inherit;font-size:17px;letter-spacing:.2em;font-weight:600;
+  color:#fff;background:var(--s);border:0;border-radius:8px;padding:14px 26px;min-width:9em;
+  box-shadow:0 6px 0 #a63a1a;transition:transform .08s,box-shadow .08s,opacity .2s}
+.stop:active{transform:translateY(5px);box-shadow:0 1px 0 #a63a1a}
+.stop:disabled{opacity:.35;cursor:default}
+.stop:focus-visible{outline:2px solid #fff;outline-offset:3px}
+.kbd{font-family:var(--mono);font-size:11px;color:var(--pk-dim);margin-top:4px;text-align:right}
+
+/* 結果時間線 */
+.result{margin:18px 0 0;padding:16px 16px 18px;border:1px solid var(--pk-line);border-radius:10px;background:rgba(255,255,255,.02)}
+.result h3{margin:0 0 6px;font-size:17px;font-family:var(--pk-serif)}
+.tl{position:relative;height:58px;margin:18px 4px 6px;border-bottom:1px solid var(--pk-line)}
+.tl .seg{position:absolute;bottom:0;height:6px;background:linear-gradient(90deg,var(--p),var(--s));opacity:.55;transform-origin:left}
+.tl .mk{position:absolute;bottom:0;transform:translateX(-50%);font-family:var(--mono);font-size:11px;white-space:nowrap;text-align:center;line-height:1.3}
+.tl .mk::after{content:"";display:block;width:2px;height:14px;margin:3px auto 0;background:currentColor}
+.tl .mk.p{color:var(--p)} .tl .mk.s{color:var(--s)} .tl .mk.y{color:var(--you);bottom:22px} .tl .mk.b{color:var(--box);bottom:22px} .tl .mk.t{color:var(--truck)}
+.nums{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:10px;font-size:14px}
+.nums b{font-family:var(--mono);font-size:20px;font-weight:500;display:block;color:var(--pk-ink)}
+.nums span{color:var(--pk-dim)}
+
+/* 2011 地圖 */
+.map{display:none;margin:20px 0 0;border:1px solid var(--pk-line);border-radius:10px;background:#070a0d;overflow:hidden}
+.map.on{display:block}
+.map svg{display:block;width:100%;height:auto;overflow:visible}
+.map .coast{fill:#111a20;stroke:#2a3a44;stroke-width:1.5}
+.map .line{stroke:#d9dde0;stroke-width:3;stroke-dasharray:2 5;fill:none}
+.map .ring{fill:none;transform-box:view-box;transform-origin:520px 170px;transform:scale(0)}
+.map .ring.pw{stroke:var(--p);stroke-width:2}
+.map .ring.sw{stroke:var(--s);stroke-width:3}
+.map .lab{font-family:var(--mono);font-size:13px;fill:var(--pk-dim)}
+.map .train{fill:var(--box)}
+.gauge{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;padding:12px 16px;border-top:1px solid var(--pk-line);font-family:var(--mono)}
+.gauge .v{font-size:clamp(30px,8vw,44px);line-height:1;color:var(--pk-ink)}
+.gauge .v small{font-size:13px;color:var(--pk-dim);margin-left:4px}
+.gauge .clk{font-size:14px;color:var(--pk-dim);text-align:right}
+.vbar{height:4px;background:rgba(255,255,255,.08);margin:0 16px 14px;border-radius:2px;overflow:hidden}
+.vbar i{display:block;height:100%;width:100%;background:var(--box);transform-origin:left;transition:transform .2s linear}
+
+.chips{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0 6px}
+.chip{appearance:none;cursor:pointer;font:inherit;font-family:var(--mono);font-size:14px;color:var(--pk-ink);
+  background:transparent;border:1px solid var(--pk-line);border-radius:999px;padding:8px 16px;transition:border-color .2s,background .2s}
+.chip:hover{border-color:var(--p)}
+.chip[aria-pressed=true]{background:var(--p);color:#03110f;border-color:var(--p)}
+.chip:focus-visible{outline:2px solid var(--p);outline-offset:2px}
+.gapout{font-size:17px;min-height:2em}
+.gapout b{font-family:var(--mono);font-size:24px;color:var(--p);font-weight:500}
+.end{font-family:var(--pk-serif);font-size:clamp(20px,4.8vw,26px);line-height:1.7;margin-top:46px}
+
+@media (max-width:560px){
+  canvas.trace{height:150px}
+  .stop{width:100%}
+  .kbd{display:none}
+  .chap{padding-top:10vh}
+}
+@media (prefers-reduced-motion: reduce){
+  .stage.quake{animation:none}
+  .rec.on{animation:none}
+  .vbar i{transition:none}
+}
+</style>
+</head>
+<body>
+<a class="pk-home" href="../../../index.html">← 回首頁</a>
+
+<header class="pk-hero">
+  <div class="pk-wrap">
+    <p class="kicker rv">1992・東海道新幹線・地震計室</p>
+    <h1 class="rv">地震會寄兩封信。</h1>
+    <svg class="hero-wave rv" viewBox="0 0 600 60" aria-hidden="true">
+      <path class="hp" id="hp" d=""></path><path class="hs" id="hs" d=""></path>
+    </svg>
+    <p class="rv"><em style="font-style:normal;color:var(--p)">第一封</em>跑得快，輕得像隔壁有人拉了一下椅子。<strong style="font-weight:inherit;color:var(--s)">第二封</strong>慢半拍——它會把高架橋推歪。</p>
+    <p class="rv">兩封之間隔多久，看你離寄件地多遠：大約每遠九公里，多一秒。</p>
+    <p class="rv">1992 年，東海道新幹線決定不再等第二封信。</p>
+    <div class="go rv"><button class="pk-btn" id="g0">去值夜班</button></div>
+  </div>
+</header>
+
+<main class="pk-wrap">
+
+  <section class="chap" id="c1">
+    <p class="no">第一回・距離 60 公里</p>
+    <h2>你就是那根針。</h2>
+    <p>靜岡某處地底，一根針整夜在紙上抖：風、浪、遠處國道的砂石車。今晚某個時刻，六十公里外的斷層會滑一下。</p>
+    <p>第一封信（<span style="color:var(--p)">P 波</span>）一到，就按「停車」。太早，整條東海道會為一輛砂石車煞住；太晚，第二封信（<span style="color:var(--s)">S 波</span>）就先到了。</p>
+    <p class="dim">提示：大的不一定是地震。</p>
+    <div class="slot" id="slot1"></div>
+    <div class="go" id="n1" hidden><button class="pk-btn" id="g1">那機器怎麼做？</button></div>
+  </section>
+
+  <section class="chap" id="c2">
+    <p class="no">第二回・同樣 60 公里</p>
+    <h2>中村豐的盒子不看大小。</h2>
+    <p>鐵道技術研究所的中村豐，從 1980 年代就在想一件事：別等搖得夠大才反應——看第一封信<em style="font-style:normal">長什麼樣</em>。</p>
+    <p>P 波開頭那幾秒，抖得又密又直，跟卡車那種慢吞吞的晃法不同。從頭三秒的週期和振幅，<b>一台</b>地震計就能自己估出規模和距離，不必等別的站回報。他把這套東西叫 UrEDAS。</p>
+    <p>1992 年，它跟著「希望號」一起上線。再值一次班——這回，盒子坐你旁邊。</p>
+    <div class="slot" id="slot2"></div>
+    <div class="go" id="n2" hidden><button class="pk-btn" id="g2">把斷層搬近一點</button></div>
+  </section>
+
+  <section class="chap" id="c3">
+    <p class="no">第三回・2004 年 10 月 23 日 17:56</p>
+    <h2>這一次，信從隔壁寄出。</h2>
+    <p>新潟中越。上越新幹線「朱鷺 325 號」正以時速約 200 公里駛向長岡。震源就在附近，十公里上下。</p>
+    <p>盒子還在。你也還在。試試看。</p>
+    <div class="slot" id="slot3"></div>
+    <div id="after3" hidden>
+      <p class="pull">兩封信幾乎同時塞進信箱。</p>
+      <p>十節車廂，八節脫軌。這是新幹線 1964 年通車以來，營業列車第一次出軌。車上 154 人，沒有一個受傷——高架橋沒倒，車底的零件碰巧夾住了鋼軌，車身沒有翻下去。</p>
+      <p>盒子沒有失職。它缺的不是速度，是<b>距離</b>。而距離買不到——只能把耳朵往外搬，搬到海邊，搬到比鐵路更靠近斷層的地方。</p>
+      <div class="go"><button class="pk-btn" id="g3">把耳朵搬到海上</button></div>
+    </div>
+  </section>
+
+  <section class="chap" id="c4">
+    <p class="no">最後一回・2011 年 3 月 11 日 14:46</p>
+    <h2>你在金華山島上。</h2>
+    <p>宮城外海一座小島，JR 東日本的海岸地震計架在這裡。斷層在更遠的海底；島後方的內陸，東北新幹線上十九列載客列車正在全速奔馳。</p>
+    <p>第一封信一到就按。這次，後面還有很長一段要等。</p>
+    <div class="slot" id="slot4"></div>
+    <div class="map" id="map" aria-label="斷電後的時間推進：S 波從外海逼近新幹線，列車速度下降">
+      <svg viewBox="0 0 600 340" role="img" aria-hidden="true">
+        <path class="coast" d="M0 0 H330 C350 60 300 90 345 130 C380 160 330 200 360 240 C385 275 340 300 350 340 H0 Z"/>
+        <circle class="ring pw" id="ringP" cx="520" cy="170" r="300"/>
+        <circle class="ring sw" id="ringS" cx="520" cy="170" r="300"/>
+        <circle cx="520" cy="170" r="6" fill="var(--s)"/>
+        <text class="lab" x="482" y="200">震源</text>
+        <circle cx="372" cy="150" r="5" fill="var(--p)"/>
+        <text class="lab" x="384" y="146">金華山</text>
+        <path class="line" d="M150 10 V330"/>
+        <text class="lab" x="160" y="26">東北新幹線</text>
+        <g id="trainG"><rect class="train" x="144" y="60" width="12" height="44" rx="5"/></g>
+      </svg>
+      <div class="gauge"><div class="v"><span id="spd">275</span><small>km/h</small></div><div class="clk" id="clk">剎車後 0 秒</div></div>
+      <div class="vbar"><i id="vbar"></i></div>
+    </div>
+    <div id="after4" hidden>
+      <p class="pull">最強的搖晃，在剎車後大約七十秒才到。</p>
+      <p>那時，列車已從全速降到時速一百公里上下。東北新幹線上載客的十九列，沒有一列脫軌，沒有人受傷。</p>
+      <p>同一個想法，2007 年起被氣象廳搬進了每個人的口袋：手機上的緊急地震速報。原理沒變——搶在第二封信之前，把第一封信讀完。</p>
+      <p>你離震央多遠，就決定你有幾秒：</p>
+      <div class="chips" role="group" aria-label="離震央距離">
+        <button class="chip" data-d="30" aria-pressed="false">30 公里</button>
+        <button class="chip" data-d="100" aria-pressed="false">100 公里</button>
+        <button class="chip" data-d="300" aria-pressed="false">300 公里</button>
+      </div>
+      <p class="gapout" id="gapout" aria-live="polite"></p>
+      <p class="end">下次手機先尖叫、地板還沒動的那幾秒，別拿來確認是不是誤報。<br>那是石頭裡兩種速度的差，替你攢下來的。</p>
+    </div>
+  </section>
+</main>
+
+<template id="stageT">
+  <div class="stage">
+    <div class="st-head"><span><i class="rec"></i><b class="st-name">地震計</b></span><span class="st-clock">00.0 s</span></div>
+    <canvas class="trace" aria-label="地震計波形，即時捲動"></canvas>
+    <div class="st-foot">
+      <div class="st-msg" aria-live="polite">按下開始，針會開始抖。</div>
+      <span class="box-tag">UrEDAS：監聽中</span>
+      <div><button class="stop" type="button">開始</button><div class="kbd">空白鍵也可以</div></div>
+    </div>
+  </div>
+</template>
+
+<footer class="pk-foot pk-wrap">
+  資料來源：Nakamura（UrEDAS, WCEE 2004/2008）；JR 東日本年報 2005、2011；日本運輸安全委員會 RA2013-1；Highlighting Japan 2013.03。
+</footer>
+
+<script src="../../../assets/page-kit.js"></script>
+<script>
+'use strict';
+const LS = 'ureda92.';
+const store = PK.store(LS);
+PK.reveal();
+
+/* ───────── 純函式（node 斷言用） ───────── */
+const VP = 6.5, VS = 3.8, DECEL = 2.5;   /* km/s、km/s、km/h 每秒（本頁假設） */
+function gapSec(d){ return d * (1 / VS - 1 / VP); }
+function speedAt(v0, tBrake, tHit){
+  if (tBrake === null || tBrake === undefined || tBrake >= tHit) return v0;
+  return Math.max(0, v0 - DECEL * (tHit - tBrake));
+}
+function judge(t, R){
+  if (t === null) return 'none';
+  if (t < R.tP){ return (R.tTruck !== null && t >= R.tTruck && t <= R.tTruck + 2.6) ? 'truck' : 'false'; }
+  return t < R.tS ? 'ok' : 'late';
+}
+function makeRound(d, truck, rand){
+  const tTruck = truck ? 2.2 + rand() * 1.8 : null;
+  const tP = (truck ? tTruck + 3.2 : 3) + rand() * 3;
+  const tS = tP + gapSec(d);
+  return { d, tTruck, tP, tS, tEnd: tS + 2.6 };
+}
+/* 波形振幅（決定性；n 為 0..1 的雜訊） */
+function amp(t, R, n){
+  let y = .045 * (Math.sin(t * 37.1) + Math.sin(t * 53.7 + 1) * .7 + (n - .5) * 1.4) / 2;
+  if (R.tTruck !== null && t >= R.tTruck && t <= R.tTruck + 1.8){
+    y += .34 * Math.sin(Math.PI * (t - R.tTruck) / 1.8) * Math.sin(2 * Math.PI * 3.2 * t);
+  }
+  if (t >= R.tP){
+    const k = Math.min(1, (t - R.tP) / .25);
+    y += .16 * k * Math.sin(2 * Math.PI * 9.5 * t) * (.75 + .25 * Math.sin(t * 5));
+  }
+  if (t >= R.tS){
+    const k = Math.min(1, (t - R.tS) / .35);
+    y += .9 * k * Math.exp(-(t - R.tS) / 3.5) * Math.sin(2 * Math.PI * 2.1 * t + .6 * Math.sin(t * 4));
+  }
+  return Math.max(-1, Math.min(1, y));
+}
+if (typeof module !== 'undefined') module.exports = { gapSec, speedAt, judge, makeRound, amp, VP, VS, DECEL };
+
+/* ───────── 地震計台（每回合一個） ───────── */
+const $ = s => document.querySelector(s);
+let activeStage = null;
+
+function Stage(slot, cfg){
+  const node = $('#stageT').content.firstElementChild.cloneNode(true);
+  slot.appendChild(node);
+  const cv = node.querySelector('canvas'), ctx = cv.getContext('2d');
+  const msg = node.querySelector('.st-msg'), btn = node.querySelector('.stop'), rec = node.querySelector('.rec');
+  const clock = node.querySelector('.st-clock'), tag = node.querySelector('.box-tag');
+  node.querySelector('.st-name').textContent = cfg.name;
+  if (cfg.box){ tag.classList.add('on'); tag.textContent = (cfg.boxName || 'UrEDAS') + '：監聽中'; }
+  let R = null, t = 0, state = 'idle', press = null, boxAt = null, shaken = false;
+  const WIN = 8;
+
+  function say(s, hot){ msg.textContent = s; msg.classList.toggle('hot', !!hot); }
+  function draw(){
+    const r = cv.getBoundingClientRect(); if (r.width < 80) return;
+    const { w, h, dpr } = PK.fitCanvas(cv, r.height);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    ctx.strokeStyle = 'rgba(230,234,236,.07)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(0, h / 2); ctx.lineTo(w, h / 2); ctx.stroke();
+    if (!R) return;
+    const reduced = PK.reduced();
+    /* 一般：右緣是「現在」往左捲；reduced：固定座標軸，線條由左往右長 */
+    const t0 = reduced ? Math.max(0, Math.floor(t / WIN) * WIN) : t - WIN;
+    const xOf = tt => (tt - t0) / WIN * w;
+    const marks = [];
+    if (press !== null) marks.push([press, '#f2f2f2']);
+    if (boxAt !== null && boxAt <= t) marks.push([boxAt, '#8fb3ff']);
+    marks.forEach(([tt, c]) => { const x = xOf(tt); if (x < 0 || x > w) return;
+      ctx.strokeStyle = c; ctx.setLineDash([3, 4]); ctx.beginPath(); ctx.moveTo(x, 6); ctx.lineTo(x, h - 6); ctx.stroke(); ctx.setLineDash([]); });
+    ctx.lineWidth = 1.6; ctx.lineJoin = 'round';
+    const step = 1 / 90;
+    let prev = null;
+    for (let tt = Math.max(0, t0); tt <= t; tt += step){
+      const col = tt >= R.tS ? '#ff6a3d' : (tt >= R.tP ? '#5fd3c6' : '#9aa5ab');
+      const y = h / 2 - amp(tt, R, PK.hash(Math.round(tt * 90) + R.seed)) * (h / 2 - 8);
+      const x = xOf(tt);
+      if (prev){ ctx.strokeStyle = col; ctx.beginPath(); ctx.moveTo(prev[0], prev[1]); ctx.lineTo(x, y); ctx.stroke(); }
+      prev = [x, y];
+    }
+  }
+  function tick(dt){
+    t += dt; clock.textContent = t.toFixed(1).padStart(4, '0') + ' s';
+    if (cfg.box && boxAt !== null && t >= boxAt && !tag.classList.contains('fired')){
+      tag.classList.add('fired'); tag.textContent = (cfg.boxName || 'UrEDAS') + '：已發令';
+      if (cfg.autoStop && press === null){ finish(null, true); return; }
+    }
+    if (t >= R.tS && !shaken){ shaken = true; if (!PK.reduced()){ node.classList.remove('quake'); void node.offsetWidth; node.classList.add('quake'); } }
+    draw();
+    if (t >= R.tEnd) finish(press);
+  }
+  function start(){
+    R = makeRound(cfg.d, cfg.truck, Math.random); R.seed = Math.floor(Math.random() * 1e6);
+    t = 0; press = null; shaken = false; boxAt = cfg.box ? R.tP + cfg.boxDelay : null;
+    tag.classList.remove('fired'); tag.textContent = (cfg.boxName || 'UrEDAS') + '：監聽中';
+    state = 'run'; rec.classList.add('on'); btn.textContent = '停車'; btn.setAttribute('aria-label', '停車');
+    say('監聽中……', false); activeStage = api; PK.tick(tick);
+    PK.announce('開始監聽。');
+  }
+  function stop(){
+    PK.untick(tick); rec.classList.remove('on'); state = 'done'; activeStage = null;
+  }
+  function finish(p, byBox){
+    stop(); draw();
+    const verdict = byBox ? 'box' : judge(p, R);
+    if (verdict === 'truck' || verdict === 'false'){
+      btn.textContent = '再值一次'; state = 'idle';
+      say(verdict === 'truck' ? '那是一輛砂石車。整條線為它停了十分鐘。' : '針什麼也沒說，你先慌了。整條線白停一趟。', true);
+      PK.announce(msg.textContent); return;
+    }
+    if (byBox) say((cfg.boxName || 'UrEDAS') + ' 已發令。', true);
+    btn.disabled = true; btn.textContent = '已結束';
+    cfg.onDone({ R, press: p, boxAt: cfg.box ? boxAt : null, verdict, node });
+  }
+  btn.addEventListener('click', () => {
+    if (state === 'idle') start();
+    else if (state === 'run'){ press = t; const v = judge(t, R);
+      if (v === 'truck' || v === 'false') finish(t);
+      else { say(v === 'ok' ? '剎車指令送出。' : '晚了，第二封信已經到了。', true); btn.disabled = true; if (cfg.endOnPress) finish(t); }
+    }
+  });
+  const api = { press: () => btn.click(), running: () => state === 'run' };
+  draw();
+  return api;
+}
+document.addEventListener('keydown', e => {
+  if (e.code === 'Space' && activeStage && activeStage.running() && !/input|textarea|button/i.test(e.target.tagName)){
+    e.preventDefault(); activeStage.press();
+  }
+});
+
+/* 結果卡 */
+function resultCard(slot, o, v0, title){
+  const { R } = o; const span = R.tEnd;
+  const pc = tt => (Math.max(0, Math.min(span, tt)) / span * 100).toFixed(2) + '%';
+  const brake = [o.press, o.boxAt].filter(x => x !== null && x < R.tS);
+  const best = brake.length ? Math.min.apply(null, brake) : null;
+  const vYou = speedAt(v0, o.press, R.tS), vBox = o.boxAt !== null ? speedAt(v0, o.boxAt, R.tS) : null;
+  const el = document.createElement('div'); el.className = 'result';
+  let h = '<h3>' + title + '</h3><div class="tl">';
+  h += '<div class="seg" style="left:' + pc(R.tP) + ';width:' + ((R.tS - R.tP) / span * 100).toFixed(2) + '%"></div>';
+  if (R.tTruck !== null) h += '<div class="mk t" style="left:' + pc(R.tTruck + .9) + '">卡車</div>';
+  h += '<div class="mk p" style="left:' + pc(R.tP) + '">P</div><div class="mk s" style="left:' + pc(R.tS) + '">S</div>';
+  if (o.press !== null) h += '<div class="mk y" style="left:' + pc(o.press) + '">你</div>';
+  if (o.boxAt !== null) h += '<div class="mk b" style="left:' + pc(o.boxAt) + '">盒子</div>';
+  h += '</div><div class="nums">';
+  h += '<div><b>' + gapSec(R.d).toFixed(1) + ' s</b><span>兩封信的時差</span></div>';
+  h += '<div><b>' + (o.press !== null ? (o.press - R.tP).toFixed(2) + ' s' : '—') + '</b><span>你在 P 波後多久按</span></div>';
+  if (vBox !== null) h += '<div><b>' + (o.boxAt - R.tP).toFixed(1) + ' s</b><span>盒子的反應</span></div>';
+  h += '<div><b>' + Math.round(best === null ? v0 : speedAt(v0, best, R.tS)) + '</b><span>S 波到時的時速（km/h）</span></div>';
+  h += '</div>';
+  el.innerHTML = h; slot.appendChild(el);
+  return { vYou, vBox, best };
+}
+
+/* ───────── 劇情推進 ───────── */
+function open(id){ const s = $(id); s.classList.add('on'); PK.scrollTo(s); }
+function hideGo(btn){ btn.closest('.go').style.display = 'none'; }
+const log = store.get('log', {});
+
+$('#g0').addEventListener('click', e => { hideGo(e.target); open('#c1'); });
+
+Stage($('#slot1'), { name:'靜岡・地震計 #1', d:60, truck:true, box:false, onDone(o){
+  const r = resultCard($('#slot1'), o, 270, o.verdict === 'ok' ? '你在第二封信之前喊了停。' : '第二封信先到了。');
+  const p = document.createElement('p');
+  p.textContent = o.verdict === 'ok'
+    ? '你多換來 ' + (o.R.tS - o.press).toFixed(1) + ' 秒的剎車，每一秒大約削掉 2.5 km/h。不多，可是你一整晚都得盯著，而且下一輛卡車還會來。'
+    : '盯著一根針、分辨哪一下才算數，比想像中難。下一輛卡車也還在路上。';
+  $('#slot1').appendChild(p);
+  log.r1 = o.press === null ? null : +(o.press - o.R.tP).toFixed(2); store.set('log', log);
+  $('#n1').hidden = false;
+}});
+$('#g1').addEventListener('click', e => { hideGo(e.target); open('#c2'); });
+
+Stage($('#slot2'), { name:'靜岡・UrEDAS', d:60, truck:true, box:true, boxDelay:3, onDone(o){
+  const r = resultCard($('#slot2'), o, 270, '你和盒子。');
+  const you = o.press !== null && o.press < o.R.tS ? o.press - o.R.tP : null;
+  const p = document.createElement('p');
+  if (you !== null && you < 3) p.textContent = '你比盒子快了 ' + (3 - you).toFixed(1) + ' 秒。可是它不眨眼、不打瞌睡，砂石車經過時連看都不看一眼——一台盒子守一段線，二十四小時。';
+  else p.textContent = '盒子先動了。它不比你聰明，它只是一直在看，而且對砂石車不感興趣。';
+  $('#slot2').appendChild(p);
+  const q = document.createElement('p'); q.className = 'dim';
+  q.textContent = '六十公里，盒子還有餘裕。那如果斷層再近一點呢？'; $('#slot2').appendChild(q);
+  log.r2 = you === null ? null : +you.toFixed(2); store.set('log', log);
+  $('#n2').hidden = false;
+}});
+$('#g2').addEventListener('click', e => { hideGo(e.target); open('#c3'); });
+
+Stage($('#slot3'), { name:'上越・2004.10.23', d:10, truck:false, box:true, boxDelay:3, onDone(o){
+  const r = resultCard($('#slot3'), o, 200, '時差：' + gapSec(10).toFixed(1) + ' 秒。');
+  log.r3 = o.press === null ? null : +(o.press - o.R.tP).toFixed(2); store.set('log', log);
+  $('#after3').hidden = false; PK.scrollTo($('#after3'));
+}});
+$('#g3').addEventListener('click', e => { hideGo(e.target); open('#c4'); });
+
+/* 最後一回：按下後進入壓縮時間的七十秒 */
+Stage($('#slot4'), { name:'金華山・海岸地震計', d:40, truck:false, box:true, boxName:'海岸地震計', boxDelay:1.2, autoStop:true, endOnPress:true, onDone(o){
+  const mine = o.press !== null && o.verdict === 'ok';
+  const p = document.createElement('p');
+  p.textContent = mine ? '你按下的同一瞬間，變電所切斷了整條線的電。三秒後，緊急剎車咬住每一個車輪。'
+    : '海岸地震計比你先一步：變電所切斷了整條線的電。三秒後，緊急剎車咬住每一個車輪。';
+  $('#slot4').appendChild(p);
+  log.r4 = mine ? +(o.press - o.R.tP).toFixed(2) : 'box'; store.set('log', log);
+  runFinale();
+}});
+
+function runFinale(){
+  const map = $('#map'); map.classList.add('on'); PK.scrollTo(map);
+  const ringP = $('#ringP'), ringS = $('#ringS'), trainG = $('#trainG'), spd = $('#spd'), clk = $('#clk'), vbar = $('#vbar');
+  const V0 = 275, T = 70, REAL = PK.reduced() ? 0 : 11; /* 70 秒壓成 11 秒 */
+  const set = s => {
+    const v = Math.max(0, V0 - DECEL * s);
+    spd.textContent = Math.round(v); clk.textContent = '剎車後 ' + Math.floor(s) + ' 秒';
+    vbar.style.transform = 'scaleX(' + (v / V0).toFixed(3) + ')';
+    ringP.style.transform = 'scale(' + Math.min(1.4, .25 + s / 12).toFixed(3) + ')';
+    ringS.style.transform = 'scale(' + Math.min(1.25, .15 + s / 63).toFixed(3) + ')';
+    trainG.style.transform = 'translateY(' + (s / T * 150).toFixed(1) + 'px)';
+  };
+  const done = () => { set(T); PK.announce('剎車後七十秒，時速約一百公里。'); $('#after4').hidden = false; setTimeout(() => PK.scrollTo($('#after4')), 600); };
+  if (!REAL){ done(); return; }
+  let s = 0;
+  const f = dt => { s += dt * T / REAL; if (s >= T){ PK.untick(f); done(); return; } set(s); };
+  set(0); PK.tick(f);
+  PK.onMotionChange(r => { if (r && s < T){ PK.untick(f); done(); } });
+}
+
+/* 距離 → 時差 */
+document.querySelectorAll('.chip').forEach(c => c.addEventListener('click', () => {
+  document.querySelectorAll('.chip').forEach(x => x.setAttribute('aria-pressed', String(x === c)));
+  const d = +c.dataset.d, g = gapSec(d);
+  $('#gapout').innerHTML = '離震央 ' + d + ' 公里：兩封信相隔約 <b>' + g.toFixed(1) + '</b> 秒' + (d <= 30 ? '——扣掉偵測與廣播，幾乎不剩。' : d >= 300 ? '——夠你蹲到桌子底下，還有餘裕。' : '——夠你離開窗邊。');
+}));
+
+/* 開場那兩條波形（靜態 SVG 路徑） */
+(function heroWave(){
+  let a = 'M0 30', b = '';
+  for (let x = 0; x <= 600; x += 3){
+    const t = x / 600;
+    const p = t > .18 ? Math.sin(x * .9) * 5 * Math.min(1, (t - .18) * 8) : Math.sin(x * .5) * .8;
+    if (t < .55) a += ' L' + x + ' ' + (30 - p).toFixed(1);
+    else { const s = Math.sin(x * .17) * 24 * Math.exp(-(t - .55) * 3) * Math.min(1, (t - .55) * 12);
+      b += (b ? ' L' : 'M') + x + ' ' + (30 - s - p * .4).toFixed(1); }
+  }
+  $('#hp').setAttribute('d', a); $('#hs').setAttribute('d', b);
+})();
+</script>
+</body>
+</html>

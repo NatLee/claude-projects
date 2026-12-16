@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>賭局停在二比一｜每日小專案</title>
+<meta name="description" content="1654 年，一局賭到二比一就被迫中斷。桌上 64 枚金幣怎麼分，吵了一百六十年——由你先判，再看巴斯卡和費馬在信裡怎麼算。">
+<link rel="stylesheet" href="../../../assets/page-kit.css">
+<style>
+:root{
+  --pk-bg:#0f231c; --pk-ink:#efe6d2; --pk-dim:#a39d8a; --pk-accent:#d8b25a;
+  --pk-line:rgba(239,230,210,.13);
+  --a:#d8b25a; --b:#c9604a; --felt:#163428; --felt2:#1b3d30; --paper:#efe6d2; --paper-ink:#2c2619;
+}
+body{
+  background:
+    radial-gradient(120% 70% at 50% 0%, #17392c 0%, transparent 70%),
+    var(--pk-bg);
+}
+.kicker{font-size:13px;letter-spacing:.32em;color:var(--pk-dim);margin:0 0 18px}
+.pk-hero h1 em{font-style:normal;color:var(--a)}
+.pk-hero p{color:#d9d0bb;max-width:34em}
+.cue{margin-top:44px;font-size:13px;letter-spacing:.2em;color:var(--pk-dim)}
+.cue span{display:inline-block;animation:bob 2.4s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(6px)}}
+
+/* 章節 */
+.chap{padding:72px 0 24px;border-top:1px solid var(--pk-line)}
+.chap[hidden]{display:none}
+.num{font-family:var(--pk-serif);font-size:13px;letter-spacing:.4em;color:var(--a);margin:0 0 6px}
+.chap h2{font-family:var(--pk-serif);font-weight:600;font-size:clamp(22px,5vw,30px);line-height:1.45;margin:0 0 22px}
+.chap p{margin:0 0 18px}
+strong{color:var(--a);font-weight:600}
+.b-ink{color:var(--b)}
+.quiet{color:var(--pk-dim);font-size:14.5px}
+
+/* 章節指示 */
+.rail{position:fixed;top:14px;right:14px;z-index:9;font-size:12px;letter-spacing:.14em;color:var(--pk-dim);
+  padding:6px 12px;border-radius:999px;background:color-mix(in srgb,var(--pk-bg) 65%,transparent);
+  backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);opacity:0;transition:opacity .4s}
+.rail.on{opacity:1}
+
+/* 錢盤 */
+.pot{position:relative;height:220px;margin:26px 0 22px;border-radius:18px;
+  background:radial-gradient(90% 120% at 50% 40%, var(--felt2), var(--felt));
+  box-shadow:inset 0 0 0 1px rgba(216,178,90,.18), inset 0 10px 40px rgba(0,0,0,.35);overflow:hidden}
+.pot .coins{position:absolute;inset:0}
+.coin{position:absolute;left:0;top:0;width:var(--c,13px);height:var(--c,13px);border-radius:50%;
+  background:radial-gradient(circle at 35% 30%,#fbe7a6,#d8b25a 55%,#8f6d23);
+  box-shadow:0 1px 0 rgba(0,0,0,.45);
+  transition:transform .8s cubic-bezier(.3,.8,.25,1), opacity .5s;will-change:transform}
+.coin.half{opacity:.55;outline:1px dashed rgba(239,230,210,.6);outline-offset:2px}
+.score{position:absolute;top:10px;left:50%;transform:translateX(-50%);font-family:var(--pk-serif);
+  font-size:14px;letter-spacing:.12em;color:var(--pk-ink);background:rgba(0,0,0,.28);padding:3px 12px;border-radius:999px;white-space:nowrap}
+.score .sa{color:var(--a)}.score .sb{color:var(--b)}
+.pot .labels{position:absolute;inset:0;pointer-events:none}
+.lab-l,.lab-r{position:absolute;top:36px;font-family:var(--pk-serif);font-size:22px;font-variant-numeric:tabular-nums}
+.lab-l{left:14px;color:var(--a)}.lab-r{right:14px;color:var(--b)}
+.lab-l small,.lab-r small{display:block;font-family:var(--pk-sans);font-size:11.5px;color:var(--pk-dim);letter-spacing:.12em}
+.lab-r{text-align:right}
+
+/* 選項 */
+.choices{display:grid;gap:10px;margin:8px 0 18px}
+.choice{appearance:none;font:inherit;text-align:left;cursor:pointer;color:var(--pk-ink);
+  background:rgba(239,230,210,.04);border:1px solid var(--pk-line);border-radius:14px;padding:14px 16px;
+  transition:border-color .25s, background .25s, transform .15s}
+.choice:hover{border-color:rgba(216,178,90,.6);background:rgba(216,178,90,.07)}
+.choice:active{transform:translateY(1px)}
+.choice[aria-pressed="true"]{border-color:var(--a);background:rgba(216,178,90,.13)}
+.choice small{display:block;color:var(--pk-dim);font-size:13px;margin-top:2px}
+.choice:disabled{cursor:default}
+.choice:disabled:not([aria-pressed="true"]){opacity:.4}
+.retort{min-height:3.4em;font-family:var(--pk-serif);font-size:17px;color:#e3d7bb;border-left:2px solid var(--b);padding:2px 0 2px 14px;margin:0 0 20px;opacity:0;transition:opacity .5s}
+.retort.on{opacity:1}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:6px 0 20px}
+
+/* 信 */
+.letter{background:var(--paper);color:var(--paper-ink);border-radius:4px;padding:24px 24px 20px;margin:26px 0;
+  font-family:var(--pk-serif);line-height:1.95;box-shadow:0 18px 40px rgba(0,0,0,.35);transform:rotate(-.6deg);position:relative}
+.letter .hd{font-size:12.5px;letter-spacing:.18em;color:#7b6c4c;margin:0 0 10px}
+.letter p{margin:0 0 6px}
+.letter .sig{text-align:right;font-size:13px;color:#7b6c4c;margin:8px 0 0}
+.letter::after{content:"";position:absolute;right:18px;bottom:-12px;width:34px;height:34px;border-radius:50%;
+  background:radial-gradient(circle at 40% 35%,#d2604c,#8e2d22);box-shadow:0 2px 4px rgba(0,0,0,.4)}
+
+/* 分岔樹 */
+.tree{position:relative;display:grid;grid-template-columns:30% 1fr 48%;align-items:center;height:230px;margin:26px 0 12px}
+.node{border:1px solid var(--pk-line);border-radius:12px;padding:10px 12px;background:rgba(0,0,0,.18);font-size:14px;line-height:1.6}
+.node b{font-family:var(--pk-serif);font-size:19px;display:block}
+.root b{color:var(--pk-ink)}
+.tree svg{width:100%;height:100%;overflow:visible}
+.tree path{fill:none;stroke-width:1.6;stroke-linecap:round}
+.futs{display:grid;grid-template-rows:1fr 1fr;gap:14px;height:100%;padding:12px 0}
+.fut{opacity:0;transform:translateX(-8px);transition:opacity .6s, transform .6s;display:flex;flex-direction:column;justify-content:center}
+.fut.on{opacity:1;transform:none}
+.fut.fa{border-color:rgba(216,178,90,.45)}.fut.fb{border-color:rgba(201,96,74,.45)}
+.fut .money{font-size:13px;color:var(--pk-dim)}
+.big{font-family:var(--pk-serif);font-size:clamp(34px,10vw,58px);text-align:center;margin:18px 0 6px;font-variant-numeric:tabular-nums;opacity:0;transform:scale(.94);transition:opacity .8s,transform .8s}
+.big.on{opacity:1;transform:none}
+.big .x{color:var(--pk-dim);font-size:.6em;margin:0 .3em}
+
+/* 費馬格 */
+.states{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:18px 0}
+.st{appearance:none;font:inherit;cursor:pointer;color:var(--pk-ink);background:rgba(239,230,210,.04);
+  border:1px solid var(--pk-line);border-radius:10px;padding:9px 4px;font-family:var(--pk-serif);font-size:16px;transition:border-color .2s,background .2s}
+.st:hover{border-color:rgba(216,178,90,.6)}
+.st[aria-pressed="true"]{border-color:var(--a);background:rgba(216,178,90,.14)}
+.st .sa{color:var(--a)}.st .sb{color:var(--b)}
+.chips{display:flex;flex-wrap:wrap;gap:7px;margin:8px 0 14px;min-height:40px}
+.chip{display:inline-flex;gap:4px;align-items:center;padding:6px 8px;border-radius:8px;border:1px solid var(--pk-line);
+  opacity:0;transform:translateY(6px);transition:opacity .35s,transform .35s}
+.chip.on{opacity:1;transform:none}
+.chip.wa{border-color:rgba(216,178,90,.55);background:rgba(216,178,90,.08)}
+.chip.wb{border-color:rgba(201,96,74,.55);background:rgba(201,96,74,.08)}
+.dot{width:10px;height:10px;border-radius:50%}
+.dot.A{background:var(--a)}.dot.B{background:var(--b)}
+.dot.ghost{opacity:.28}
+.tally{font-family:var(--pk-serif);font-size:17px;margin:0 0 6px;min-height:1.6em}
+.legend{font-size:13px;color:var(--pk-dim)}
+.legend .dot{display:inline-block;vertical-align:middle;margin:0 4px 0 10px}
+
+/* 終章 */
+.finale{min-height:80svh;display:flex;flex-direction:column;justify-content:center}
+.closing{font-family:var(--pk-serif);font-size:clamp(22px,5.4vw,32px);line-height:1.6;margin:30px 0 0}
+.closing span{display:block}
+.closing span+span{color:var(--a)}
+
+@media (max-width:560px){
+  .tree{grid-template-columns:34% 1fr 52%;height:240px}
+  .node{font-size:12.5px;padding:8px 9px}.node b{font-size:16px}
+  .pot{height:210px}
+  .score .rule{display:none}
+}
+@media (prefers-reduced-motion: reduce){
+  .cue span{animation:none}
+  .coin{transition-delay:0s !important}
+}
+</style>
+</head>
+<body>
+<a class="pk-home" href="../../../index.html">← 回首頁</a>
+<div class="rail" id="rail" aria-hidden="true"></div>
+
+<header class="pk-hero">
+  <div class="pk-wrap">
+    <p class="kicker rv">巴黎・1654・某個夜裡</p>
+    <h1 class="rv">六十四枚金幣，比數二比一。<br><em>門響了。</em></h1>
+    <p class="rv">說好的規矩：先贏三局的人，桌上的錢全拿。甲贏了兩局，乙贏了一局。敲門的人說，今晚到此為止。</p>
+    <p class="rv">牌收起來了，錢還堆在桌子中間。你是在場唯一沒下注的人——兩個賭客轉過頭，要你來分。</p>
+    <p class="cue rv"><span>往下，坐到桌邊 ↓</span></p>
+  </div>
+</header>
+
+<main class="pk-wrap">
+
+  <section class="chap" id="c1" data-rail="I・你的判決" aria-labelledby="h1">
+    <p class="num rv">第 一 章</p>
+    <h2 class="rv" id="h1">你的判決</h2>
+    <div class="pot rv" id="pot1" role="img" aria-label="桌上的 64 枚金幣">
+      <div class="coins"></div>
+      <div class="score">甲 <span class="sa">2</span> ： <span class="sb">1</span> 乙<span class="rule">　先贏 3 局者全拿</span></div>
+      <div class="labels"><div class="lab-l"><small>甲</small><b>—</b></div><div class="lab-r"><small>乙</small><b>—</b></div></div>
+    </div>
+    <p class="rv">桌邊立刻冒出三種說法。你得挑一個，蓋章生效：</p>
+    <div class="choices rv" role="group" aria-label="三種分法">
+      <button class="choice" data-rule="half" aria-pressed="false">「各拿回自己押的 32 枚，就當沒打過。」<small>平分</small></button>
+      <button class="choice" data-rule="prop" aria-pressed="false">「照比數分，二比一。」<small>按已經贏的局數比例</small></button>
+      <button class="choice" data-rule="all" aria-pressed="false">「甲領先，甲全拿。」<small>誰領先誰拿走</small></button>
+    </div>
+    <p class="retort" id="retort" aria-live="polite"></p>
+    <div class="row"><button class="pk-btn" id="go2" hidden>蓋章，翻下一章 ↓</button></div>
+  </section>
+
+  <section class="chap" id="c2" data-rail="II・一百六十年的官司" aria-labelledby="h2" hidden>
+    <p class="num rv">第 二 章</p>
+    <h2 class="rv" id="h2">一百六十年的官司</h2>
+    <p class="rv" id="c2lead"></p>
+    <p class="rv">1494 年，方濟會修士帕喬利（Luca Pacioli）在威尼斯印出一本厚厚的《算術大全》，裡頭就有這題：一場比到 60 分的球賽停在 50 比 20，他說，照 5 比 2 分。聽起來很像會計——他本來就是把複式簿記寫成書的那個人。</p>
+    <p class="rv">可是，讓門早一點響試試。</p>
+    <div class="pot rv" id="pot2" role="img" aria-label="比數一比零時，照比例分的結果">
+      <div class="coins"></div>
+      <div class="score">甲 <span class="sa" id="p2a">2</span> ： <span class="sb" id="p2b">1</span> 乙　照比數分</div>
+      <div class="labels"><div class="lab-l"><small>甲</small><b>—</b></div><div class="lab-r"><small>乙</small><b>—</b></div></div>
+    </div>
+    <div class="row rv"><button class="pk-btn" id="early">讓門在第一局之後就響</button></div>
+    <div id="c2more" hidden>
+      <p class="rv">比數一比零。三局才定勝負，甲才拿下第一局——照比數，<strong>六十四枚全歸他</strong>，乙一枚也拿不回來。</p>
+      <p class="rv" id="c2own"></p>
+      <p class="rv">1556 年，口吃的數學家塔塔利亞（Tartaglia）抓到這個破綻，自己改了一套，結果在別的比分上又歪掉。他最後在書裡寫下近乎投降的判語：不管怎麼分，都會有人去打官司。卡爾達諾也試過，同樣沒能說服誰。</p>
+      <p class="rv">從帕喬利算起，這張桌子吵了一百六十年。每個人都盯著同一個地方看：<strong>已經打完的那幾局</strong>。</p>
+      <div class="row rv"><button class="pk-btn" id="go3">翻下一章 ↓</button></div>
+    </div>
+  </section>
+
+  <section class="chap" id="c3" data-rail="III・躺在床上寫信的人" aria-labelledby="h3" hidden>
+    <p class="num rv">第 三 章</p>
+    <h2 class="rv" id="h3">躺在床上寫信的人</h2>
+    <p class="rv">1654 年，一位愛賭、也愛算的貴族——德梅雷騎士——把這題丟給三十一歲的巴斯卡。巴斯卡沒有自己悶著想，他寫信到南方的土魯斯，寄給一位白天當法官、夜裡算數學的人：費馬。</p>
+    <div class="letter rv" role="note" aria-label="巴斯卡致費馬的信，節譯">
+      <p class="hd">巴黎　七月二十九日　星期三</p>
+      <p>先生——</p>
+      <p>我跟您一樣等不及了。雖然我還躺在床上，仍忍不住要告訴您……</p>
+      <p>假設兩人各押 32 枚，先贏三局者得。甲已有兩局，乙有一局……</p>
+      <p class="sig">巴斯卡（節譯）</p>
+    </div>
+    <p class="rv">兩人隔著七百公里，把頭轉向同一個方向。</p>
+    <p class="rv">已經打完的局，結束了；它們不會再改變誰贏。錢該跟著走的，是<strong>還沒打的</strong>那幾局。</p>
+    <p class="rv">所以，再打一局吧。在紙上打。</p>
+    <div class="row rv"><button class="pk-btn" id="go4">翻下一章 ↓</button></div>
+  </section>
+
+  <section class="chap" id="c4" data-rail="IV・在紙上再打一局" aria-labelledby="h4" hidden>
+    <p class="num rv">第 四 章</p>
+    <h2 class="rv" id="h4">在紙上再打一局</h2>
+    <p class="rv">現在二比一。下一局，硬幣兩面，一人一半機會。</p>
+    <div class="tree rv" aria-label="下一局的兩種結果">
+      <div class="node root"><b>2 : 1</b>今晚，<br>門響的那一刻</div>
+      <svg viewBox="0 0 100 200" preserveAspectRatio="none" aria-hidden="true">
+        <path id="brA" d="M2 100 C 50 100, 50 52, 98 52" stroke="#d8b25a"/>
+        <path id="brB" d="M2 100 C 50 100, 50 148, 98 148" stroke="#c9604a"/>
+      </svg>
+      <div class="futs">
+        <div class="node fut fa" id="fA"><b style="color:var(--a)">3 : 1</b>甲贏這局，比賽結束<span class="money">甲 64　乙 0</span></div>
+        <div class="node fut fb" id="fB"><b style="color:var(--b)">2 : 2</b>乙扳平，從此五五波<span class="money">甲 32　乙 32</span></div>
+      </div>
+    </div>
+    <div class="row rv"><button class="pk-btn" id="flip">擲下一局（在紙上）</button></div>
+    <div id="c4more" hidden>
+      <p class="rv">兩個未來擺在眼前。注意看甲那一欄：一條路拿 64，一條路拿 32。<strong>不管硬幣怎麼落，至少 32 枚是他的。</strong></p>
+      <p class="rv">剩下那 32 枚，誰拿得到全看一枚硬幣——那就一人一半。</p>
+      <div class="pot rv" id="pot4" role="img" aria-label="巴斯卡的分法">
+        <div class="coins"></div>
+        <div class="score">甲 <span class="sa">2</span> ： <span class="sb">1</span> 乙　巴斯卡的分法</div>
+        <div class="labels"><div class="lab-l"><small>甲</small><b>—</b></div><div class="lab-r"><small>乙</small><b>—</b></div></div>
+      </div>
+      <div class="row rv"><button class="pk-btn" id="fold">把兩個未來疊回今晚</button></div>
+      <p class="big" id="big" aria-live="polite"><span style="color:var(--a)">48</span><span class="x">：</span><span style="color:var(--b)">16</span></p>
+      <div id="c4end" hidden>
+        <p class="rv" id="vsYou"></p>
+        <p class="rv">甲多拿的不是「贏過的兩局」，是「離終點只差一步」。同一套推法往回疊，二比零是 56 對 8，一比零是 44 對 20——塔塔利亞想不通的那一局，就這樣被擺平了。</p>
+        <div class="row rv"><button class="pk-btn" id="go5">翻下一章 ↓</button></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="chap" id="c5" data-rail="V・土魯斯的另一條路" aria-labelledby="h5" hidden>
+    <p class="num rv">第 五 章</p>
+    <h2 class="rv" id="h5">土魯斯的另一條路</h2>
+    <p class="rv">費馬的算法更直接，也更古怪：不管實際要打幾局，<strong>把最多可能要打的局數一口氣全打完</strong>，列出每一種結局，數數看甲贏幾種。</p>
+    <p class="rv">有些未來裡，後面幾局根本不必打——比賽早就分出勝負。費馬照樣把它們補上，因為這樣每條路一樣長、一樣可能，數起來才公平。</p>
+    <p class="rv quiet">挑一個門響的時刻：</p>
+    <div class="states rv" id="states" role="group" aria-label="選擇比數"></div>
+    <p class="legend rv">每一格是一種可能的未來<span class="dot A"></span>甲贏該局<span class="dot B"></span>乙贏該局　淡色＝勝負已定、補上去的局</p>
+    <div class="chips" id="chips" aria-hidden="true"></div>
+    <p class="tally" id="tally" aria-live="polite"></p>
+    <div class="pot rv" id="pot5" role="img" aria-label="費馬的分法">
+      <div class="coins"></div>
+      <div class="score">甲 <span class="sa" id="p5a">2</span> ： <span class="sb" id="p5b">1</span> 乙　費馬的分法</div>
+      <div class="labels"><div class="lab-l"><small>甲</small><b>—</b></div><div class="lab-r"><small>乙</small><b>—</b></div></div>
+    </div>
+    <p class="rv">一個往回疊，一個往前數；一個在巴黎，一個在土魯斯。九格比分，兩人的數字每一格都對得上。巴斯卡在同一封信裡寫：</p>
+    <div class="letter rv" role="note" aria-label="巴斯卡致費馬的信，節譯">
+      <p>我看得出來，真理在土魯斯和在巴黎，是同一個。</p>
+      <p class="sig">巴斯卡（節譯）</p>
+    </div>
+    <div class="row rv"><button class="pk-btn" id="go6">回到那扇門 ↓</button></div>
+  </section>
+
+  <section class="chap finale" id="c6" data-rail="終・門外" aria-labelledby="h6" hidden>
+    <p class="num rv">終 章</p>
+    <h2 class="rv" id="h6">門外</h2>
+    <p class="rv" id="recall"></p>
+    <p class="rv">後來的人替那兩封信裡的數字取了名字：期望值。保險公司拿它訂保費，氣象台拿它說明天七成會下雨，球賽轉播角落那條勝率條，每投一球就重分一次桌上的六十四枚金幣。</p>
+    <p class="rv">每一次，都是比賽還沒打完，錢得先分好。</p>
+    <p class="closing rv"><span>過去的比分，不會再變了。</span><span>桌上的錢，屬於還沒打的那幾局。</span></p>
+  </section>
+
+</main>
+
+<footer class="pk-foot pk-wrap">
+  資料來源：巴斯卡致費馬書信（1654 年 7 月 29 日）；Pacioli《Summa de arithmetica》（1494）；Tartaglia《General trattato》（1556）。
+</footer>
+
+<script src="../../../assets/page-kit.js"></script>
+<script src="pure.js"></script>
+<script>
+'use strict';
+const LS = 'pts1654.';
+const store = PK.store(LS);
+const $ = (s, r) => (r || document).querySelector(s);
+const POT = 64, TARGET = 3;
+
+PK.reveal();
+
+/* ── 章節指示 ── */
+const rail = $('#rail');
+if ('IntersectionObserver' in window) {
+  const io = new IntersectionObserver(es => {
+    es.forEach(e => {
+      if (!e.isIntersecting) return;
+      if (e.target.dataset.rail) { rail.textContent = e.target.dataset.rail; rail.classList.add('on'); }
+      else rail.classList.remove('on');
+    });
+  }, { rootMargin: '-45% 0px -50% 0px' });
+  document.querySelectorAll('.chap, .pk-hero').forEach(s => io.observe(s));
+}
+
+/* ── 錢盤元件 ── */
+function makePot(el) {
+  const box = $('.coins', el), labL = $('.lab-l b', el), labR = $('.lab-r b', el);
+  const coins = [];
+  for (let i = 0; i < POT; i++) { const c = document.createElement('span'); c.className = 'coin'; box.appendChild(c); coins.push(c); }
+  let share = null, lastW = 0, shownA = null;
+  function geom() {
+    const W = el.clientWidth, H = el.clientHeight;
+    const step = Math.max(9, Math.min(19, (W - 40) / 19));
+    return { W, H, step, c: step - 2 };
+  }
+  function place(stagger) {
+    const g = geom(); if (g.W < 80) return;
+    el.style.setProperty('--c', g.c + 'px');
+    const lay = share === null ? null : PTS.coinLayout(share, POT);
+    coins.forEach((c, i) => {
+      let x, y, half = false;
+      if (!lay) {
+        const ang = PK.hash('a' + i) * Math.PI * 2, r = Math.sqrt(PK.hash('r' + i)) * Math.min(52, g.W * .14);
+        x = g.W / 2 + Math.cos(ang) * r * 1.3 - g.c / 2; y = g.H / 2 + 14 + Math.sin(ang) * r * .7 - g.c / 2;
+      } else if (i < lay.left) {
+        x = 14 + (i % 8) * g.step; y = g.H - 14 - g.step - Math.floor(i / 8) * g.step;
+      } else if (lay.mid && i === lay.left) {
+        x = g.W / 2 - g.c / 2; y = g.H - 14 - g.step * 2; half = true;
+      } else {
+        const j = POT - 1 - i;
+        x = g.W - 14 - g.step - (j % 8) * g.step; y = g.H - 14 - g.step - Math.floor(j / 8) * g.step;
+      }
+      c.classList.toggle('half', half);
+      c.style.transitionDelay = (stagger && !PK.reduced()) ? (stagger(i) + 'ms') : '0ms';
+      c.style.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px)';
+    });
+  }
+  function roll(to) {
+    const from = shownA === null ? POT / 2 : shownA; shownA = to;
+    if (to === null) { labL.textContent = labR.textContent = '—'; return; }
+    if (PK.reduced()) { labL.textContent = PTS.fmt(to); labR.textContent = PTS.fmt(POT - to); return; }
+    let t = 0;
+    const f = dt => {
+      t = Math.min(1, t + dt / .9); const k = 1 - Math.pow(1 - t, 3), v = from + (to - from) * k;
+      labL.textContent = t < 1 ? Math.round(v) : PTS.fmt(to);
+      labR.textContent = t < 1 ? Math.round(POT - v) : PTS.fmt(POT - to);
+      if (t >= 1) PK.untick(f);
+    };
+    PK.tick(f);
+  }
+  function set(a, stagger) { share = a; place(stagger || (i => (i % 32) * 9)); roll(a); }
+  if ('ResizeObserver' in window) new ResizeObserver(() => { const w = el.clientWidth; if (w !== lastW) { lastW = w; place(null); } }).observe(el);
+  place(null);
+  return { set, reset() { share = null; shownA = null; place(null); roll(null); } };
+}
+
+function unlock(id, scroll) {
+  const s = document.getElementById(id); s.hidden = false;
+  if (scroll) setTimeout(() => PK.scrollTo(s), 60);
+  return s;
+}
+
+/* ── 第一章：你的判決 ── */
+const pot1 = makePot($('#pot1'));
+const RETORT = {
+  half: '甲拍桌：「我多贏了一局，白贏？那剛才兩個鐘頭算什麼？」',
+  prop: '乙臉色發白：「四十二又三分之二？我還沒輸啊——再一局我就扳平了。」',
+  all: '乙站起來：「三局說好的，我才輸一局，你就叫我全部吐出來？」'
+};
+const NAME = { half: '平分', prop: '照比數', all: '領先者全拿' };
+let ruling = null;
+document.querySelectorAll('.choice').forEach(btn => btn.addEventListener('click', () => {
+  ruling = btn.dataset.rule;
+  document.querySelectorAll('.choice').forEach(b => b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'));
+  const a = PTS.split(ruling, 2, 1, TARGET, POT);
+  pot1.set(a);
+  const r = $('#retort'); r.classList.remove('on'); void r.offsetWidth;
+  r.textContent = RETORT[ruling]; r.classList.add('on');
+  PK.announce('你判甲 ' + PTS.fmt(a) + ' 枚，乙 ' + PTS.fmt(POT - a) + ' 枚。');
+  $('#go2').hidden = false;
+}));
+$('#go2').addEventListener('click', () => {
+  document.querySelectorAll('.choice').forEach(b => b.disabled = true);
+  $('#go2').hidden = true;
+  store.set('ruling', ruling);
+  const lead = {
+    half: '你選了平分——等於說剛才那三局沒發生過。先記著，我們晚點回來看它。',
+    prop: '你選了照比數。別擔心，你站在一位很有分量的修士旁邊。',
+    all: '你選了領先者全拿。痛快，但先看看最早認真算這題的人怎麼想。'
+  }[ruling];
+  $('#c2lead').textContent = lead;
+  unlock('c2', true);
+});
+
+/* ── 第二章 ── */
+const pot2 = makePot($('#pot2'));
+$('#early').addEventListener('click', () => {
+  $('#early').disabled = true;
+  $('#p2a').textContent = '1'; $('#p2b').textContent = '0';
+  pot2.set(PTS.split('prop', 1, 0, TARGET, POT));
+  PK.announce('比數一比零，照比例分，甲拿走全部 64 枚。');
+  $('#c2own').textContent = {
+    half: '你的平分倒得更早：二比零、甲只差最後一局時，你還是給他 32 枚——跟一局沒打過一樣。',
+    prop: '這把刀也架在你的判決上：同一條規則，在一比零時把整桌錢判給了只贏一局的人。',
+    all: '你的「領先者全拿」在這裡跟帕喬利撞在一起：贏一局就拿走全部，那說好的三局制等於擺好看的。'
+  }[ruling || 'prop'];
+  setTimeout(() => { $('#c2more').hidden = false; }, PK.reduced() ? 0 : 900);
+});
+$('#go3').addEventListener('click', () => { $('#go3').disabled = true; unlock('c3', true); });
+$('#go4').addEventListener('click', () => { $('#go4').disabled = true; unlock('c4', true); });
+
+/* ── 第四章：高潮 ── */
+const pot4 = makePot($('#pot4'));
+$('#flip').addEventListener('click', () => {
+  $('#flip').disabled = true;
+  PK.replayDash($('#brA'), 900); PK.replayDash($('#brB'), 900);
+  setTimeout(() => $('#fA').classList.add('on'), PK.reduced() ? 0 : 650);
+  setTimeout(() => { $('#fB').classList.add('on'); $('#c4more').hidden = false; PK.announce('兩個未來：甲贏，三比一，甲拿 64；乙贏，二比二，各拿 32。'); }, PK.reduced() ? 0 : 950);
+});
+$('#fold').addEventListener('click', () => {
+  $('#fold').disabled = true;
+  const wait = PK.reduced() ? 0 : 1300;
+  pot4.set(32, i => i * 12);                        /* 第一步：兩條路上都屬於甲的 32 枚 */
+  setTimeout(() => {
+    pot4.set(48, i => (i < 32 ? 0 : (i - 32) * 22));  /* 第二步：剩下 32 枚對半 */
+    setTimeout(() => {
+      $('#big').classList.add('on');
+      PK.announce('巴斯卡的分法：甲 48 枚，乙 16 枚。');
+      const mine = ruling || store.get('ruling', null);
+      const a = mine ? PTS.split(mine, 2, 1, TARGET, POT) : null;
+      $('#vsYou').innerHTML = a === null ? '' :
+        '你在第一章判給甲 <strong>' + PTS.fmt(a) + '</strong> 枚（' + NAME[mine] + '）。巴斯卡給 <strong>48</strong>。' +
+        (a === 48 ? '' : (a < 48 ? '你少給了甲 ' + PTS.fmt(48 - a) + ' 枚。' : '你多給了甲 ' + PTS.fmt(a - 48) + ' 枚。'));
+      $('#c4end').hidden = false;
+    }, PK.reduced() ? 0 : 1100);
+  }, wait);
+});
+$('#go5').addEventListener('click', () => { $('#go5').disabled = true; unlock('c5', true); showState(2, 1); });
+
+/* ── 第五章：費馬的未來清單 ── */
+const pot5 = makePot($('#pot5'));
+const statesEl = $('#states');
+for (let a = 2; a >= 0; a--) for (let b = 0; b <= 2; b++) {
+  const btn = document.createElement('button');
+  btn.className = 'st'; btn.dataset.a = a; btn.dataset.b = b; btn.setAttribute('aria-pressed', 'false');
+  btn.setAttribute('aria-label', '甲 ' + a + ' 比 乙 ' + b);
+  btn.innerHTML = '<span class="sa">' + a + '</span> : <span class="sb">' + b + '</span>';
+  btn.addEventListener('click', () => showState(a, b));
+  statesEl.appendChild(btn);
+}
+let chipTimer = 0;
+function showState(a, b) {
+  statesEl.querySelectorAll('.st').forEach(s => s.setAttribute('aria-pressed', (+s.dataset.a === a && +s.dataset.b === b) ? 'true' : 'false'));
+  $('#p5a').textContent = a; $('#p5b').textContent = b;
+  const p = TARGET - a, q = TARGET - b, fs = PTS.futures(p, q);
+  const chips = $('#chips'); chips.innerHTML = '';
+  clearTimeout(chipTimer);
+  const els = fs.map(f => {
+    const c = document.createElement('span'); c.className = 'chip ' + (f.winner === 'A' ? 'wa' : 'wb');
+    let na = 0, nb = 0, done = false;
+    for (const ch of f.seq) {
+      const d = document.createElement('i'); d.className = 'dot ' + ch + (done ? ' ghost' : '');
+      c.appendChild(d);
+      if (ch === 'A') na++; else nb++;
+      if (na >= p || nb >= q) done = true;
+    }
+    chips.appendChild(c); return c;
+  });
+  const wins = fs.filter(f => f.winner === 'A').length;
+  const step = PK.reduced() ? 0 : Math.max(18, 520 / els.length);
+  els.forEach((c, i) => { if (!step) c.classList.add('on'); else setTimeout(() => c.classList.add('on'), i * step); });
+  chipTimer = setTimeout(() => {
+    const share = PTS.split('pascal', a, b, TARGET, POT);
+    $('#tally').innerHTML = fs.length + ' 種未來裡，甲贏 <strong>' + wins + '</strong> 種　→　甲 ' + PTS.fmt(share) + ' 枚，乙 ' + PTS.fmt(POT - share) + ' 枚';
+    pot5.set(share);
+  }, step * els.length + 120);
+}
+$('#go6').addEventListener('click', () => {
+  $('#go6').disabled = true;
+  const mine = ruling || store.get('ruling', null);
+  const a = mine ? PTS.split(mine, 2, 1, TARGET, POT) : null;
+  $('#recall').innerHTML = (a === null ? '敲門的人還站在門口。' :
+    '敲門的人還站在門口。你一開始判給甲 ' + PTS.fmt(a) + ' 枚、乙 ' + PTS.fmt(POT - a) + ' 枚；') +
+    '兩封信判的是 48 和 16。甲收下四分之三，乙收下四分之一，兩人都沒再吵——因為這次，分的是還沒發生的事。';
+  unlock('c6', true);
+});
+
+PK.onMotionChange(() => { /* CSS 已處理降級；JS 動畫每次觸發時重新讀取 PK.reduced() */ });
+</script>
+</body>
+</html>

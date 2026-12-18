@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>不是表情，是一扇窗｜每日小專案</title>
+<meta name="description" content="2008 年網路上最垂頭喪氣的那張臉，在三千年前是一扇讓月光進來的窗。">
+<link rel="stylesheet" href="../../../assets/page-kit.css">
+<style>
+:root{
+  --pk-bg:#070a14; --pk-ink:#dfe3ee; --pk-dim:#7d86a0; --pk-accent:#f2c46d;
+  --mono:"Cascadia Mono","Consolas","MingLiU","Noto Sans Mono CJK TC",ui-monospace,monospace;
+  --term:#04060d; --tline:#1f2740; --cy:#5fd7e6; --ye:#f2d15f; --gr:#7ee07e; --rd:#ff7a7a; --mg:#d58cf0;
+  --pk-maxw:680px;
+}
+body{background:radial-gradient(120% 80% at 50% -10%,#121a33 0%,var(--pk-bg) 60%) fixed}
+h2{font-family:var(--pk-serif);font-weight:600;font-size:clamp(21px,4.6vw,28px);line-height:1.5;margin:0 0 14px}
+p{margin:0 0 14px}
+.lead{color:var(--pk-dim);font-size:15px}
+em.k{font-style:normal;color:var(--pk-accent)}
+
+/* ── 假終端機 ── */
+.term{background:var(--term);border:1px solid var(--tline);border-radius:10px;font-family:var(--mono);
+  font-size:14px;line-height:1.75;box-shadow:0 30px 80px -30px rgba(0,0,0,.8),0 0 0 1px rgba(95,215,230,.04) inset;overflow:hidden}
+.term-bar{display:flex;justify-content:space-between;gap:10px;padding:7px 12px;background:#0d1a3a;color:#fff;font-size:12.5px;letter-spacing:.04em}
+.term-bar b{color:var(--ye);font-weight:400}
+.term-body{padding:10px 12px 14px}
+.row{display:grid;grid-template-columns:3.2em 2.2em 3.4em 6.6em 1fr;gap:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .n{color:var(--pk-dim)} .row .p{color:var(--gr)} .row .p.hot{color:var(--rd)} .row .d{color:var(--pk-dim)} .row .id{color:var(--cy);overflow:hidden;text-overflow:ellipsis} .row .t{overflow:hidden;text-overflow:ellipsis}
+.board .row{opacity:0;transform:translateX(-6px);animation:rowIn .5s cubic-bezier(.2,.7,.3,1) forwards}
+@keyframes rowIn{to{opacity:1;transform:none}}
+.cursor{display:inline-block;width:.6em;height:1.05em;background:var(--ink,#dfe3ee);vertical-align:-2px;animation:blink 1.1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.j{display:inline-block;transition:color .9s ease,text-shadow .9s ease,transform .9s ease}
+.lit .j{color:var(--pk-accent);text-shadow:0 0 12px rgba(242,196,109,.75);transform:translateY(-1px)}
+.foot-line{margin-top:8px;color:var(--pk-dim);font-size:12.5px}
+
+/* ── hero ── */
+.hero-in{padding-top:90px;padding-bottom:40px;width:100%}
+.hero-in h1{margin-top:28px}
+.scroll-cue{margin-top:26px;font-size:13px;letter-spacing:.2em;color:var(--pk-dim)}
+
+/* ── 文章（時間軸） ── */
+section{padding:56px 0}
+.post{margin:22px 0}
+.post .hd{font-family:var(--mono);font-size:12.5px;color:var(--pk-dim);border-bottom:1px dashed var(--tline);padding-bottom:6px;margin-bottom:10px;display:flex;flex-wrap:wrap;gap:4px 14px}
+.post .hd b{color:var(--cy);font-weight:400}
+.orz{font-family:var(--mono);font-size:clamp(46px,14vw,88px);letter-spacing:.02em;line-height:1.2;text-align:center;margin:18px 0 6px;color:#fff}
+.orz span{display:inline-block;transition:transform .5s cubic-bezier(.2,.7,.3,1),color .3s}
+.orz:hover span:first-child,.orz:focus-within span:first-child{transform:translateY(6px) rotate(-4deg)}
+.orz-cap{font-size:13px;color:var(--pk-dim);text-align:center}
+.big-q{font-family:var(--pk-serif);font-size:clamp(24px,5.4vw,34px);line-height:1.5;margin:8px 0 18px}
+
+/* ── 輸入法挑戰 ── */
+.ime{margin-top:22px}
+.ime label{display:block;color:var(--ye);margin-bottom:6px}
+.ime-line{display:flex;align-items:center;gap:8px;border-top:1px solid var(--tline);padding-top:10px}
+.ime-line span{color:var(--gr)}
+#ime{flex:1;min-width:0;background:transparent;border:0;border-bottom:1px solid #2c375c;color:#fff;font:inherit;font-size:18px;padding:6px 2px;caret-color:var(--pk-accent)}
+#ime:focus{outline:none;border-bottom-color:var(--pk-accent)}
+.cands{display:flex;flex-wrap:wrap;gap:6px;min-height:46px;margin-top:10px;padding:6px;border-radius:6px;background:#0b1226;opacity:0;transform:translateY(-4px);transition:opacity .3s,transform .3s}
+.cands.on{opacity:1;transform:none}
+.cand{appearance:none;cursor:pointer;font:inherit;font-size:20px;color:#fff;background:transparent;border:1px solid transparent;border-radius:6px;padding:2px 10px;transition:background .2s,border-color .2s,transform .12s}
+.cand small{font-size:11px;color:var(--pk-dim);margin-right:4px}
+.cand:hover,.cand:focus-visible{background:#18244a;border-color:#2f3f75}
+.cand:active{transform:scale(.95)}
+.msg{min-height:1.75em;margin-top:8px;color:var(--pk-dim)}
+.msg.ok{color:var(--gr)} .msg.no{color:var(--rd)}
+.hint{margin-top:6px;font-size:12.5px;color:var(--mg)}
+.pushes{margin-top:12px;border-top:1px solid var(--tline);padding-top:8px}
+.push{display:grid;grid-template-columns:2em 7.5em 1fr auto;gap:6px;opacity:0;transform:translateY(6px);transition:opacity .6s,transform .6s}
+.push.in{opacity:1;transform:none}
+.push .tag{color:var(--gr)} .push .who{color:var(--ye);overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .push .when{color:var(--pk-dim);font-size:12px}
+.push.me .who{color:var(--cy)}
+.push.old .txt{font-family:var(--pk-serif);color:#fff}
+.skip{margin-top:12px;font-size:12.5px}
+.linkbtn{appearance:none;background:none;border:0;color:var(--pk-dim);font:inherit;text-decoration:underline;cursor:pointer;padding:0}
+.linkbtn:hover{color:var(--pk-ink)}
+
+/* ── 窗（高潮） ── */
+#win{min-height:100svh;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center}
+.stage{position:relative;width:min(88vw,460px);aspect-ratio:1.55/1;margin:10px auto 0}
+.stage svg{position:absolute;left:0;top:0;width:64.5%;height:100%;overflow:visible;transition:transform 1.4s cubic-bezier(.3,.7,.2,1);transform:translateX(27.5%)}
+.stage .moon,.stage .ming{position:absolute;top:0;height:100%;display:flex;align-items:center;justify-content:center;font-family:var(--pk-serif);font-weight:600;line-height:1}
+.stage .moon{right:0;width:38%;font-size:clamp(96px,26vw,200px);color:#fff3cf;opacity:0;transform:translateX(30px);transition:opacity 1.2s ease,transform 1.4s cubic-bezier(.3,.7,.2,1);text-shadow:0 0 30px rgba(255,236,170,.6)}
+.stage .ming{left:0;right:0;font-size:clamp(130px,36vw,280px);color:#fff;opacity:0;transform:scale(.9);transition:opacity 1.4s ease,transform 1.6s cubic-bezier(.3,.7,.2,1);text-shadow:0 0 50px rgba(242,196,109,.55)}
+.s-frame{fill:none;stroke:#e7ebf5;stroke-width:9;stroke-linecap:round;stroke-linejoin:round}
+.face{transition:stroke .9s}
+.lattice{opacity:0;transition:opacity 1.2s ease}
+.glow{opacity:0;transition:opacity 1.6s ease}
+.rays{opacity:0;transition:opacity 2s ease}
+.eyes{opacity:1;transition:opacity .8s ease}
+#win.s2 .eyes{opacity:0}
+#win.s2 .face,#win.s3 .face{stroke:#ffe6a8}
+#win.s2 .lattice,#win.s2 .glow,#win.s2 .rays{opacity:1}
+#win.s3 svg{transform:translateX(0)}
+#win.s3 .moon{opacity:1;transform:none}
+#win.s4 svg,#win.s4 .moon{opacity:0;transition:opacity 1.2s ease,transform 1.4s}
+#win.s4 .ming{opacity:1;transform:none}
+.cap{min-height:5.2em;max-width:520px;margin:18px auto 0;font-size:16px}
+.cap .src{display:block;margin-top:6px;font-size:12.5px;color:var(--pk-dim)}
+.steps{display:flex;gap:8px;justify-content:center;margin-top:10px}
+.steps i{width:7px;height:7px;border-radius:50%;background:#2b3557;transition:background .4s,transform .4s}
+.steps i.on{background:var(--pk-accent);transform:scale(1.2)}
+#replay{margin-top:18px;opacity:0;transition:opacity .6s}
+#replay.on{opacity:1}
+
+/* ── 收尾 ── */
+.end h2{font-size:clamp(24px,5.6vw,34px)}
+.closing{font-family:var(--pk-serif);font-size:clamp(20px,4.6vw,26px);line-height:1.7;margin-top:34px}
+.closing span{color:var(--pk-accent)}
+[hidden]{display:none!important}
+
+@media (max-width:560px){
+  .term{font-size:12.5px}
+  .row{grid-template-columns:2.4em 2em 3em 1fr;}
+  .row .id{display:none}
+  .row,.row .t{white-space:normal}
+  .push{grid-template-columns:1.8em 5.6em 1fr}
+  .push .when{display:none}
+}
+@media (prefers-reduced-motion: reduce){
+  .board .row{animation:none;opacity:1;transform:none}
+  .cursor{animation:none}
+  .j,.stage svg,.stage .moon,.stage .ming,.lattice,.glow,.rays,.eyes,.push,.cands,.orz span{transition:none!important}
+}
+</style>
+</head>
+<body>
+<a class="pk-home" href="../../../index.html">← 回首頁</a>
+
+<header class="pk-hero">
+  <div class="pk-wrap hero-in">
+    <div class="term" role="img" aria-label="一個深夜的電子布告欄看板，每篇文章標題都帶著同一個字：囧">
+      <div class="term-bar"><span>【板主: 夜貓】 看板《<b>深夜閒聊</b>》</span><span>2008/11/03 02:41</span></div>
+      <div class="term-body board" id="board"></div>
+    </div>
+    <h1 class="rv">凌晨兩點四十一分，整個看板都在垂頭喪氣。</h1>
+    <p class="rv">每一篇標題的尾巴，都掛著同一張臉：兩道八字眉，一張合不起來的嘴。<br>你看過它幾百次。你大概也打過。</p>
+    <p class="rv lead">可是，請在心裡唸一次它的名字。</p>
+    <div class="scroll-cue rv" aria-hidden="true">往下 ↓</div>
+  </div>
+</header>
+
+<main class="pk-wrap">
+
+  <section>
+    <h2 class="rv">它是怎麼長成一張臉的</h2>
+    <article class="post rv">
+      <div class="hd"><span>作者 <b>orz_research</b></span><span>2005/01/20</span></div>
+      <p>先出名的是 <em class="k">orz</em>：o 是頭，r 是撐地的手臂，z 是跪下的腿，一個人五體投地。這年一月有篇中文文章在介紹它的時候，順手提到了一個更像臉的字。</p>
+    </article>
+    <article class="post rv">
+      <div class="hd"><span>作者 <b>marsian08</b></span><span>2008/06</span></div>
+      <p>到了 2008 年，它整個炸開。有人把那顆字直接塞進 orz 的頭部位置——</p>
+      <div class="orz" tabindex="0" aria-label="囧rz：一個用囧當臉、跪在地上的小人"><span>囧</span><span>rz</span></div>
+      <p class="orz-cap">臉變得清楚了，跪得也更徹底了</p>
+      <p>同一年，它被印上馬克杯、背包、球鞋，還有人拿去註冊商標。</p>
+    </article>
+    <article class="post rv">
+      <div class="hd"><span>作者 <b>chinadaily</b></span><span>2008/10/27</span></div>
+      <p class="big-q">一份線上調查說：十個人裡有九個，唸不出它。</p>
+      <p>全網都在用它，幾乎沒人叫得出它。用的是它的長相，不是它的字。</p>
+    </article>
+  </section>
+
+  <section id="challenge">
+    <h2 class="rv">回文之前，請先把它打出來</h2>
+    <p class="rv">這個看板的規矩：推文要用輸入法打字，不能貼圖。用注音或拼音都行——打出它的讀音，從候選字裡把它挑出來。</p>
+
+    <div class="term rv">
+      <div class="term-bar"><span>推文 → 【閒聊】期末考完了 囧</span><span>ESC 不能逃</span></div>
+      <div class="term-body">
+        <form class="ime" id="imeForm" autocomplete="off">
+          <label for="ime">請輸入讀音（注音、拼音都收）：</label>
+          <div class="ime-line"><span aria-hidden="true">&gt;</span>
+            <input id="ime" type="text" inputmode="text" spellcheck="false" aria-describedby="msg hint" placeholder="例：ㄅㄚ 或 ba">
+            <button class="pk-btn" type="submit" style="padding:6px 14px;font-size:13px">選字</button>
+          </div>
+          <div class="cands" id="cands" role="listbox" aria-label="候選字"></div>
+          <div class="msg" id="msg" aria-live="polite"></div>
+          <div class="hint" id="hint" aria-live="polite"></div>
+        </form>
+        <div class="pushes" id="pushes" aria-live="polite"></div>
+      </div>
+    </div>
+    <p class="skip rv" id="skipWrap" hidden>你上次已經打出來過了。<button class="linkbtn" id="skipBtn" type="button">直接推文</button></p>
+  </section>
+
+  <section id="win" hidden aria-labelledby="winTitle">
+    <h2 id="winTitle" class="pk-sr">那張臉的真面目</h2>
+    <div class="stage" aria-hidden="true">
+      <svg viewBox="0 0 200 200" focusable="false">
+        <defs>
+          <radialGradient id="gl" cx="100" cy="100" r="95" gradientUnits="userSpaceOnUse">
+            <stop offset="0" stop-color="#fff2c2" stop-opacity=".95"/>
+            <stop offset=".6" stop-color="#f2c46d" stop-opacity=".45"/>
+            <stop offset="1" stop-color="#f2c46d" stop-opacity="0"/>
+          </radialGradient>
+          <linearGradient id="ray" x1="100" y1="30" x2="120" y2="260" gradientUnits="userSpaceOnUse">
+            <stop offset="0" stop-color="#fff2c2" stop-opacity=".38"/>
+            <stop offset="1" stop-color="#fff2c2" stop-opacity="0"/>
+          </linearGradient>
+        </defs>
+        <g class="rays"><polygon points="34,186 166,186 230,320 -30,320" fill="url(#ray)"/></g>
+        <rect class="glow" x="34" y="24" width="132" height="160" fill="url(#gl)"/>
+        <g class="lattice" stroke="#ffe6a8" stroke-width="3" stroke-linecap="round" fill="none">
+          <path d="M100 30 V100"/><path d="M40 70 H160"/><path d="M45 100 H155"/><path d="M100 160 V180"/>
+          <path d="M60 130 H72"/><path d="M128 130 H140"/>
+        </g>
+        <g style="filter:drop-shadow(0 0 6px rgba(255,236,170,.35))">
+          <path class="s-frame" d="M34 186 V24 H166 V178 Q166 186 156 186 H150"/>
+          <path class="s-frame face" d="M88 46 L60 92"/>
+          <path class="s-frame face" d="M112 46 L140 92"/>
+          <path class="s-frame face" d="M74 112 H126 V162 H74 Z"/>
+        </g>
+              </svg>
+      <div class="moon">月</div>
+      <div class="ming">明</div>
+    </div>
+    <div class="steps" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <p class="cap" id="cap" aria-live="polite"></p>
+    <button class="pk-btn" id="replay" type="button" aria-label="重播：從臉到窗再到明">再看一次</button>
+  </section>
+
+  <section class="end" id="end" hidden>
+    <h2 class="rv">所以，那兩道眉毛……</h2>
+    <p class="rv">從來不是眉毛。是窗櫺——古人窗子上交錯的木格。那張合不起來的嘴，是窗框裡透光的空洞。</p>
+    <p class="rv">許慎在一千九百年前替它寫下定義：「窻牖麗廔闓明。」交錯玲瓏、敞開透亮的窗。唐朝的韓愈睡不著，看見月光從窗格倒進屋裡，寫「月吐窗囧囧」。後來它的光被「炯」字接走了，本尊就這樣在字典角落睡了一千多年。</p>
+    <p class="rv">直到 2008 年，一群在凌晨兩點考砸、加班、被甩的人，把它叫醒，讓它扮演自己。</p>
+
+    <div class="term ending-term rv" id="endTerm">
+      <div class="term-bar"><span>看板《<b>深夜閒聊</b>》 ── 回到列表</span><span>02:47</span></div>
+      <div class="term-body" id="board2"></div>
+    </div>
+    <p class="rv lead" style="margin-top:12px">往回看看開頭那些標題。同一個字，一直都亮著。</p>
+
+    <p class="closing rv">下次你又囧了，<br>記得那是一扇窗——<span>而且是開著的</span>。</p>
+  </section>
+
+</main>
+
+<footer class="pk-foot pk-wrap">
+  資料來源：許慎《說文解字》、韓愈〈秋懷詩〉、江淹〈雜體詩〉、China Daily（2008）、Wikipedia “Jiong”。
+</footer>
+
+<script src="../../../assets/page-kit.js"></script>
+<script>
+'use strict';
+const LS = 'jiong08.';
+const store = PK.store(LS);
+
+/*<pure>*/
+/* 把使用者打的讀音正規化並判斷：match（ㄐㄩㄥ／jiong）、direct（直接貼字）、ba、kou、wei、empty、wrong */
+function parseIME(raw){
+  let s = String(raw == null ? '' : raw).normalize('NFC').toLowerCase().replace(/[\s'’\-]/g,'');
+  if (!s) return 'empty';
+  if (/[囧冏]/.test(s)) return 'direct';
+  s = s.replace(/[ˇˊˋ˙ˉ1-5]/g,'')
+       .replace(/[ǒóòōo̧]/g,'o').replace(/[ǚǘǜǖü]/g,'v');
+  if (s === 'ㄐㄩㄥ' || s === 'jiong' || s === 'jyong' || s === 'chiung' || s === 'jiung') return 'match';
+  if (s === 'ㄅㄚ' || s === 'ba' || s === '八') return 'ba';
+  if (s === 'ㄎㄡ' || s === 'kou' || s === '口') return 'kou';
+  if (s === 'ㄨㄟ' || s === 'wei' || s === '囗') return 'wei';
+  if (/^(ㄐㄩ|ㄐㄧㄥ|jiu|jing|ㄐㄧㄡ|ju|jun|ㄐㄩㄣ|xiong|ㄒㄩㄥ|qiong|ㄑㄩㄥ)$/.test(s)) return 'near';
+  return 'wrong';
+}
+/* 候選字（固定順序，囧排第 4）；鍵盤 1–5 對應 */
+const CANDS = ['炯','窘','迥','囧','冏'];
+function pickResult(ch){
+  if (ch === '囧' || ch === '冏') return 'win';
+  return 'cousin';
+}
+/* 失敗幾次給什麼提示 */
+function hintFor(fails){
+  if (fails >= 4) return '偷看：注音 ㄐㄩㄥˇ，拼音 jiǒng。';
+  if (fails >= 2) return '提示：它跟「炯炯有神」的「炯」同音。';
+  return '';
+}
+/*</pure>*/
+
+/* ── 開場看板 ── */
+const POSTS = [
+  ['1', '爆','11/02','sleepycat','[閒聊] 期末報告檔案沒存 囧'],
+  ['2', '37','11/02','ramen0204','[問卦] 早餐店阿姨叫我帥哥 是不是要漲價了 囧rz'],
+  ['3', '8', '11/02','nightowl','[心得] 告白被回「你人很好」 囧'],
+  ['4', '12','11/03','deadline_','[抱怨] 老闆凌晨一點傳「在嗎」 囧囧'],
+  ['5', '5', '11/03','tw_lin','[閒聊] 公車司機看我跑過來，關門了 囧'],
+  ['6', '21','11/03','kao_ya','[問題] 這個字到底怎麼唸 囧']
+];
+function rowHTML(p, i, delay){
+  const t = p[4].replace(/囧/g,'<span class="j">囧</span>');
+  const hot = p[1] === '爆' ? ' hot' : '';
+  return '<div class="row" style="animation-delay:'+delay+'ms"><span class="n">'+(p[0])+'</span><span class="p'+hot+'">'+p[1]+'</span><span class="d">'+p[2]+'</span><span class="id">'+p[3]+'</span><span class="t">'+t+'</span></div>';
+}
+const board = document.getElementById('board');
+board.innerHTML = POSTS.map((p,i)=>rowHTML(p,i,300+i*260)).join('') +
+  '<div class="foot-line">【瀏覽】 ↑↓ 移動　→ 閱讀　<span class="cursor" aria-hidden="true"></span></div>';
+
+PK.reveal();
+
+/* ── 輸入法挑戰 ── */
+const ime = document.getElementById('ime');
+const form = document.getElementById('imeForm');
+const cands = document.getElementById('cands');
+const msg = document.getElementById('msg');
+const hint = document.getElementById('hint');
+const pushes = document.getElementById('pushes');
+let fails = 0, solved = false;
+
+const REPLY = {
+  ba:'那是「八」，眉毛的部分。',
+  kou:'那是「口」——嘴巴而已，再往外看。',
+  wei:'那是外框「囗」，唸 ㄨㄟˊ。框裡還有東西。',
+  near:'很接近了，韻母再收一下。',
+  wrong:'候選字裡沒有它。再試一次？',
+  empty:'先打點什麼吧。'
+};
+function say(t, cls){ msg.textContent = t; msg.className = 'msg' + (cls ? ' '+cls : ''); }
+
+function showCands(){
+  cands.innerHTML = CANDS.map((c,i)=>'<button type="button" class="cand" role="option" data-c="'+c+'" aria-label="第 '+(i+1)+' 個候選字 '+c+'"><small>'+(i+1)+'</small>'+c+'</button>').join('');
+  cands.classList.add('on');
+}
+function hideCands(){ cands.classList.remove('on'); cands.innerHTML = ''; }
+
+function check(){
+  if (solved) return;
+  const r = parseIME(ime.value);
+  if (r === 'match'){ showCands(); say('候選字出來了。哪一個才是它？（可按 1–5）'); return; }
+  if (r === 'direct'){ hideCands(); post('direct'); return; }
+  hideCands();
+  if (r !== 'empty'){ fails++; hint.textContent = hintFor(fails); }
+  say(REPLY[r], r === 'empty' ? '' : 'no');
+}
+form.addEventListener('submit', e => { e.preventDefault(); check(); });
+ime.addEventListener('input', () => { if (parseIME(ime.value) === 'match') showCands(); });
+ime.addEventListener('keydown', e => {
+  if (cands.classList.contains('on') && /^[1-5]$/.test(e.key)){ e.preventDefault(); choose(CANDS[+e.key-1]); }
+});
+cands.addEventListener('click', e => { const b = e.target.closest('.cand'); if (b) choose(b.dataset.c); });
+
+const COUSIN = {
+  '炯':'「炯」：眼睛發亮的那個。很近了——它借走的正是我們要找的那個字的光。',
+  '窘':'「窘」：窘迫的窘。意思對了，長相不對。',
+  '迥':'「迥」：迥然不同的迥。同音，不同人。'
+};
+function choose(ch){
+  if (solved) return;
+  if (pickResult(ch) === 'win'){ post('pick'); return; }
+  say(COUSIN[ch] || '再挑一次。', 'no');
+}
+
+function pushLine(cls, who, txt, when){
+  const d = document.createElement('div');
+  d.className = 'push ' + cls;
+  d.innerHTML = '<span class="tag">推</span><span class="who"></span><span class="txt"></span><span class="when"></span>';
+  d.children[1].textContent = who; d.children[2].textContent = ': ' + txt; d.children[3].textContent = when;
+  pushes.appendChild(d);
+  requestAnimationFrame(()=>requestAnimationFrame(()=>d.classList.add('in')));
+}
+const ANCIENT = [
+  ['xushen_100','窻牖麗廔闓明。象形。','約 100 年'],
+  ['jiangyan_5c','囧囧秋月明，憑軒詠堯老。','南朝'],
+  ['hanyu_768','蟲鳴室幽幽，月吐窗囧囧。','唐'],
+  ['xushen_100','你看到的眉毛，是窗格。','約 100 年']
+];
+function post(how){
+  solved = true; hideCands();
+  ime.disabled = true;
+  say(how === 'direct' ? '你直接把字打出來了——看來你唸得出它。' : '選中了：囧，ㄐㄩㄥˇ。', 'ok');
+  hint.textContent = '';
+  store.set('solved', true);
+  pushLine('me', '你', '囧', '02:44');
+  const gap = PK.reduced() ? 0 : 1300;
+  setTimeout(()=>say('……有人回推了。ID 看起來不太對勁。', 'ok'), gap*0.7);
+  ANCIENT.forEach((a,i)=> setTimeout(()=>{
+    pushLine('old', a[0], a[1], a[2]);
+    PK.announce(a[0] + ' 推文：' + a[1]);
+    if (i === ANCIENT.length-1) unlock();
+  }, gap*(i+1.2)));
+}
+document.getElementById('skipBtn').addEventListener('click', ()=>{ document.getElementById('skipWrap').hidden = true; post('pick'); });
+if (store.get('solved', false)) document.getElementById('skipWrap').hidden = false;
+
+/* ── 窗：高潮序列 ── */
+const win = document.getElementById('win');
+const cap = document.getElementById('cap');
+const dots = win.querySelectorAll('.steps i');
+const replay = document.getElementById('replay');
+const STAGES = [
+  ['s1','先看它最熟悉的樣子：八字眉，張開的嘴，垂頭喪氣。',''],
+  ['s2','現在把燈關掉，讓光從後面照進來。那些「眉毛」是窗格，「嘴」是透光的格子。','《說文解字》：「囧，窻牖麗廔闓明。象形。」——交錯玲瓏、敞亮的窗。'],
+  ['s3','在窗旁邊放一輪月亮。','《說文》：「朙，照也。从月从囧。」月光照進窗子，就是「明」。'],
+  ['s4','甲骨文的「明」有兩種寫法：日配月，或窗配月。後來日勝出了。','所以今天的「明」字左邊，曾經是一扇窗。']
+];
+let timers = [], played = false;
+function setStage(i){
+  win.classList.remove('s1','s2','s3','s4');
+  for (let k=0;k<=i;k++) win.classList.add(STAGES[k][0]);
+  if (i === 3) win.classList.remove('s1');
+  dots.forEach((d,k)=>d.classList.toggle('on', k<=i));
+  cap.innerHTML = '';
+  cap.appendChild(document.createTextNode(STAGES[i][1]));
+  if (STAGES[i][2]){ const s = document.createElement('span'); s.className='src'; s.textContent = STAGES[i][2]; cap.appendChild(s); }
+}
+function play(){
+  timers.forEach(clearTimeout); timers = [];
+  replay.classList.remove('on');
+  if (PK.reduced()){ setStage(3); finish(); return; }
+  win.classList.remove('s2','s3','s4');
+  const faces = win.querySelectorAll('.s-frame');
+  faces.forEach(p => PK.replayDash(p, 1200));
+  setStage(0);
+  [3200, 6800, 10400].forEach((t,k)=> timers.push(setTimeout(()=>setStage(k+1), t)));
+  timers.push(setTimeout(finish, 12200));
+}
+function finish(){
+  replay.classList.add('on');
+  const end = document.getElementById('end');
+  if (end.hidden){
+    end.hidden = false;
+    document.getElementById('board2').innerHTML = POSTS.map((p,i)=>rowHTML(p,i,0)).join('');
+    PK.reveal('#end .rv');
+    const io2 = 'IntersectionObserver' in window ? new IntersectionObserver(es=>{
+      es.forEach(e=>{ if (e.isIntersecting){ setTimeout(()=>{ document.getElementById('endTerm').classList.add('lit'); board.classList.add('lit'); }, PK.reduced()?0:500); io2.unobserve(e.target); } });
+    }, {threshold:.6}) : null;
+    if (io2) io2.observe(document.getElementById('endTerm'));
+    else { document.getElementById('endTerm').classList.add('lit'); board.classList.add('lit'); }
+  }
+}
+replay.addEventListener('click', play);
+
+function unlock(){
+  win.hidden = false;
+  say('往下捲。看看它們說的是什麼。', 'ok');
+  if (!('IntersectionObserver' in window)){ play(); return; }
+  const io = new IntersectionObserver(es=>{
+    es.forEach(e=>{ if (e.isIntersecting && !played){ played = true; play(); io.disconnect(); } });
+  }, {threshold:.55});
+  io.observe(win.querySelector('.stage'));
+}
+PK.onMotionChange(r => { if (r && played){ timers.forEach(clearTimeout); setStage(3); finish(); } });
+</script>
+</body>
+</html>

@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>晚餐從哪一天開始？｜每日小專案</title>
+<meta name="description" content="平安夜六點開飯。把時間往回捲，那隻火雞的倒數，可能從今天早上就開始了——輸入你的菜單，倒推出一份備餐時刻表。">
+<link rel="stylesheet" href="../../../assets/page-kit.css">
+<style>
+:root{
+  --pk-bg:#140d0b; --pk-ink:#f1e7d8; --pk-dim:#a3968a; --pk-accent:#f08a4b;
+  --ember:#ff6a3d; --cream:#f6eddc; --paper:#fbf6ec; --paper-ink:#2a1f1a; --sage:#8fb39a;
+  --pk-maxw:660px;
+}
+body{background:
+  radial-gradient(120% 70% at 50% -10%, #3a1d12 0%, transparent 60%),
+  radial-gradient(80% 50% at 100% 100%, #20120d 0%, transparent 70%), var(--pk-bg);
+  background-attachment:fixed;}
+
+/* ── 固定時鐘：捲動＝倒帶 ── */
+.clock{position:fixed;top:14px;right:14px;z-index:20;display:flex;flex-direction:column;align-items:flex-end;
+  padding:10px 16px 9px;border-radius:14px;border:1px solid rgba(240,138,75,.35);
+  background:color-mix(in srgb,#140d0b 78%,transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+  font-variant-numeric:tabular-nums;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.clock .d{font-size:12px;letter-spacing:.12em;color:var(--pk-dim)}
+.clock .t{font-family:var(--pk-serif);font-size:30px;line-height:1.05;color:var(--cream)}
+.clock .to{font-size:11px;letter-spacing:.06em;color:var(--pk-accent);margin-top:2px}
+.clock.spin .t{color:var(--ember)}
+.clock .rw{display:inline-block;margin-right:6px;opacity:0;transition:opacity .3s}
+.clock.spin .rw{opacity:1}
+
+/* ── 第一屏 ── */
+.hero{min-height:100vh;display:flex;align-items:center;position:relative;overflow:hidden}
+.hero h1{font-family:var(--pk-serif);font-size:clamp(34px,7vw,60px);line-height:1.25;margin:0 0 .5em;letter-spacing:.02em}
+.hero h1 em{font-style:normal;color:var(--pk-accent)}
+.hero p{font-size:18px;color:var(--pk-dim);max-width:30em}
+.chairs{display:flex;gap:10px;margin:28px 0 8px}
+.chairs i{width:22px;height:30px;border:2px solid rgba(246,237,220,.5);border-bottom:none;border-radius:6px 6px 0 0;
+  transform:translateY(0);animation:pull 1.2s cubic-bezier(.2,.7,.2,1) both}
+.chairs i:nth-child(n){animation-delay:calc(var(--i)*90ms + .6s)}
+@keyframes pull{from{transform:translateY(-14px);opacity:0}to{transform:none;opacity:1}}
+.hint{margin-top:42px;font-size:13px;letter-spacing:.18em;color:var(--pk-dim)}
+.hint b{display:inline-block;animation:bob 1.8s ease-in-out infinite;color:var(--pk-accent)}
+@keyframes bob{50%{transform:translateY(6px)}}
+
+/* ── 倒帶場景 ── */
+.scene{min-height:82vh;display:flex;flex-direction:column;justify-content:center;padding:10vh 0;position:relative}
+.scene .when{font-family:var(--pk-serif);font-size:15px;letter-spacing:.16em;color:var(--pk-accent);margin-bottom:10px}
+.scene h2{font-family:var(--pk-serif);font-size:clamp(26px,5vw,38px);line-height:1.35;margin:0 0 .6em;font-weight:600}
+.scene p{font-size:17.5px;margin:.6em 0}
+.scene .aside{border-left:2px solid rgba(240,138,75,.4);padding-left:14px;color:var(--pk-dim);font-size:15.5px}
+.scene::before{content:"";position:absolute;left:-26px;top:0;bottom:0;width:1px;
+  background:linear-gradient(to bottom,transparent,rgba(240,138,75,.35),transparent)}
+.door{display:flex;gap:12px;margin:22px 0 6px;flex-wrap:wrap}
+.door span{padding:8px 14px;border-radius:10px;font-size:14px;border:1px dashed rgba(246,237,220,.35)}
+.door .ok{border:1px solid var(--sage);color:var(--sage)}
+.door .no{border:1px solid var(--ember);color:var(--ember);text-decoration:line-through}
+.big,.scene p.big{font-family:var(--pk-serif);font-size:clamp(30px,6.5vw,50px);line-height:1.3;margin:.4em 0}
+.big em{font-style:normal;color:var(--ember)}
+
+/* ── 你的晚餐（高潮） ── */
+.yours{padding:12vh 0 6vh}
+.yours h2{font-family:var(--pk-serif);font-size:clamp(28px,5.5vw,42px);margin:0 0 .3em}
+.form{margin-top:26px;padding:24px;border-radius:18px;border:1px solid var(--pk-line);background:rgba(255,255,255,.03);display:grid;gap:22px}
+.form label.l{display:block;font-size:13px;letter-spacing:.14em;color:var(--pk-dim);margin-bottom:8px}
+.form input[type=datetime-local]{font:inherit;color:var(--pk-ink);background:#1f1512;border:1px solid var(--pk-line);border-radius:10px;padding:10px 12px;color-scheme:dark;width:100%;max-width:280px}
+.kg{display:flex;align-items:center;gap:16px}
+.kg input{flex:1;accent-color:var(--pk-accent)}
+.kg output{font-family:var(--pk-serif);font-size:22px;min-width:7.5em;text-align:right;font-variant-numeric:tabular-nums}
+.kg output small{font-size:13px;color:var(--pk-dim);font-family:var(--pk-sans)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{position:relative}
+.chip input{position:absolute;opacity:0;pointer-events:none}
+.chip span{display:inline-flex;gap:6px;align-items:center;padding:8px 13px;border-radius:999px;border:1px solid var(--pk-line);font-size:14.5px;cursor:pointer;
+  transition:background .2s,border-color .2s,transform .15s}
+.chip span small{color:var(--pk-dim);font-size:12px}
+.chip input:checked + span{background:rgba(240,138,75,.16);border-color:var(--pk-accent)}
+.chip input:focus-visible + span{outline:2px solid var(--pk-accent);outline-offset:3px}
+.chip span:active{transform:scale(.96)}
+.go{justify-self:start;font-size:17px;padding:14px 30px;display:inline-flex;gap:10px;align-items:center}
+.go .ico{display:inline-block;transition:transform .5s}
+.go:hover .ico{transform:rotate(-360deg)}
+
+/* ── 收據（廚房單） ── */
+.ticket-wrap{margin-top:40px;perspective:900px}
+.ticket{background:var(--paper);color:var(--paper-ink);border-radius:4px 4px 0 0;padding:26px 22px 30px;position:relative;
+  font-family:ui-monospace,"SFMono-Regular",Menlo,Consolas,"Noto Sans Mono CJK TC",monospace;font-size:14px;line-height:1.6;
+  box-shadow:0 30px 60px rgba(0,0,0,.45);transform-origin:top center}
+.ticket::after{content:"";position:absolute;left:0;right:0;bottom:-10px;height:10px;
+  background:linear-gradient(-45deg,transparent 7px,var(--paper) 0) 0 0/14px 10px repeat-x,
+             linear-gradient(45deg,transparent 7px,var(--paper) 0) 0 0/14px 10px repeat-x}
+.ticket h3{margin:0;text-align:center;font-size:15px;letter-spacing:.3em}
+.ticket .sub{text-align:center;font-size:12px;color:#7a6a5c;margin:4px 0 14px}
+.ticket hr{border:none;border-top:1px dashed #b9a893;margin:12px 0}
+.day{margin:14px 0 4px;font-weight:700;letter-spacing:.08em;font-size:13px;color:#7a4a2c}
+.row{display:grid;grid-template-columns:4.2em 1.6em 1fr;gap:6px;padding:3px 0;opacity:0;transform:translateY(-6px);transition:opacity .35s,transform .35s}
+.row.in{opacity:1;transform:none}
+.row .tm{font-variant-numeric:tabular-nums;font-weight:700}
+.row.warn{color:#b2361a}
+.row.serve .tx{font-weight:700}
+.row.start{background:#2a1f1a;color:var(--paper);margin:10px -10px 0;padding:10px;border-radius:6px}
+.oven{margin:18px 0 6px}
+.oven .cap{font-size:12px;color:#7a6a5c;margin-bottom:6px;display:flex;justify-content:space-between}
+.lane{position:relative;height:30px;background:repeating-linear-gradient(90deg,#efe5d4 0 1px,transparent 1px 100%) 0 0/var(--hr,10%) 100%, #f4ecde;border-radius:4px;overflow:hidden}
+.blk{position:absolute;top:3px;bottom:3px;border-radius:3px;background:#e07a3c;transform:scaleX(0);transform-origin:left;transition:transform .6s cubic-bezier(.2,.7,.2,1)}
+.blk.turkey{background:#8a3b1c}.blk.pre{background:#d9b48c}.blk.warn{background:#b2361a;background-image:repeating-linear-gradient(45deg,rgba(255,255,255,.25) 0 4px,transparent 4px 8px)}
+.blk.in{transform:scaleX(1)}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:11.5px;color:#7a6a5c;margin-top:6px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.verdict{margin-top:30px}
+.verdict p.big{font-size:clamp(26px,5.5vw,40px)}
+.verdict p{font-size:17px}
+.plan-b{margin-top:14px;padding:14px 16px;border-radius:12px;border:1px solid rgba(255,106,61,.5);background:rgba(255,106,61,.08);font-size:15.5px}
+.acts{display:flex;gap:12px;flex-wrap:wrap;margin-top:22px}
+
+/* ── 結尾 ── */
+.coda{min-height:90vh;display:flex;flex-direction:column;justify-content:center;text-align:center;padding:10vh 0}
+.coda .now{font-family:var(--pk-serif);font-size:clamp(48px,12vw,96px);color:var(--cream);line-height:1;font-variant-numeric:tabular-nums}
+.coda .lbl{letter-spacing:.3em;color:var(--pk-accent);font-size:13px;margin-bottom:14px}
+.coda p{font-size:19px;max-width:26em;margin:1em auto 0}
+.coda p.last{font-family:var(--pk-serif);font-size:clamp(22px,4.5vw,30px);color:var(--pk-ink)}
+
+@media (max-width:560px){
+  .clock{top:auto;bottom:12px;right:12px;padding:8px 12px}
+  .clock .t{font-size:20px}
+  .clock .d{font-size:10.5px}
+  .clock .to{font-size:10px}
+  .scene::before{display:none}
+  .form{padding:18px}
+  .kg{flex-direction:column;align-items:stretch;gap:6px}
+  .kg output{text-align:left}
+  .ticket{padding:22px 14px 26px;font-size:13px}
+  .row{grid-template-columns:3.9em 1.4em 1fr}
+}
+@media (prefers-reduced-motion: reduce){
+  .chairs i,.hint b{animation:none}
+  .row,.blk{transition:none}
+  .go:hover .ico{transform:none}
+}
+</style>
+</head>
+<body>
+<a class="pk-home" href="../../../index.html">← 回首頁</a>
+
+<div class="clock" id="clock" aria-hidden="true">
+  <span class="d" id="clkD">—</span>
+  <span class="t"><span class="rw">⏪</span><span id="clkT">18:00</span></span>
+  <span class="to" id="clkTo">開飯</span>
+</div>
+
+<header class="hero">
+  <div class="pk-wrap">
+    <div class="chairs" aria-hidden="true">
+      <i style="--i:0"></i><i style="--i:1"></i><i style="--i:2"></i><i style="--i:3"></i><i style="--i:4"></i><i style="--i:5"></i><i style="--i:6"></i><i style="--i:7"></i>
+    </div>
+    <h1 class="rv">六點整，<br>八張椅子<em>同時</em>被拉開。</h1>
+    <p class="rv">平安夜。燈調暗了，火雞在桌子正中央冒著熱氣。<br>這一頁要倒著讀：往下捲一格，右上角的時鐘就往回撥一段——我們去找這頓飯真正的第一步。</p>
+    <p class="hint rv">往下捲，倒帶 <b>↓</b></p>
+  </div>
+</header>
+
+<main class="pk-wrap">
+
+  <section class="scene" data-k="rolls">
+    <div class="when rv" data-when></div>
+    <h2 class="rv">麵包捲進烤箱。</h2>
+    <p class="rv">十五分鐘，190 度。剛好趕在第一個人問「可以吃了嗎」之前出爐。</p>
+    <p class="rv aside">它能這麼晚才進去，是因為烤箱在這之前剛空出來。</p>
+  </section>
+
+  <section class="scene" data-k="out">
+    <div class="when rv" data-when></div>
+    <h2 class="rv">火雞出爐，然後——什麼都別做。</h2>
+    <p class="rv">蓋一層鋁箔，讓它躺著。美國農業部建議至少靜置 20 分鐘，汁液才會留在肉裡、比較好切。</p>
+    <p class="rv">這段「躺平」，是今晚烤箱唯一的空檔。誰搶得到這半小時，誰就能熱騰騰上桌。</p>
+    <div class="door rv" aria-label="靜置時段的烤箱：麵包捲塞得進去，四十分鐘的烤蔬菜塞不進去">
+      <span class="ok">麵包捲 15 分 ✓</span><span class="no">烤根莖蔬菜 40 分</span>
+    </div>
+    <p class="rv aside">一台烤箱，一扇門，一次一個溫度。蔬菜只好被擠到下午、提早烤好等著回溫——這是所有節日廚房最常見的塞車。</p>
+  </section>
+
+  <section class="scene" data-k="in">
+    <div class="when rv" data-when></div>
+    <h2 class="rv">一隻五公斤的鳥走進 163 度。</h2>
+    <p class="rv">美國農業部的烤火雞時間表：8 到 12 磅、不塞餡，163°C（325°F）烤 2¾ 到 3 小時。表上的時間是估計值——真正說了算的是溫度計：大腿最厚的地方要到 74°C（165°F）。</p>
+    <p class="rv aside">在那之前二十分鐘，烤箱要先預熱；再往前半小時，得先把內臟包掏出來、擦乾、抹鹽。</p>
+  </section>
+
+  <section class="scene" data-k="check">
+    <div class="when rv" data-when></div>
+    <h2 class="rv">凌晨。你在睡覺。</h2>
+    <p class="rv">冰箱裡那隻火雞，這時候應該已經完全退冰——手伸進腔內，摸不到冰晶。</p>
+    <p class="rv">如果還硬著，明天中午的一切都會往後推。所以時刻表在這裡多留了半天的緩衝：解凍好的火雞，在冷藏裡還能放一到兩天。</p>
+  </section>
+
+  <section class="scene" data-k="thaw">
+    <div class="when rv" data-when></div>
+    <h2 class="rv">冷凍庫的門打開了。</h2>
+    <p class="rv">冷藏解凍慢得驚人：每 4 到 5 磅——差不多兩公斤——要整整一天。五公斤的火雞，就是將近三天。</p>
+    <p class="rv">不能放在流理台上偷時間：室溫下外層先退冰、細菌開始繁殖，裡面卻還是冰塊。</p>
+    <p class="big rv" id="thawBig"></p>
+  </section>
+
+  <section class="yours" id="yours" aria-labelledby="yoursH">
+    <h2 id="yoursH" class="rv">換你的晚餐。</h2>
+    <p class="rv">告訴我幾點開飯、火雞多重、桌上還有什麼。按下倒帶，我從開飯那一刻往回推，把每一步釘在時鐘上——連烤箱撞車都算給你看。</p>
+
+    <form class="form rv" id="form" onsubmit="return false">
+      <div>
+        <label class="l" for="serve">幾點開飯</label>
+        <input type="datetime-local" id="serve" required>
+      </div>
+      <div>
+        <label class="l" for="kg">火雞重量（冷凍時）</label>
+        <div class="kg">
+          <input type="range" id="kg" min="3.6" max="10.8" step="0.1" value="5" aria-describedby="kgOut">
+          <output id="kgOut" for="kg">5.0 kg <small>11.0 磅</small></output>
+        </div>
+      </div>
+      <fieldset style="border:none;padding:0;margin:0">
+        <legend class="l" style="font-size:13px;letter-spacing:.14em;color:var(--pk-dim);margin-bottom:8px">桌上還有</legend>
+        <div class="chips" id="chips"></div>
+      </fieldset>
+      <button class="pk-btn go" id="go" type="button"><span class="ico" aria-hidden="true">⏪</span>倒帶</button>
+    </form>
+
+    <div id="result" hidden>
+      <div class="ticket-wrap">
+        <div class="ticket" id="ticket" role="region" aria-label="倒推備餐時刻表">
+          <h3>倒帶廚房單</h3>
+          <div class="sub" id="tkSub"></div>
+          <hr>
+          <div id="rows"></div>
+          <hr>
+          <div class="oven" id="oven"></div>
+        </div>
+      </div>
+      <div class="verdict" id="verdict" aria-live="polite"></div>
+      <div class="acts">
+        <button class="pk-btn" id="ics" type="button">把每一步加進行事曆（.ics）</button>
+        <button class="pk-btn" id="toEnd" type="button">繼續倒帶 ↓</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="coda" id="coda" data-k="now">
+    <div class="lbl rv">倒帶到底</div>
+    <div class="now rv" id="nowClock">--:--</div>
+    <p class="rv" id="codaP"></p>
+    <p class="last rv" id="codaLast"></p>
+  </section>
+</main>
+
+<footer class="pk-foot pk-wrap">
+  資料來源：USDA FSIS〈Let's Talk Turkey〉解凍與烤製時間表；配菜時間為一般食譜估計值。
+</footer>
+
+<script src="../../../assets/page-kit.js"></script>
+<script>
+'use strict';
+const LS = 'rwd24.';
+const store = PK.store(LS);
+
+/*CORE-START*/
+const LB_PER_KG = 2.20462;
+/* USDA 不塞餡烤製表（163°C/325°F）：[上限磅, 下限時, 上限時] */
+const ROAST_TABLE = [[12, 2.75, 3], [14, 3, 3.75], [18, 3.75, 4.25], [20, 4.25, 4.5], [24, 4.5, 5]];
+const SIDES = {
+  rolls:    { name: '麵包捲',       kind: 'oven',  temp: 190, dur: 15, fresh: true },
+  veg:      { name: '烤根莖蔬菜',   kind: 'oven',  temp: 200, dur: 40, fresh: true },
+  stuffing: { name: '填料（另盤烤）', kind: 'oven', temp: 180, dur: 40, fresh: true },
+  pie:      { name: '南瓜派',       kind: 'oven',  temp: 175, dur: 55, cool: 180 },
+  mash:     { name: '馬鈴薯泥',     kind: 'stove', dur: 40 },
+  gravy:    { name: '肉汁醬',       kind: 'stove', dur: 15 },
+  cran:     { name: '蔓越莓醬',     kind: 'stove', dur: 15 }
+};
+const FRESH_ORDER = ['rolls', 'veg', 'stuffing'];
+const GAP = 5, MIN_REST = 30, MAX_REST = 45, PREHEAT = 20, PREP = 30, BUFFER_H = 12;
+
+function roastRange(lb) {
+  for (const r of ROAST_TABLE) if (lb <= r[0]) return [r[1], r[2]];
+  return [5, 5];
+}
+/* 冷藏解凍：每 24 小時 4 磅（取 USDA「4 到 5 磅」的保守端），無條件進位到整點 */
+function thawHours(lb) { return Math.ceil(lb / 4 * 24); }
+/* 冷水解凍：每磅 30 分鐘 */
+function coldMinutes(lb) { return Math.ceil(lb * 30); }
+
+/* 主函式：所有時間為「相對開飯的分鐘數」，最後換成絕對毫秒 */
+function plan(input) {
+  const serve = input.serve, now = input.now;
+  const lb = input.kg * LB_PER_KG;
+  const sel = new Set(input.sides || []);
+  const rr = roastRange(lb);
+  const roastMin = Math.round(rr[1] * 60);
+  const ev = [];
+  const oven = [];
+  const add = (m, key, text, tag, extra) => { const e = Object.assign({ m, key, text, tag }, extra || {}); ev.push(e); return e; };
+
+  add(0, 'serve', '開飯', 'serve');
+
+  /* 1) 需要現烤的配菜，擠進火雞靜置的空檔（最長 45 分） */
+  let cur = -GAP; const fitted = [], overflow = [];
+  for (const id of FRESH_ORDER) {
+    if (!sel.has(id)) continue;
+    const s = SIDES[id];
+    if (cur - s.dur >= -MAX_REST) { fitted.push({ id, a: cur - s.dur, b: cur }); cur -= s.dur + GAP; }
+    else overflow.push(id);
+  }
+  const minStart = fitted.length ? Math.min(...fitted.map(f => f.a)) : 0;
+  const rest = Math.max(MIN_REST, -minStart);
+  const out = -rest;
+  for (const f of fitted) {
+    const s = SIDES[f.id];
+    add(f.a, f.id, `${s.name}進烤箱（${s.temp}°C，${s.dur} 分）`, 'oven');
+    oven.push({ a: f.a, b: f.b, kind: 'side', id: f.id });
+  }
+  if (sel.has('mash')) add(-45, 'mash', '馬鈴薯下鍋，煮好壓成泥', 'stove');
+  if (sel.has('gravy')) add(out + 1, 'gravy', '刮起烤盤裡的汁，做肉汁醬', 'stove');
+
+  add(out, 'out', `火雞出爐（先量大腿 74°C），蓋鋁箔靜置 ${rest} 分`, 'turkey');
+  const inM = out - roastMin;
+  add(inM, 'in', `火雞進烤箱：163°C，約 ${fmtH(rr[0]).replace(' 小時','')}–${fmtH(rr[1])}`, 'turkey');
+  const pre = inM - PREHEAT;
+  add(pre, 'preheat', '烤箱預熱到 163°C', 'oven');
+  oven.push({ a: pre, b: inM, kind: 'pre' }, { a: inM, b: out, kind: 'turkey' });
+  add(inM - PREP, 'prep', '火雞出冰箱：掏內臟包、擦乾、調味', 'prep');
+
+  /* 2) 塞不進空檔的配菜與派：往火雞之前排 */
+  let cur2 = pre - GAP;
+  const before = overflow.map(id => ({ id, warn: true }));
+  if (sel.has('pie')) before.push({ id: 'pie' });
+  for (const j of before) {
+    const s = SIDES[j.id];
+    const latest = s.cool ? -s.cool : 0;
+    const b = Math.min(latest, cur2), a = b - s.dur;
+    cur2 = a - GAP;
+    oven.push({ a, b, kind: j.warn ? 'warn' : 'side', id: j.id });
+    if (j.warn) add(a, j.id, `⚠ 撞烤箱：${s.name}只能提早烤（${s.temp}°C，${s.dur} 分），上桌前回溫`, 'oven', { warn: true });
+    else add(a, j.id, `${s.name}進烤箱（${s.temp}°C，${s.dur} 分），出爐放涼 3 小時`, 'oven');
+  }
+  if (sel.has('cran')) add(-24 * 60, 'cran', '蔓越莓醬先煮好，冷藏一晚', 'stove');
+
+  /* 3) 解凍：往前推 */
+  const check = inM - BUFFER_H * 60;
+  add(check, 'check', '確認火雞完全退冰（腔內摸不到冰晶）', 'fridge');
+  const th = thawHours(lb);
+  const thaw = check - th * 60;
+  add(thaw, 'thaw', `把火雞從冷凍庫移到冷藏（約 ${th} 小時）`, 'start');
+
+  const abs = m => serve + m * 60000;
+  ev.forEach(e => { e.t = abs(e.m); });
+  ev.sort((x, y) => y.m - x.m || (x.key === 'serve' ? -1 : 0));
+  oven.forEach(o => { o.ta = abs(o.a); o.tb = abs(o.b); });
+
+  /* 4) 來不及？給 B 計畫 */
+  let late = null;
+  const thawT = abs(thaw);
+  if (now != null && thawT < now) {
+    const cold = coldMinutes(lb);
+    const coldStart = abs(inM - PREP - cold);
+    const frozenIn = abs(out - Math.round(roastMin * 1.5) - PREHEAT);
+    late = {
+      by: now - thawT,
+      inBuffer: now - thawT <= BUFFER_H * 3600000,
+      cold: { start: coldStart, minutes: cold, ok: coldStart >= now },
+      frozen: { start: frozenIn, ok: frozenIn >= now }
+    };
+  }
+  return { lb, rr, roastMin, rest, thawH: th, events: ev, oven, start: thawT, late, overflow };
+}
+function fmtH(h) {
+  const w = Math.floor(h), f = Math.round((h - w) * 4);
+  const q = ['', '¼', '½', '¾'][f] || '';
+  return (w ? w : '') + q + ' 小時';
+}
+/* 預設：下一個平安夜 18:00（本地時間） */
+function nextEve(now) {
+  const d = new Date(now);
+  let y = d.getFullYear();
+  if (new Date(y, 11, 24, 18, 0).getTime() <= now) y++;
+  return new Date(y, 11, 24, 18, 0).getTime();
+}
+/* ICS（UTC 時間） */
+function icsStamp(t) { return new Date(t).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, ''); }
+function toICS(events) {
+  const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//daily//rewind-dinner//ZH', 'CALSCALE:GREGORIAN'];
+  events.forEach((e, i) => {
+    L.push('BEGIN:VEVENT', 'UID:rwd24-' + i + '-' + e.t + '@local', 'DTSTAMP:' + icsStamp(e.t),
+      'DTSTART:' + icsStamp(e.t), 'DTEND:' + icsStamp(e.t + 15 * 60000),
+      'SUMMARY:' + e.text.replace(/[,;\\]/g, m => '\\' + m),
+      'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + e.text.replace(/[,;\\]/g, m => '\\' + m), 'TRIGGER:-PT0M', 'END:VALARM',
+      'END:VEVENT');
+  });
+  L.push('END:VCALENDAR');
+  return L.join('\r\n');
+}
+/*CORE-END*/
+
+/* ── 格式化 ── */
+const WD = '日一二三四五六';
+const p2 = n => String(n).padStart(2, '0');
+const hm = t => { const d = new Date(t); return p2(d.getHours()) + ':' + p2(d.getMinutes()); };
+const md = t => { const d = new Date(t); return (d.getMonth() + 1) + '/' + d.getDate() + ' 週' + WD[d.getDay()]; };
+const dayKey = t => { const d = new Date(t); return d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate(); };
+function spanText(ms) {
+  const h = Math.round(Math.abs(ms) / 3600000);
+  if (h < 1) return Math.max(1, Math.round(Math.abs(ms) / 60000)) + ' 分鐘';
+  if (h < 48) return h + ' 小時';
+  const d = Math.floor(h / 24), r = h % 24;
+  return d + ' 天' + (r ? ' ' + r + ' 小時' : '');
+}
+function relDay(t, now) {
+  const a = new Date(t), b = new Date(now);
+  const d0 = new Date(a.getFullYear(), a.getMonth(), a.getDate()), d1 = new Date(b.getFullYear(), b.getMonth(), b.getDate());
+  const diff = Math.round((d0 - d1) / 86400000);
+  return ({ '-1': '昨天', '0': '今天', '1': '明天' })[diff] || null;
+}
+function partOfDay(t) {
+  const h = new Date(t).getHours();
+  return h < 5 ? '凌晨' : h < 11 ? '早上' : h < 13 ? '中午' : h < 18 ? '下午' : '晚上';
+}
+
+/* ── 時鐘（捲動＝倒帶） ── */
+const NOW = Date.now();
+const clk = document.getElementById('clock'), clkD = document.getElementById('clkD'), clkT = document.getElementById('clkT'), clkTo = document.getElementById('clkTo');
+let clockServe = nextEve(NOW);
+let shown = clockServe, target = clockServe;
+function paintClock(t) {
+  clkD.textContent = md(t);
+  clkT.textContent = hm(t);
+  const diff = clockServe - t;
+  clkTo.textContent = diff <= 0 ? '開飯' : '開飯前 ' + spanText(diff);
+}
+function stepClock(dt) {
+  const k = 1 - Math.pow(0.0009, dt);           /* 指數趨近，與幀率無關 */
+  shown = shown + (target - shown) * k;
+  if (Math.abs(target - shown) < 30000) { shown = target; PK.untick(stepClock); clk.classList.remove('spin'); }
+  paintClock(shown);
+}
+function setClock(t) {
+  target = t;
+  if (PK.reduced()) { shown = t; paintClock(t); return; }
+  clk.classList.toggle('spin', t < shown);
+  PK.tick(stepClock);
+}
+PK.onMotionChange(r => { if (r) { PK.untick(stepClock); shown = target; paintClock(target); clk.classList.remove('spin'); } });
+paintClock(shown);
+
+/* ── 敘事場景：用預設晚餐（5 kg、麵包捲＋烤蔬菜＋薯泥＋肉汁）算出每一幕的時間 ── */
+const demo = plan({ serve: clockServe, now: NOW, kg: 5, sides: ['rolls', 'veg', 'mash', 'gravy'] });
+const byKey = k => demo.events.find(e => e.key === k);
+document.querySelectorAll('.scene').forEach(sc => {
+  const e = byKey(sc.dataset.k);
+  sc._t = e.t;
+  sc.querySelector('[data-when]').textContent = md(e.t) + ' · ' + hm(e.t);
+});
+(function () {
+  const t = demo.start, r = relDay(t, NOW);
+  const el = document.getElementById('thawBig');
+  if (r === '今天') el.innerHTML = '所以，平安夜的晚餐——<br>是從<em>今天' + partOfDay(t) + '</em>開始的。';
+  else if (t < NOW) el.innerHTML = '所以，平安夜的晚餐——<br>其實<em>' + (r || md(t)) + '</em>就該開始了。';
+  else el.innerHTML = '所以，平安夜的晚餐——<br>從<em>' + md(t) + ' ' + partOfDay(t) + '</em>就開始了。';
+})();
+
+const heroEl = document.querySelector('.hero');
+heroEl._t = clockServe;
+const coda = document.getElementById('coda');
+coda._t = NOW;
+if ('IntersectionObserver' in window) {
+  const io = new IntersectionObserver(es => {
+    es.forEach(e => { if (e.isIntersecting && e.target._t != null) setClock(e.target._t); });
+  }, { threshold: 0, rootMargin: '-45% 0px -45% 0px' });
+  [heroEl, ...document.querySelectorAll('.scene'), coda].forEach(s => io.observe(s));
+}
+
+/* ── 表單 ── */
+const serveIn = document.getElementById('serve'), kgIn = document.getElementById('kg'), kgOut = document.getElementById('kgOut'), chips = document.getElementById('chips');
+const toLocalInput = t => { const d = new Date(t); return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()) + 'T' + p2(d.getHours()) + ':' + p2(d.getMinutes()); };
+const saved = store.get('in', null) || {};
+serveIn.value = saved.serve && Date.parse(saved.serve) > NOW ? saved.serve : toLocalInput(clockServe);
+kgIn.value = saved.kg || 5;
+const defSides = saved.sides || ['rolls', 'veg', 'mash', 'gravy'];
+Object.keys(SIDES).forEach(id => {
+  const s = SIDES[id];
+  const lab = document.createElement('label'); lab.className = 'chip';
+  lab.innerHTML = `<input type="checkbox" value="${id}" ${defSides.includes(id) ? 'checked' : ''}><span>${s.name}<small>${s.kind === 'oven' ? '烤箱 ' : '爐上 '}${s.dur}′</small></span>`;
+  chips.appendChild(lab);
+});
+function showKg() { const kg = +kgIn.value; kgOut.innerHTML = kg.toFixed(1) + ' kg <small>' + (kg * LB_PER_KG).toFixed(1) + ' 磅</small>'; }
+kgIn.addEventListener('input', showKg); showKg();
+function readInput() {
+  return {
+    serveStr: serveIn.value,
+    serve: new Date(serveIn.value).getTime(),
+    kg: +kgIn.value,
+    sides: [...chips.querySelectorAll('input:checked')].map(i => i.value)
+  };
+}
+
+/* ── 倒帶（高潮） ── */
+const rowsEl = document.getElementById('rows'), result = document.getElementById('result'), verdict = document.getElementById('verdict');
+const ICON = { serve: '🍽', oven: '♨', turkey: '🦃', stove: '🍳', prep: '🔪', fridge: '❄', start: '⏮' };
+let last = null, timers = [];
+function rewind() {
+  const inp = readInput();
+  if (!isFinite(inp.serve)) { serveIn.focus(); PK.announce('請先填開飯時間'); return; }
+  store.set('in', { serve: inp.serveStr, kg: inp.kg, sides: inp.sides });
+  const now = Date.now();
+  const r = plan({ serve: inp.serve, now, kg: inp.kg, sides: inp.sides });
+  last = r; clockServe = inp.serve;
+  timers.forEach(clearTimeout); timers = [];
+  rowsEl.innerHTML = ''; verdict.innerHTML = '';
+  document.getElementById('tkSub').textContent = `開飯 ${md(inp.serve)} ${hm(inp.serve)}｜火雞 ${inp.kg.toFixed(1)} kg（${r.lb.toFixed(1)} 磅）｜由上往下＝往回走`;
+  result.hidden = false;
+
+  let curDay = null; const rowEls = [];
+  r.events.forEach(e => {
+    const dk = dayKey(e.t);
+    if (dk !== curDay) {
+      curDay = dk;
+      const d = document.createElement('div'); d.className = 'day'; d.textContent = '── ' + md(e.t) + ' ──';
+      rowsEl.appendChild(d); rowEls.push({ el: d, t: e.t });
+    }
+    const row = document.createElement('div');
+    row.className = 'row' + (e.warn ? ' warn' : '') + (e.key === 'serve' ? ' serve' : '') + (e.key === 'thaw' ? ' start' : '');
+    row.innerHTML = `<span class="tm">${hm(e.t)}</span><span aria-hidden="true">${ICON[e.tag] || '·'}</span><span class="tx"></span>`;
+    row.querySelector('.tx').textContent = e.text;
+    rowsEl.appendChild(row); rowEls.push({ el: row, t: e.t });
+  });
+  drawOven(r, inp.serve);
+
+  const fast = PK.reduced();
+  const step = fast ? 0 : Math.max(90, Math.min(260, 3200 / rowEls.length));
+  shown = inp.serve; paintClock(shown);
+  PK.scrollTo(document.querySelector('.ticket-wrap'));
+  rowEls.forEach((x, i) => {
+    const fn = () => { x.el.classList.add('in', 'rv'); setClock(x.t); };
+    if (fast) fn(); else timers.push(setTimeout(fn, 400 + i * step));
+  });
+  const done = () => {
+    document.querySelectorAll('.blk').forEach(b => b.classList.add('in'));
+    writeVerdict(r, now);
+  };
+  if (fast) done(); else timers.push(setTimeout(done, 500 + rowEls.length * step));
+}
+function drawOven(r, serve) {
+  const box = document.getElementById('oven');
+  const a = Math.min(...r.oven.map(o => o.ta)), b = serve;
+  const span = b - a, hrs = span / 3600000;
+  box.innerHTML = `<div class="cap"><span>烤箱占用 ${hm(a)}</span><span>${hm(b)} 開飯</span></div>
+    <div class="lane" style="--hr:${(100 / Math.max(1, hrs)).toFixed(3)}%" role="img" aria-label="烤箱時段：${r.overflow.length ? r.overflow.map(id => SIDES[id].name).join('、') + '因撞烤箱被擠到火雞之前' : '所有配菜都塞進了火雞靜置的空檔'}"></div>
+    <div class="legend"><span><i style="background:#d9b48c"></i>預熱</span><span><i style="background:#8a3b1c"></i>火雞</span><span><i style="background:#e07a3c"></i>配菜</span>${r.overflow.length ? '<span><i style="background:#b2361a"></i>撞烤箱</span>' : ''}</div>`;
+  const lane = box.querySelector('.lane');
+  r.oven.forEach((o, i) => {
+    const d = document.createElement('i');
+    d.className = 'blk ' + (o.kind === 'turkey' ? 'turkey' : o.kind === 'pre' ? 'pre' : o.kind === 'warn' ? 'warn' : '');
+    d.style.left = ((o.ta - a) / span * 100) + '%';
+    d.style.width = ((o.tb - o.ta) / span * 100) + '%';
+    d.style.transitionDelay = (i * 80) + 'ms';
+    if (o.id) d.title = SIDES[o.id].name;
+    lane.appendChild(d);
+  });
+}
+function writeVerdict(r, now) {
+  const t = r.start, rd = relDay(t, now);
+  let h = '';
+  if (!r.late) {
+    const left = t - now;
+    h += `<p class="big">你的晚餐，從<em>${rd ? rd + partOfDay(t) : md(t)} ${hm(t)}</em>開始。</p>`;
+    h += `<p>離那一刻還有 ${spanText(left)}。最早的一步不在廚房，在冷凍庫——而且要冰箱裡先騰得出一隻 ${(r.lb).toFixed(0)} 磅火雞的位置。</p>`;
+  } else if (r.late.inBuffer) {
+    h += `<p class="big">你的晚餐，<em>${spanText(r.late.by)}前</em>就開始了。</p>`;
+    h += `<p>還在那半天緩衝裡。現在立刻把火雞移到冷藏，等於把緩衝吃掉 ${spanText(r.late.by)}——開飯前一晚記得摸摸腔內，還有冰晶就改泡冷水收尾（每 30 分鐘換水）。</p>`;
+  } else {
+    h += `<p class="big">你的晚餐，<em>${spanText(r.late.by)}前</em>就該開始了。</p>`;
+    h += `<p>冷藏解凍要 ${r.thawH} 小時，已經趕不上。別慌，還有兩條路：</p>`;
+    let b = '';
+    if (r.late.cold.ok) b += `<div class="plan-b">B 計畫・冷水解凍：連包裝泡進冷水，每 30 分鐘換一次水，大約 ${spanText(r.late.cold.minutes * 60000)}。最晚 <b>${md(r.late.cold.start)} ${hm(r.late.cold.start)}</b> 開始泡，泡完立刻烤。</div>`;
+    if (r.late.frozen.ok) b += `<div class="plan-b">C 計畫・直接從冷凍烤：美國農業部說可以，時間至少多 50%。烤箱要在 <b>${md(r.late.frozen.start)} ${hm(r.late.frozen.start)}</b> 開始預熱，內臟包等烤軟了再用夾子取出。</div>`;
+    if (!b) b = `<div class="plan-b">冷水跟直接烤都來不及了。換一隻冷藏（沒冷凍過）的火雞，或改烤全雞——小一點，時間就短一截。</div>`;
+    h += b;
+  }
+  if (r.overflow.length) h += `<p style="color:var(--pk-dim);font-size:15px">烤箱撞車：${r.overflow.map(id => SIDES[id].name).join('、')}塞不進火雞靜置的 45 分鐘，被擠到下午。要嘛買第二台小烤箱，要嘛讓它們回溫上桌。</p>`;
+  verdict.innerHTML = h;
+  PK.announce(verdict.textContent.slice(0, 120));
+  writeCoda();
+}
+document.getElementById('go').addEventListener('click', rewind);
+
+document.getElementById('ics').addEventListener('click', () => {
+  if (!last) return;
+  const blob = new Blob([toICS(last.events.filter(e => e.key !== 'serve').concat(last.events.filter(e => e.key === 'serve')))], { type: 'text/calendar' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = '倒帶晚餐.ics';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  PK.announce('已下載行事曆檔');
+});
+document.getElementById('toEnd').addEventListener('click', () => PK.scrollTo(coda));
+
+/* ── 結尾：倒帶到「現在」 ── */
+function writeCoda() {
+  const now = Date.now();
+  coda._t = now;
+  document.getElementById('nowClock').textContent = hm(now);
+  const r = last || demo;
+  const P = document.getElementById('codaP'), L = document.getElementById('codaLast');
+  if (r.start <= now) {
+    P.textContent = `時鐘倒到這裡停住了：現在是 ${md(now)} ${hm(now)}。第一步的時間，已經在它背後。`;
+    L.textContent = '這頓飯早就開始了——現在接手，還來得及收尾。';
+  } else {
+    P.textContent = `時鐘倒到這裡停住了：現在是 ${md(now)} ${hm(now)}。第一步還在前面 ${spanText(r.start - now)}。`;
+    L.textContent = rd0(r.start, now) === '今天' ? '晚餐今天就開始了。去看看冷凍庫吧。' : '那就先去冰箱騰出一層架子——這頓飯的第零步。';
+  }
+}
+const rd0 = relDay;
+writeCoda();
+
+PK.reveal();
+</script>
+</body>
+</html>

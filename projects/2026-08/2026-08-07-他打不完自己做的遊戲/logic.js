@@ -35,6 +35,8 @@
       const np = p + 1;
       return { progress: np, result: np === SEQUENCE.length ? 'complete' : 'advance' };
     }
+    /* 多按了一次 ↑（↑↑↑）：最後兩下仍是正確開頭，留在第二格 */
+    if (p === 2 && token === SEQUENCE[0]) return { progress: 2, result: 'advance' };
     return { progress: token === SEQUENCE[0] ? 1 : 0, result: 'reset' };
   }
 

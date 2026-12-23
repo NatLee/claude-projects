@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>牠一天睡著一萬次，一次四秒｜每日小專案</title>
+<meta name="description" content="今晚輪到你孵蛋。按住按鈕就能閉眼睡覺——但有隻賊鷗在等你睡著。">
+<link rel="stylesheet" href="../../../assets/page-kit.css">
+<style>
+:root{
+  --pk-bg:#f3ece6; --pk-ink:#1d2533; --pk-dim:#6b6a72; --pk-accent:#b8402c;
+  --pk-line:rgba(29,37,51,.16); --pk-maxw:660px;
+  --night:#090c13; --pale:#dfe6f0;
+}
+[hidden]{display:none !important}
+
+/* ── 值班現場（第一屏就是遊戲） ── */
+.stage{position:relative; height:100svh; min-height:560px; overflow:hidden; background:#c9d3e2; user-select:none; -webkit-user-select:none}
+.stage canvas{position:absolute; inset:0; width:100%; height:100%; display:block; touch-action:pan-y}
+.say{
+  position:absolute; left:0; right:0; top:clamp(58px,10vh,96px); z-index:2; padding:0 22px;
+  text-align:center; pointer-events:none; transition:color .18s;
+}
+.say h1,.say .big{
+  font-family:var(--pk-serif); font-weight:600; font-size:clamp(28px,6vw,50px);
+  line-height:1.35; margin:0 0 10px; letter-spacing:.02em;
+}
+.say p{margin:0 auto; max-width:30em; font-size:clamp(15px,2.4vw,17px); line-height:1.8}
+.stage.shut .say{color:var(--pale)}
+.stage.awake .say.hush{opacity:.0}
+.ctl{position:absolute; left:0; right:0; bottom:clamp(18px,4vh,36px); z-index:3; text-align:center; padding:0 16px}
+.hold{
+  appearance:none; border:0; cursor:pointer; font:600 17px/1 var(--pk-sans); letter-spacing:.12em;
+  color:#fff; background:var(--pk-ink); border-radius:999px; padding:20px 38px; min-width:230px;
+  touch-action:none; -webkit-touch-callout:none; user-select:none; -webkit-user-select:none;
+  transition:transform .14s, background .2s, color .2s, box-shadow .2s; box-shadow:0 6px 0 rgba(29,37,51,.22);
+}
+.hold:hover{background:#2b3750}
+.hold.down{transform:translateY(5px); box-shadow:0 1px 0 rgba(29,37,51,.22); background:#1b2333; color:var(--pale)}
+.stage .next{background:var(--pk-accent)}
+.stage .next:hover{background:#9d3423}
+.mini{
+  appearance:none; background:none; border:0; cursor:pointer; font:13px/1.6 var(--pk-sans);
+  color:#4b4c57; text-decoration:underline; text-underline-offset:4px; padding:8px 10px; margin-top:8px;
+}
+.mini:hover{color:var(--pk-ink)}
+.stage.shut .mini{color:#8b95a8}
+.tally{
+  position:absolute; z-index:2; left:50%; transform:translateX(-50%); top:14px;
+  font:600 14px/1 var(--pk-sans); letter-spacing:.08em; font-variant-numeric:tabular-nums;
+  background:rgba(243,236,230,.9); border-radius:999px; padding:9px 16px; white-space:nowrap; pointer-events:none;
+}
+.stage.shut .tally{background:transparent; color:var(--pale); font-size:20px}
+
+/* ── 敘事段落 ── */
+.beat{padding-top:13vh}
+#foot{margin:64px auto 28px}
+.beat h2{font-family:var(--pk-serif); font-weight:600; font-size:clamp(24px,5vw,36px); line-height:1.5; margin:0 0 .8em}
+.beat p{margin:0 0 1.25em; font-size:17px}
+.beat strong{font-weight:600; color:var(--pk-accent)}
+.duo{margin:2.2em 0 2.6em}
+.duo figure{margin:0 0 18px}
+.duo figcaption{font-size:14px; color:var(--pk-dim); margin-bottom:6px; display:flex; justify-content:space-between; gap:12px}
+.bar{position:relative; height:34px; background:rgba(29,37,51,.09); overflow:hidden}
+.bar i{position:absolute; top:0; bottom:0; background:var(--pk-ink); min-width:2px}
+.bar i.lost{background:var(--pk-accent)}
+
+.wide{max-width:940px; margin:0 auto; padding:0 22px}
+#day{display:block; width:100%; height:min(62vh,520px); margin:0 0 16px}
+.count{display:flex; flex-wrap:wrap; gap:6px 40px; align-items:baseline; margin:0 0 20px; font-variant-numeric:tabular-nums}
+.count div{font-size:14px; color:var(--pk-dim)}
+.count b{font-family:var(--pk-serif); font-weight:600; font-size:clamp(32px,7vw,54px); color:var(--pk-ink); line-height:1.2; margin-right:6px}
+.holdrow{text-align:center; margin:22px 0 0}
+
+#colony{display:block; width:100%; height:min(64vh,540px); cursor:crosshair; touch-action:manipulation}
+.picks{display:flex; gap:12px; justify-content:center; flex-wrap:wrap; margin:16px 0 0}
+.after{opacity:0; transform:translateY(12px); transition:opacity .8s, transform .8s}
+.after.in{opacity:1; transform:none}
+
+/* ── 尾聲 ── */
+.last{padding-top:18vh; padding-bottom:6vh; text-align:center}
+.last .n{font-family:var(--pk-serif); font-weight:600; font-size:clamp(64px,18vw,150px); line-height:1.1; font-variant-numeric:tabular-nums; color:var(--pk-accent); display:block}
+.last p{font-size:18px}
+.nest{width:min(300px,70vw); height:auto; display:block; margin:26px auto 6px; opacity:0; transform:translateY(10px); transition:opacity 1.2s, transform 1.2s}
+.nest.in{opacity:1; transform:none}
+.verdict{font-family:var(--pk-serif); font-size:clamp(20px,4vw,27px) !important; min-height:3.6em; line-height:1.8; margin-top:1.3em}
+.dark{position:fixed; inset:0; z-index:8; background:var(--night); opacity:0; pointer-events:none; transition:opacity .22s}
+.dark.on{opacity:1}
+#rest{position:relative}
+#rest.down{z-index:20}
+
+@media (max-width:560px){
+  .hold{min-width:210px; padding:19px 28px}
+  .wide{padding:0 16px}
+  .beat p{font-size:16.5px}
+}
+@media (prefers-reduced-motion: reduce){
+  .after,.nest{transform:none}
+}
+</style>
+</head>
+<body>
+<a class="pk-home" href="../../../index.html">← 回首頁</a>
+
+<section class="stage awake" id="stage" aria-label="值班現場：你在南極孵蛋，一隻賊鷗站在遠處">
+  <canvas id="scene" aria-hidden="true"></canvas>
+  <div class="say" id="say">
+    <h1>今晚輪到你孵蛋。</h1>
+    <p>伴侶出海了，最久要 64 小時才回來。<br>你很睏。遠處那隻褐色的鳥，也知道你很睏。</p>
+  </div>
+  <div class="tally" id="tally" hidden></div>
+  <div class="ctl">
+    <button class="hold" id="hold" type="button">按住，閉上眼睛</button>
+    <button class="hold next" id="next" type="button" hidden>再值一班</button>
+    <div>
+      <button class="mini" id="mode" type="button" aria-pressed="false">不方便按住？改成按一下切換</button>
+      <button class="mini" id="skip" type="button" hidden>值過班了，直接往下</button>
+    </div>
+  </div>
+</section>
+
+<main id="story" hidden>
+  <section class="beat pk-wrap" id="compare">
+    <h2 class="rv">兩班，兩種睡法。</h2>
+    <div class="duo rv">
+      <figure>
+        <figcaption><span>第一班</span><span id="capA"></span></figcaption>
+        <div class="bar" id="barA" role="img"></div>
+      </figure>
+      <figure>
+        <figcaption><span>第二班</span><span id="capB"></span></figcaption>
+        <div class="bar" id="barB" role="img"></div>
+      </figure>
+    </div>
+    <p class="rv" id="verdict"></p>
+    <p class="rv">你剛才坐的窩在南極的喬治王島，窩主是頰帶企鵝：白臉，下巴底下一條細黑線，像安全帽的扣帶。2019 年 12 月，一組韓國、法國與德國的研究者替 14 隻正在孵蛋的頰帶企鵝裝上腦波記錄器，連錄了 11 天。</p>
+    <p class="rv">他們讀出來的東西，是一種碎到不像話的睡眠。平均一次 <strong>4 秒</strong>。整份紀錄裡最長的一覺，34 秒。</p>
+    <p class="rv">你偶爾也會這樣。開會時頭一點，或者在高速公路上——時速一百公里，閉眼四秒，車子已經盲開了 111 公尺。在你身上，這叫出事的前兆。</p>
+  </section>
+
+  <section class="beat">
+    <div class="pk-wrap">
+      <h2 class="rv">先擺上你的一天。<br>一列是一小時，深色是睡著。</h2>
+      <p class="rv">晚上十一點躺下，早上七點起來，中間沒醒。八列實心，漂亮的一塊。現在按住，把它換成牠的。</p>
+    </div>
+    <div class="wide">
+      <canvas id="day" role="img" aria-label="24 列的睡眠圖，每列一小時。起初有八列實心，是人類的一夜；按住按鈕後逐列換成企鵝的碎片睡眠。"></canvas>
+      <div class="count">
+        <div><b id="cN">1</b>次睡著</div>
+        <div><b id="cH">8.0</b>小時，總計</div>
+      </div>
+      <div class="holdrow"><button class="hold" id="dayHold" type="button">按住，換成牠的一天</button></div>
+    </div>
+    <div class="pk-wrap">
+      <div class="after" id="dayAfter" hidden>
+        <p style="margin-top:2.4em">那一塊碎了，撒滿二十四小時，白天晚上一樣密。可是把碎片掃在一起秤：<strong>十一個多小時</strong>。睡得比你還多。</p>
+        <p>牠們有時兩邊大腦一起睡，有時只睡半邊，另一邊留著看路。至於這種睡法到底補不補得回精神，研究者沒有直接量到；他們手上的證據比較樸素——蛋孵出來了，孩子也養大了。</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="beat" id="colSec" hidden>
+    <div class="pk-wrap">
+      <h2>最後一題：讓你挑窩。</h2>
+      <p>整片山坡都是鄰居，每一隻都在各自的四秒裡。賊鷗從外面來，蛋多半是在邊緣丟的。想睡得安穩一點，你會把石頭堆在哪裡？<br>在圖上點一個位置。</p>
+    </div>
+    <div class="wide">
+      <canvas id="colony" role="img" aria-label="企鵝聚落的俯瞰圖，數百隻企鵝各自睡著又醒來"></canvas>
+      <div class="picks">
+        <button class="pk-btn" id="pickIn" type="button">中間，躲在大家後面</button>
+        <button class="pk-btn" id="pickOut" type="button">外圍，靠近出口</button>
+      </div>
+    </div>
+    <div class="pk-wrap">
+      <div class="after" id="colAfter" hidden>
+        <h2 style="margin-top:1.6em" id="colHead"></h2>
+        <p id="colText"></p>
+        <p>還記得第二班有誰把你弄醒嗎？賊鷗得一步一步走過來。隔壁那位伸個脖子就到了——為了一顆石頭，為了你翻身，為了沒有理由。</p>
+        <p>研究者原本也押中間。邊緣的企鵝卻多睡了大約一成，每一覺還長了四成，約多一秒。<strong>最會吵醒牠們的，恐怕是鄰居，不是敵人。</strong></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="last pk-wrap" id="last" hidden>
+    <p>從你打開這一頁到現在，<br>同一隻企鵝大約又睡著了</p>
+    <span class="n" id="since">0</span>
+    <p>次。你一次也沒有。<br>要不要補一次？四秒就好。</p>
+    <div class="holdrow"><button class="hold" id="rest" type="button">按住，閉上眼睛</button></div>
+    <svg class="nest" id="nest" viewBox="0 0 300 130" role="img" aria-label="石頭圍成的窩，裡面的蛋好好的">
+      <ellipse cx="150" cy="104" rx="128" ry="17" fill="#e2c4b6"/>
+      <g id="pebBack"></g>
+      <ellipse cx="124" cy="76" rx="24" ry="30" fill="#f8f3e6" stroke="#1d2533" stroke-width="2" transform="rotate(-14 124 76)"/>
+      <ellipse cx="174" cy="77" rx="24" ry="30" fill="#f8f3e6" stroke="#1d2533" stroke-width="2" transform="rotate(12 174 77)"/>
+      <g id="pebFront"></g>
+    </svg>
+    <p class="verdict" id="restSay" role="status"></p>
+  </section>
+</main>
+
+<footer class="pk-foot pk-wrap" id="foot" hidden>
+  資料來源：Libourel、Lee 等人，Science（2023）；馬克斯普朗克生物智能研究所；ABC News。賊鷗的走法是遊戲規則，腦波與聚落為示意。
+</footer>
+<div class="dark" id="dark" aria-hidden="true"></div>
+
+<script src="../../../assets/page-kit.js"></script>
+<script>
+/*<core>*/
+/* 純函式核心：值班規則、一天的模擬、聚落。不碰 DOM，可在 node 直接跑 */
+var NAP = (function () {
+  'use strict';
+  function rng(seed) {
+    var s = seed >>> 0;
+    return function () {
+      s = (s + 0x6D2B79F5) >>> 0;
+      var t = Math.imul(s ^ (s >>> 15), 1 | s);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  var MIN_BOUT = 0.5, GOAL = 30, PEEKS = 4;
+  var POKES = { 2: 2.1, 5: 1.7 };            /* 第二班：第 3、6 次閉眼時鄰居會啄你 */
+  /* d：賊鷗距離，1＝遠處、0＝碰到蛋。閉眼靠近，睜眼後退 */
+  function newShift(kind) {
+    return { kind: kind, d: 1, closed: false, cur: 0, closes: 0, sleep: 0, bouts: [], over: null, t: 0, reach: 7 };
+  }
+  function endBout(s, why) {
+    if (s.cur >= MIN_BOUT) { s.bouts.push({ at: s.t - s.cur, len: s.cur, why: why }); s.sleep += s.cur; }
+    s.cur = 0; s.closed = false;
+  }
+  function total(s) { return s.sleep + (s.cur >= MIN_BOUT ? s.cur : 0); }
+  /* 回傳事件：null | 'shut' | 'open' | 'poke' | 'taken' | 'peeked' | 'done' */
+  function step(s, dt, wantClosed, rnd) {
+    if (s.over) return null;
+    var ev = null;
+    s.t += dt;
+    if (wantClosed && !s.closed) {
+      s.closed = true; s.cur = 0;
+      s.reach = s.kind === 1 ? 7 : 6 + 1.5 * rnd();   /* 從最遠走到蛋要幾秒 */
+      ev = 'shut';
+    } else if (!wantClosed && s.closed) {
+      var counted = s.cur >= MIN_BOUT;
+      endBout(s, 'open');
+      if (counted) s.closes++;
+      ev = 'open';
+      if (s.kind === 1 && s.closes >= PEEKS) { s.over = 'peeked'; return 'peeked'; }
+    }
+    if (s.closed) {
+      s.cur += dt;
+      s.d -= dt / s.reach;
+      if (s.d <= 0) { s.d = 0; endBout(s, 'taken'); s.over = 'taken'; return 'taken'; }
+      if (s.kind === 2) {
+        if (total(s) >= GOAL) { endBout(s, 'done'); s.over = 'done'; return 'done'; }
+        var p = POKES[s.closes];
+        if (p && s.cur >= p) { endBout(s, 'poke'); s.closes++; return 'poke'; }
+      }
+    } else {
+      s.d = Math.min(1, s.d + dt / 2.6);
+    }
+    return ev;
+  }
+  function mean(bouts) {
+    if (!bouts.length) return 0;
+    var a = 0; bouts.forEach(function (b) { a += b.len; });
+    return a / bouts.length;
+  }
+  /* 模擬一天：平均一覺 4 秒、最長 34 秒；清醒間隔平均約 4.4 秒 → 約一萬次、十一小時多 */
+  function makeDay(seed) {
+    var r = rng(seed), t = 2, out = [];
+    function gamma2(m) { return -Math.log((1 - r()) * (1 - r())) * m / 2; }
+    while (t < 86400) {
+      var len = Math.min(34, Math.max(0.6, gamma2(4)));
+      if (t + len > 86400) break;
+      out.push([t, len]);
+      t += len + Math.max(0.4, gamma2(4.35));
+    }
+    return out;
+  }
+  function daySum(day) { var a = 0; for (var i = 0; i < day.length; i++) a += day[i][1]; return a; }
+  /* 睡著次數：以一天一萬次計 */
+  function napsIn(sec) { return Math.floor(sec * 10000 / 86400); }
+  /* 聚落：單位圓內的窩，rho 0＝正中、1＝最外圈 */
+  function makeColony(seed) {
+    var r = rng(seed), out = [], rows = 15;
+    for (var j = 0; j < rows; j++) for (var i = 0; i < 27; i++) {
+      var x = (i + (j % 2) / 2 - 13.25) / 13.6 + (r() - .5) * .032;
+      var y = (j - 7) / 7.4 + (r() - .5) * .06;
+      var rho = Math.sqrt(x * x + y * y);
+      if (rho > 1) continue;
+      var edge = rho > .8;
+      var on = edge ? 4.2 : 3;                /* 外圍一覺長四成 */
+      var frac = edge ? .528 : .48;           /* 外圍總量多一成 */
+      out.push({ x: x, y: y, rho: rho, edge: edge, on: on, per: on / frac, ph: r() * 20, flip: r() < .5 });
+    }
+    return out;
+  }
+  function asleep(p, t) { return ((t + p.ph) % p.per) < p.on; }
+  return { rng: rng, newShift: newShift, step: step, total: total, mean: mean, makeDay: makeDay, daySum: daySum,
+           napsIn: napsIn, makeColony: makeColony, asleep: asleep, GOAL: GOAL };
+})();
+if (typeof module !== 'undefined' && module.exports) module.exports = NAP;
+/*</core>*/
+</script>
+<script>
+'use strict';
+const LS = 'gougo4.';
+const store = PK.store(LS);
+const $ = id => document.getElementById(id);
+const born = Date.now();
+const INK = '#1d2533', RED = '#b8402c';
+
+/* ── 「按住」共用元件：指標、鍵盤、切換模式都走這裡 ── */
+let toggleMode = false;
+function holdable(btn, set) {
+  let on = false;
+  const go = v => { if (v === on) return; on = v; btn.classList.toggle('down', v); set(v); };
+  btn.addEventListener('pointerdown', e => {
+    if (e.button) return;
+    if (toggleMode) return;
+    try { btn.setPointerCapture(e.pointerId); } catch (_) {}
+    go(true);
+  });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(n =>
+    btn.addEventListener(n, () => { if (!toggleMode) go(false); }));
+  btn.addEventListener('click', () => { if (toggleMode) go(!on); });
+  btn.addEventListener('contextmenu', e => e.preventDefault());
+  btn.addEventListener('keydown', e => {
+    if (e.key !== ' ' && e.key !== 'Enter') return;
+    if (toggleMode) return;
+    e.preventDefault(); if (!e.repeat) go(true);
+  });
+  btn.addEventListener('keyup', e => {
+    if (toggleMode || (e.key !== ' ' && e.key !== 'Enter')) return;
+    e.preventDefault(); go(false);
+  });
+  btn.addEventListener('blur', () => go(false));
+  window.addEventListener('blur', () => go(false));
+  document.addEventListener('visibilitychange', () => { if (document.hidden) go(false); });
+  return { off: () => go(false) };
+}
+
+/* ══════════ 值班現場 ══════════ */
+const stage = $('stage'), cv = $('scene'), g = cv.getContext('2d');
+const say = $('say'), tally = $('tally'), holdBtn = $('hold'), nextBtn = $('next');
+const rnd = NAP.rng(born & 0xffffff);
+let shift = NAP.newShift(1), want = false, playing = true;
+let lid = 0, eggs = 2, pokeT = 0, lookFlip = 1, takenT = -1, nextFn = null, firstTry = null, secondTry = null;
+let eeg = [], eegPh = 0, stageSeen = true;
+let W = 0, H = 0;
+
+function setSay(big, small) {
+  say.innerHTML = '';
+  const b = document.createElement('div'); b.className = 'big'; b.textContent = big; say.appendChild(b);
+  if (small) { const p = document.createElement('p'); p.textContent = small; say.appendChild(p); }
+}
+function shape(fill, pts) {
+  g.fillStyle = fill; g.beginPath(); g.moveTo(pts[0], pts[1]);
+  for (let i = 2; i < pts.length; i += 2) g.lineTo(pts[i], pts[i + 1]);
+  g.closePath(); g.fill();
+}
+function blob(c, fill, x, y, rx, ry, rot) { c.fillStyle = fill; c.beginPath(); c.ellipse(x, y, rx, ry, rot || 0, 0, 7); c.fill(); }
+
+/* 站著的頰帶企鵝：s＝身高 */
+function penguin(c, x, y, s, flip, shut) {
+  c.save(); c.translate(x, y); c.scale(flip ? -s : s, s);
+  blob(c, INK, 0, -.42, .235, .42);
+  blob(c, '#fbf8f3', .055, -.38, .175, .36);
+  blob(c, INK, -.15, -.42, .07, .27, .14);
+  blob(c, '#fbf8f3', .03, -.84, .15, .135);
+  c.fillStyle = INK; c.beginPath(); c.ellipse(.01, -.88, .16, .125, -.12, Math.PI, 0); c.fill();
+  c.beginPath(); c.moveTo(.15, -.87); c.lineTo(.3, -.825); c.lineTo(.15, -.8); c.fill();
+  c.strokeStyle = INK; c.lineWidth = .018; c.beginPath(); c.arc(.03, -.86, .125, .35, 2.7); c.stroke();
+  if (shut) { c.lineWidth = .02; c.beginPath(); c.moveTo(.055, -.835); c.lineTo(.115, -.835); c.stroke(); }
+  else blob(c, INK, .085, -.84, .021, .023);
+  blob(c, '#d98b76', .02, -.01, .13, .03);
+  c.restore();
+}
+/* 賊鷗：側身，s＝體高；carry＝叼著蛋 */
+function skua(x, y, s, flip, stride, carry) {
+  g.save(); g.translate(x, y);
+  g.fillStyle = 'rgba(29,37,51,.16)'; g.beginPath(); g.ellipse(0, 0, s * .5, s * .05, 0, 0, 7); g.fill();
+  g.scale(flip ? -s : s, s);
+  g.strokeStyle = '#26201d'; g.lineWidth = .035; g.lineCap = 'round';
+  g.beginPath(); g.moveTo(-.04, -.3); g.lineTo(-.04 - stride, -.01); g.lineTo(.03 - stride, -.01);
+  g.moveTo(.08, -.3); g.lineTo(.08 + stride, -.01); g.lineTo(.15 + stride, -.01); g.stroke();
+  shape('#4a382e', [-.3, -.52, -.68, -.36, -.62, -.3, -.2, -.32]);
+  blob(g, '#6d5241', 0, -.5, .37, .205, -.2);
+  blob(g, '#6d5241', .28, -.7, .13, .2, .35);
+  blob(g, '#7c5f4b', .34, -.85, .135, .115, .1);
+  g.fillStyle = '#4a382e'; g.beginPath(); g.moveTo(.16, -.62); g.quadraticCurveTo(-.1, -.72, -.66, -.38); g.quadraticCurveTo(-.2, -.3, .1, -.42); g.fill();
+  shape('#efe3d2', [-.42, -.44, -.3, -.5, -.27, -.46, -.4, -.4]);
+  g.fillStyle = '#1b1716'; g.beginPath(); g.moveTo(.45, -.9); g.lineTo(.61, -.87); g.quadraticCurveTo(.67, -.84, .64, -.76); g.lineTo(.59, -.8); g.lineTo(.45, -.79); g.fill();
+  blob(g, '#110e0d', .38, -.87, .024, .024); blob(g, '#fff', .388, -.878, .007, .007);
+  if (carry) { blob(g, INK, .68, -.71, .112, .142, .3); blob(g, '#f8f3e6', .68, -.71, .1, .13, .3); }
+  g.restore();
+}
+const crowd = (() => { const r = NAP.rng(62), a = [];
+  for (let k = 0; k < 74; k++) { const z = Math.pow(r(), 1.5), side = r() < .5 ? -1 : 1;
+    a.push({ z, x: side * (.13 + .02 * z + r() * .85), flip: r() < .5, per: 7 + r() * 4, ph: r() * 9 }); }
+  return a.sort((p, q) => p.z - q.z); })();
+const pebbles = (() => { const r = NAP.rng(9), a = [];
+  for (let k = 0; k < 46; k++) { const th = k / 46 * Math.PI * 2; a.push({ c: Math.cos(th), s: Math.sin(th), k: .9 + r() * .22, r: .7 + r() * .6, tone: r() }); }
+  return a; })();
+
+function drawScene(t) {
+  const hz = H * .44, eggY = H * .735, still = PK.reduced();
+  const sky = g.createLinearGradient(0, 0, 0, hz);
+  sky.addColorStop(0, '#b7c4d9'); sky.addColorStop(.62, '#dfd9de'); sky.addColorStop(1, '#f4d3bf');
+  g.fillStyle = sky; g.fillRect(0, 0, W, H);
+  /* 冰山與海 */
+  const m = Math.max(W, 700), ox = (W - m) / 2;
+  const P = (...a) => a.map((v, i) => i % 2 ? hz - v * H : ox + v * m);
+  shape('#c6cfde', P(-.05, 0, .06, .07, .16, .05, .27, .12, .38, .04, .5, .055, .62, .025, .74, .1, .86, .06, 1.05, .11, 1.05, 0));
+  shape('#eef0f3', P(.2, .073, .27, .12, .33, .075, .29, .082, .265, .07, .235, .084));
+  shape('#eef0f3', P(.69, .075, .74, .1, .8, .08, .77, .074, .745, .083, .72, .07));
+  g.fillStyle = '#8fa3bd'; g.fillRect(0, hz - H * .012, W, H * .03);
+  /* 地面：聚落的地是粉紅色的 */
+  const gr = g.createLinearGradient(0, hz, 0, H);
+  gr.addColorStop(0, '#e9d2c7'); gr.addColorStop(1, '#d9b3a3');
+  g.fillStyle = gr; g.beginPath(); g.moveTo(0, hz + H * .014); g.quadraticCurveTo(W / 2, hz - H * .006, W, hz + H * .014); g.lineTo(W, H); g.lineTo(0, H); g.fill();
+  /* 鄰居們 */
+  const spread = Math.max(W * .62, 330);
+  for (const p of crowd) {
+    const y = hz + H * (.03 + .2 * p.z), s = H * (.045 + .1 * p.z);
+    const x = W / 2 + p.x * spread * (.75 + .5 * p.z);
+    if (x < -s || x > W + s) continue;
+    penguin(g, x, y, s, p.flip, still ? p.ph > 5 : ((t + p.ph) % p.per) < 4);
+  }
+  /* 窩（後緣）→ 蛋 → 賊鷗依遠近 */
+  const nx = W / 2, nr = Math.min(W * .3, H * .2);
+  const k = 1 - shift.d, near = Math.pow(k, 1.7);
+  const sy = PK.lerp(hz + H * .05, eggY + H * .012, near), ss = PK.lerp(H * .062, Math.min(H * .4, W * .66), near);
+  const wob = Math.sin(shift.closes * 2.3 + k * 5) * W * .1 * (1 - near);
+  const sx = nx + wob - ss * .5 * near * lookFlip;
+  const drawSk = () => skua(sx, sy, ss, lookFlip < 0, .06 + .05 * Math.sin(k * 40), shift.over === 'taken');
+  const drawNest = () => {
+    blob(g, 'rgba(120,72,58,.28)', nx, eggY + 8, nr, nr * .23);
+    const peb = front => pebbles.forEach(b => { if ((b.s > 0) !== front) return;
+      const v = 96 + b.tone * 70; blob(g, `rgb(${v | 0},${v - 6 | 0},${v | 0})`, nx + b.c * nr * b.k, eggY + 8 + b.s * nr * .22 * b.k, 9 * b.r * nr / 130, 6.5 * b.r * nr / 130, b.tone); });
+    peb(false);
+    const e = nr * .2, egg = (x, rot) => { blob(g, INK, x, eggY - e * .55, e + 2, e * 1.28 + 2, rot); blob(g, '#f8f3e6', x, eggY - e * .55, e, e * 1.28, rot); blob(g, 'rgba(255,255,255,.8)', x - e * .3, eggY - e * 1.05, e * .22, e * .36, .4); };
+    if (eggs > 1) { egg(nx - e * 1.12, -.2); egg(nx + e * 1.12, .16); } else if (eggs === 1) egg(nx, .06);
+    peb(true);
+  };
+  if (near > .8) { drawNest(); drawSk(); } else { drawSk(); drawNest(); }
+  /* 隔壁那位 */
+  const lean = pokeT > 0 ? Math.sin(Math.min(1, pokeT / .5) * Math.PI) : 0;
+  const ns = Math.min(H * .5, W * .72);
+  g.save(); g.translate(W / 2 + Math.max(W * .42, nr * 1.55), H * .83); g.rotate(-.22 * lean); g.translate(-ns * .1 * lean, 0);
+  penguin(g, 0, 0, ns, true, false); g.restore();
+  /* 你自己的肚子 */
+  blob(g, INK, W / 2, H * 1.2, Math.max(W * .62, 420), H * .385);
+  blob(g, '#fbf8f3', W / 2, H * 1.21, Math.max(W * .6, 405), H * .375);
+}
+function drawLids() {
+  if (lid <= 0.002) return;
+  const red = PK.reduced();
+  g.fillStyle = '#090c13';
+  if (red) { g.globalAlpha = lid; g.fillRect(0, 0, W, H); g.globalAlpha = 1; return; }
+  const c = H * .56, bow = H * .2 * (1 - lid);
+  const ty = PK.lerp(-H * .22, c + 2, lid), by = PK.lerp(H * 1.22, c - 2, lid);
+  g.beginPath(); g.moveTo(0, -2); g.lineTo(W, -2); g.lineTo(W, ty); g.quadraticCurveTo(W / 2, ty - bow, 0, ty); g.fill();
+  g.beginPath(); g.moveTo(0, H + 2); g.lineTo(W, H + 2); g.lineTo(W, by); g.quadraticCurveTo(W / 2, by + bow, 0, by); g.fill();
+}
+/* 腦波：醒著＝小而快，睡著＝大而慢（示意） */
+function drawEEG(dt) {
+  const deep = PK.clamp(shift.cur / .8, 0, 1) * (shift.closed ? 1 : 0);
+  if (!PK.reduced()) {
+    eegPh += dt;
+    eeg.push(deep * Math.sin(eegPh * 13) * .85 + (1 - .7 * deep) * (.16 * Math.sin(eegPh * 71) + .13 * Math.sin(eegPh * 113 + 1)));
+  } else { eeg = []; for (let i = 0; i < 150; i++) eeg.push(deep ? Math.sin(i * .2) * .8 : .2 * Math.sin(i * 1.7)); }
+  if (eeg.length > 150) eeg.splice(0, eeg.length - 150);
+  const w = Math.min(W - 40, 420), x0 = (W - w) / 2, y = H - PK.clamp(H * .2, 136, 166), a = 15;
+  g.strokeStyle = lid > .5 ? '#9db4d6' : 'rgba(29,37,51,.6)'; g.lineWidth = 1.6; g.lineJoin = 'round';
+  g.beginPath(); eeg.forEach((v, i) => { const x = x0 + i / 149 * w; i ? g.lineTo(x, y - v * a) : g.moveTo(x, y - v * a); }); g.stroke();
+}
+
+function showEnd(big, small, label, fn) {
+  playing = false; want = false; hold1.off();
+  holdBtn.hidden = true; tally.hidden = true; $('mode').hidden = true;
+  setTimeout(() => {
+    setSay(big, small); PK.announce(big + (small || ''));
+    nextBtn.textContent = label; nextBtn.hidden = false; nextFn = fn; nextBtn.focus({ preventScroll: true });
+  }, 700);
+}
+function beginShift(kind) {
+  shift = NAP.newShift(kind); playing = true; want = false; pokeT = 0;
+  if (kind === 2) eggs = Math.max(1, eggs);
+  nextBtn.hidden = true; holdBtn.hidden = false; $('mode').hidden = false;
+  if (kind === 2) {
+    tally.hidden = false;
+    setSay('第二班：總共睡滿 30 秒。', '一次睡多久隨你。你看著牠，牠就後退；你閉上眼，牠就往前走。');
+  }
+  holdBtn.focus({ preventScroll: true });
+}
+function onEvent(ev) {
+  if (!ev) return;
+  const last = shift.bouts[shift.bouts.length - 1];
+  if (ev === 'shut') { say.innerHTML = ''; if (rnd() < .5) lookFlip *= -1; }
+  if (ev === 'open' && last && shift.kind === 1) {
+    setSay(shift.d < .45 ? '……牠剛才沒有這麼近。' : shift.d < .8 ? '牠好像往前走了幾步。' : '牠還在那裡。', '再睡一下吧。你真的很睏。');
+    PK.announce(shift.d < .45 ? '賊鷗非常近' : '賊鷗往前走了幾步');
+  }
+  if (ev === 'open' && shift.kind === 2) {
+    if (shift.d < .3) setSay('差一點。', ''); else say.innerHTML = '';
+    PK.announce(shift.d < .3 ? '賊鷗非常近，盯著牠讓牠退開' : '賊鷗在後退');
+  }
+  if (ev === 'poke') { pokeT = .5; want = false; hold1.off(); setSay('隔壁啄了你一下。', '牠沒有要偷蛋。牠就是想啄。'); PK.announce('隔壁啄了你一下，你醒了'); }
+  if (ev === 'taken') {
+    eggs = Math.max(0, eggs - 1);
+    const s = last ? last.len.toFixed(1) : '0';
+    if (shift.kind === 1) {
+      firstTry = shift;
+      showEnd(`你睡了 ${s} 秒。`, '醒來時，窩裡少了一顆。還剩一顆，天也還沒亮。', '再值一班', () => beginShift(2));
+    } else {
+      showEnd('這一覺太長了。', `${s} 秒，夠牠走完全程。當作夢一場，蛋還你。`, '重新值班', () => { eggs = 1; beginShift(2); });
+    }
+  }
+  if (ev === 'peeked') {
+    firstTry = shift;
+    showEnd('你開始不敢睡了。', '每次睜眼，牠都換了位置。蛋還在，但你總共才睡了 ' + NAP.total(shift).toFixed(1) + ' 秒。', '再值一班', () => beginShift(2));
+  }
+  if (ev === 'done') {
+    secondTry = shift; store.set('done', 1);
+    showEnd('換班的回來了。', `蛋還在。你睡滿了 30 秒，切成 ${shift.bouts.length} 段。`, '看看你怎麼睡的', openStory);
+  }
+}
+const hold1 = holdable(holdBtn, v => { want = v; });
+nextBtn.addEventListener('click', () => { const f = nextFn; nextFn = null; if (f) f(); });
+$('mode').addEventListener('click', e => {
+  toggleMode = !toggleMode; hold1.off();
+  e.target.setAttribute('aria-pressed', toggleMode);
+  e.target.textContent = toggleMode ? '現在是按一下切換。改回按住' : '不方便按住？改成按一下切換';
+  labels();
+});
+function labels() {
+  const v = toggleMode ? '按一下' : '按住';
+  holdBtn.textContent = v + '，閉上眼睛'; $('rest').textContent = v + '，閉上眼睛';
+  if (dayP < 1) $('dayHold').textContent = v + '，換成牠的一天';
+}
+if (store.get('done', 0)) $('skip').hidden = false;
+$('skip').addEventListener('click', openStory);
+
+function stageTick(dt, t) {
+  if (!stageSeen) return;
+  const f = PK.fitCanvas(cv, stage.clientHeight); W = f.w; H = f.h;
+  if (W < 80) return;
+  if (playing) onEvent(NAP.step(shift, dt, want, rnd));
+  const target = shift.closed ? 1 : 0;
+  lid = PK.reduced() ? target : PK.clamp(lid + (target ? dt / .16 : -dt / .13), 0, 1);
+  if (pokeT > 0) pokeT = Math.max(0, pokeT - dt);
+  stage.classList.toggle('shut', lid > .5);
+  if (!tally.hidden) {
+    const txt = lid > .5 ? NAP.total(shift).toFixed(1) + ' 秒' : `睡了 ${NAP.total(shift).toFixed(1)} ／ ${NAP.GOAL} 秒`;
+    if (tally.textContent !== txt) tally.textContent = txt;
+  }
+  g.setTransform(f.dpr, 0, 0, f.dpr, 0, 0);
+  if (lid < .999) drawScene(t / 1000);
+  drawLids(); drawEEG(dt);
+}
+PK.tick(stageTick);
+
+/* 看得到才畫 */
+function seen(el, fn) {
+  if (!('IntersectionObserver' in window)) { fn(true); return; }
+  new IntersectionObserver(es => es.forEach(e => fn(e.isIntersecting)), { rootMargin: '40px' }).observe(el);
+}
+seen(stage, v => { stageSeen = v; if (!v) hold1.off(); });
+
+/* ══════════ 對照 ══════════ */
+function bar(el, s) {
+  el.innerHTML = '';
+  const span = Math.max(s.t, 1);
+  s.bouts.forEach(b => { const i = document.createElement('i');
+    i.style.left = b.at / span * 100 + '%'; i.style.width = b.len / span * 100 + '%';
+    if (b.why === 'taken') i.className = 'lost'; el.appendChild(i); });
+  el.setAttribute('aria-label', `睡了 ${s.bouts.length} 次，平均 ${NAP.mean(s.bouts).toFixed(1)} 秒`);
+}
+let opened = false;
+function openStory() {
+  playing = false; hold1.off();
+  if (firstTry && secondTry) {
+    bar($('barA'), firstTry); bar($('barB'), secondTry);
+    const m = NAP.mean(secondTry.bouts);
+    $('capA').textContent = firstTry.over === 'taken' ? '紅色那一覺，丟了一顆蛋' : `${firstTry.bouts.length} 次，睡得提心吊膽`;
+    $('capB').textContent = `${secondTry.bouts.length} 次，平均 ${m.toFixed(1)} 秒，蛋還在`;
+    $('verdict').textContent = Math.abs(m - 4) <= 1
+      ? `平均 ${m.toFixed(1)} 秒。你沒有受過訓練，也沒看過論文，但你已經睡得很像住在這裡的那位了。`
+      : m < 4 ? `平均 ${m.toFixed(1)} 秒。你比住在這裡的那位還神經質一點。` : `平均 ${m.toFixed(1)} 秒。膽子不小，住在這裡的那位不敢這樣睡。`;
+  } else {
+    document.querySelector('#compare .duo').hidden = true;
+    document.querySelector('#compare h2').textContent = '那個窩，真的有主人。';
+    $('verdict').hidden = true;
+  }
+  $('story').hidden = false; $('foot').hidden = false;
+  if (!opened) { opened = true; PK.reveal(); seen($('day'), v => { daySeen = v; if (v) dayDirty = true; else hold2.off(); }); PK.tick(dayTick); }
+  PK.scrollTo($('compare'));
+}
+
+/* ══════════ 一天 ══════════ */
+const day = NAP.makeDay(20191), dc = $('day'), dg = dc.getContext('2d');
+let dayP = 0, dayOn = false, daySeen = false, dayDirty = true, dayW = 0, dayH = 0;
+const cum = []; { let a = 0; for (const b of day) { a += b[1]; cum.push(a); } }
+function dayTick(dt) {
+  if (!daySeen) return;
+  if (dayOn && dayP < 1) {
+    dayP = Math.min(1, dayP + dt / 6.5); dayDirty = true;
+    if (dayP >= 1) finishDay();
+  }
+  const f = PK.fitCanvas(dc);
+  if (f.w !== dayW || f.h !== dayH) { dayW = f.w; dayH = f.h; dayDirty = true; }
+  if (!dayDirty || f.w < 80) return;
+  dayDirty = false;
+  const L = 50, w = f.w - L, rh = f.h / 24, now = dayP * 86400;
+  dg.setTransform(f.dpr, 0, 0, f.dpr, 0, 0); dg.clearRect(0, 0, f.w, f.h);
+  dg.font = '12px system-ui, sans-serif'; dg.textBaseline = 'middle';
+  for (let r = 0; r < 24; r++) {
+    const hr = (12 + r) % 24;
+    dg.fillStyle = 'rgba(29,37,51,.07)'; dg.fillRect(L, r * rh + 1, w, rh - 3);
+    if (r % 3 === 0) { dg.fillStyle = '#6b6a72'; dg.fillText(String(hr).padStart(2, '0') + ':00', 0, r * rh + rh / 2); }
+    /* 人類：23:00–07:00 實心，從企鵝的進度之後開始畫 */
+    if (r >= 11 && r < 19) { const from = PK.clamp(now / 3600 - r, 0, 1); dg.fillStyle = '#5d6b86'; if (from < 1) dg.fillRect(L + from * w, r * rh + 1, (1 - from) * w, rh - 3); }
+  }
+  dg.fillStyle = INK; let n = 0;
+  for (const [t, len] of day) {
+    if (t > now) break; n++;
+    let r = Math.floor(t / 3600), x = (t / 3600 - r) * w, ww = len / 3600 * w;
+    dg.fillRect(L + x, r * rh + 1, Math.min(ww, w - x), rh - 3);
+    if (x + ww > w && r < 23) dg.fillRect(L, (r + 1) * rh + 1, x + ww - w, rh - 3);
+  }
+  if (dayP > 0 && dayP < 1) { const r = Math.floor(now / 3600); dg.fillStyle = RED; dg.fillRect(L + (now / 3600 - r) * w - 1, r * rh - 1, 3, rh + 1); }
+  if (dayP > 0) { $('cN').textContent = n.toLocaleString('en-US'); $('cH').textContent = ((n ? cum[n - 1] : 0) / 3600).toFixed(1); }
+}
+function finishDay() {
+  hold2.off(); $('dayHold').disabled = true; $('dayHold').parentNode.hidden = true;
+  show('dayAfter'); $('colSec').hidden = false; startColony();
+  PK.announce(`一天結束：睡著 ${day.length} 次，總計 ${(NAP.daySum(day) / 3600).toFixed(1)} 小時`);
+}
+function show(id) { const e = $(id); e.hidden = false; void e.offsetHeight; e.classList.add('in'); }
+const hold2 = holdable($('dayHold'), v => { dayOn = v; });
+
+/* ══════════ 聚落 ══════════ */
+const birds = NAP.makeColony(37).sort((a, b) => a.y - b.y), cc = $('colony'), cg = cc.getContext('2d');
+let colSeen = false, colAcc = 1, picked = null, mine = null, glow = 0, colStarted = false;
+function colGeo(f) { return { cx: f.w / 2, cy: f.h * .5, rx: f.w * .46, ry: f.h * .43 }; }
+function startColony() { if (colStarted) return; colStarted = true; seen(cc, v => { colSeen = v; colAcc = 1; }); PK.tick(colTick); }
+function colTick(dt, t) {
+  if (!colSeen) return;
+  if (picked && glow < 1) glow = Math.min(1, glow + dt / 1.2);
+  colAcc += dt; if (colAcc < 1 / 14) return; colAcc = 0;      /* 睜閉眼不需要 60fps */
+  const f = PK.fitCanvas(cc); if (f.w < 80) return;
+  const G = colGeo(f), s = Math.max(G.rx * .092, Math.min(25, G.ry * .11)), T = PK.reduced() ? 3 : t / 1000;
+  cg.setTransform(f.dpr, 0, 0, f.dpr, 0, 0); cg.clearRect(0, 0, f.w, f.h);
+  blob(cg, '#e6c9bc', G.cx, G.cy, G.rx * 1.06, G.ry * 1.13);
+  if (picked) { cg.globalAlpha = glow * .75; blob(cg, '#f2b79f', G.cx, G.cy, G.rx * 1.06, G.ry * 1.13); blob(cg, '#e6c9bc', G.cx, G.cy, G.rx * .79, G.ry * .79); cg.globalAlpha = 1; }
+  for (const b of birds) {
+    const z = NAP.asleep(b, T), x = G.cx + b.x * G.rx, y = G.cy + b.y * G.ry + s * .4;
+    cg.globalAlpha = z ? .42 : 1;                              /* 睡著的淡下去 */
+    penguin(cg, x, y, s, b.flip, z); cg.globalAlpha = 1;
+    if (b === mine) { cg.strokeStyle = RED; cg.lineWidth = 2.5; cg.beginPath(); cg.ellipse(x, y - s * .45, s * .5, s * .68, 0, 0, 7); cg.stroke(); }
+  }
+}
+function pick(b) {
+  if (picked) return;
+  mine = b; picked = b.edge ? 'edge' : 'mid'; colAcc = 1;
+  $('pickIn').disabled = $('pickOut').disabled = true; cc.style.cursor = 'default';
+  $('colHead').textContent = picked === 'edge' ? '外圍。你押對了，多數人不敢。' : '中間。很合理，可惜睡不好。';
+  $('colText').textContent = picked === 'edge'
+    ? '那圈亮起來的地方離賊鷗最近，也是整片聚落睡得最沉的地方。'
+    : '賊鷗確實不太進得來。但你四面八方都是鄰居。睡得最沉的，是外面亮起來的那一圈。';
+  show('colAfter'); $('last').hidden = false; tickSince(); setInterval(tickSince, 1000);
+  PK.announce($('colHead').textContent + $('colText').textContent);
+}
+cc.addEventListener('click', e => {
+  const r = cc.getBoundingClientRect(), G = colGeo({ w: r.width, h: r.height });
+  const x = (e.clientX - r.left - G.cx) / G.rx, y = (e.clientY - r.top - G.cy) / G.ry;
+  let best = null, bd = 9; for (const b of birds) { const d = Math.hypot(b.x - x, b.y - y); if (d < bd) { bd = d; best = b; } }
+  if (best) pick(best);
+});
+const near = (x, y) => birds.reduce((a, b) => Math.hypot(b.x - x, b.y - y) < Math.hypot(a.x - x, a.y - y) ? b : a);
+$('pickIn').addEventListener('click', () => pick(near(0, 0)));
+$('pickOut').addEventListener('click', () => pick(near(.93, .1)));
+
+/* ══════════ 尾聲 ══════════ */
+function tickSince() { $('since').textContent = Math.max(1, NAP.napsIn((Date.now() - born) / 1000)); }
+{ const r = NAP.rng(5); let a = '', b = '';
+  for (let k = 0; k < 34; k++) { const th = k / 34 * 6.283, v = 100 + r() * 70 | 0;
+    const e = `<ellipse cx="${(150 + Math.cos(th) * 104).toFixed(1)}" cy="${(102 + Math.sin(th) * 14).toFixed(1)}" rx="${(8 + r() * 5).toFixed(1)}" ry="${(6 + r() * 3).toFixed(1)}" fill="rgb(${v},${v - 6},${v})"/>`;
+    if (Math.sin(th) > 0) b += e; else a += e; }
+  $('pebBack').innerHTML = a; $('pebFront').innerHTML = b; }
+let restAt = 0, rested = false;
+holdable($('rest'), v => {
+  $('dark').classList.toggle('on', v);
+  if (v) { restAt = performance.now(); return; }
+  if (!restAt) return;
+  const s = (performance.now() - restAt) / 1000; restAt = 0;
+  if (s >= 4) {
+    rested = true; $('nest').classList.add('in');
+    $('restSay').textContent = `${s.toFixed(1)} 秒。這次沒有誰走過來。\n晚安，值班的。`;
+  } else if (!rested) $('restSay').textContent = `才 ${s.toFixed(1)} 秒。放心，這一段沒有賊鷗。`;
+});
+$('restSay').style.whiteSpace = 'pre-line';
+PK.onMotionChange(() => { dayDirty = true; colAcc = 1; eeg = []; });
+</script>
+</body>
+</html>

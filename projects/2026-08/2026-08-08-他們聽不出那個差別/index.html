@@ -1169,7 +1169,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RL;
   /* ══════════ 第一章：VOT 八題 ══════════ */
   var V = {
     seq: [], idx: 0, correct: 0, cur: null, awaiting: false, running: false,
-    visual: false, rnd: RL.rng((Date.now() & 0xffff) ^ 0x51ab), revealed: false
+    visual: false, rnd: RL.rng((Date.now() & 0xffff) ^ 0x51ab), revealed: false, timer: 0
   };
   var votStatus = $('votStatus'), votA = $('votA'), votB = $('votB'),
       votStart = $('votStart'), votReplay = $('votReplay'), votVisual = $('votVisual'),
@@ -1249,7 +1249,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RL;
     votStatus.innerHTML = (ok ? '<span class="yes">對</span>' : '<span class="no">錯</span>') +
       '　答案是 <b>' + V.cur.kind + '</b>（聲帶' + (V.cur.kind === 'A' ? '提早 80 ms' : '延後 10 ms') + '）　·　' +
       '目前 <b>' + V.correct + '</b> / ' + V.idx;
-    setTimeout(function () { if (V.running) votNext(); }, 1200);
+    clearTimeout(V.timer);
+    V.timer = setTimeout(function () { if (V.running) votNext(); }, 1200);
   }
   function votFinish() {
     V.running = false;
@@ -1268,6 +1269,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RL;
   }
   votStart.addEventListener('click', function () {
     ensureAudio();
+    clearTimeout(V.timer);   /* 作答後 1.2 秒內重按開始，舊計時器會多跳一題出來 */
     V.seq = []; V.idx = 0; V.correct = 0; V.running = true;
     var order = RL.makeSequence(8, 2, V.rnd);
     for (var i = 0; i < order.length; i++) V.seq.push(order[i] === 'r' ? 'A' : 'B');

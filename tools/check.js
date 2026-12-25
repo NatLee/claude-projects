@@ -14,9 +14,11 @@
  *   4. localStorage key 前綴：三階段解析（字面、變數、物件），
  *      缺分隔符即錯誤；跨專案前綴撞名（含 prefix-of 關係）即錯誤
  *   5. 子頁面設計不變量：回首頁連結、<html lang>／charset／viewport／title、
- *      prefers-reduced-motion、footer 註腳規範
+ *      接上元件庫（kit.js 在 <head>、三個主題色、字色對比）、footer 註腳規範
  *   6. 跨作品重複偵測：最新一批對照全歷史（emoji 重複、題材 bigram 重疊）
- *   7. 報表：類別分布、近 14 天題材摘要（步驟 1 去重用）、保養名冊狀態
+ *   7. 元件庫：產生檔（registry.js／covers.js／kit.js 的清單）是不是最新的、
+ *      點名和實際使用對不對得上；下架清單和 404.html 的轉址對不對得上
+ *   8. 報表：類別分布、近 14 天題材摘要（步驟 1 去重用）、保養名冊狀態
  *
  * 離開碼 0 = 全過，1 = 有錯。警告不影響離開碼（僅提醒，請自行判斷）。
  * ========================================================================== */
@@ -25,7 +27,6 @@
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
-const { execFileSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
 const CATEGORIES = ['網路趣聞・冷知識', '奇聞軼事', '科學趣聞', '學習新知', '生活痛點小工具', '創意・娛樂'];
@@ -117,17 +118,14 @@ function walk(dir, out = []) {
   return out;
 }
 const allFiles = walk(ROOT);
-const tmpDir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'dpcheck-'));
 let jsChecked = 0;
 
 function checkSyntax(code, label) {
-  const tmp = path.join(tmpDir, `s${jsChecked}.js`);
-  fs.writeFileSync(tmp, code);
   try {
-    execFileSync(process.execPath, ['--check', tmp], { stdio: 'pipe' });
+    new vm.Script(code, { filename: label });
   } catch (e) {
-    const msg = String(e.stderr || e.message).split('\n').filter(Boolean).slice(1, 4).join(' | ');
-    fail(`語法錯誤 ${label}：${msg}`);
+    const at = (String(e.stack).match(/:(\d+)\n/) || [])[1];
+    fail(`語法錯誤 ${label}${at ? ` 第 ${at} 行` : ''}：${e.message}`);
   }
   jsChecked++;
 }
@@ -249,11 +247,21 @@ function registerKey(value, rel, form) {
   if (!keyOwners.get(value).has(proj)) keyOwners.get(value).set(proj, `${rel}（${form}）`);
 }
 
+/* 元件庫的存檔：PK.store(LS)／PK.store('xxx.')／{store: LS} */
+function kitStorePrefixes(src, rel) {
+  let m;
+  const re = /(?:PK\.store\(\s*|\bstore\s*:\s*)(?:(['"])([^'"\n]*)\1|([A-Za-z_$][\w$]*))\s*[),}]/g;
+  while ((m = re.exec(src))) {
+    const v = m[2] !== undefined ? m[2] : resolveStringConst(src, m[3]);
+    if (v) { registerKey(v, rel, 'PK.store'); lsCalls++; lsResolved++; }
+  }
+}
 let lsCalls = 0, lsResolved = 0;
 for (const abs of allFiles) {
   const rel = path.relative(ROOT, abs).split(path.sep).join('/');
   if (!/^projects\//.test(rel) || !/\.(html|js)$/.test(abs)) continue;
   const src = fs.readFileSync(abs, 'utf8');
+  kitStorePrefixes(src, rel);
   const callRe = /localStorage\s*\.\s*(?:getItem|setItem|removeItem)\s*\(\s*([^,)\n]{1,160})/g;
   const unresolved = new Set();
   let m;
@@ -342,9 +350,23 @@ for (const dir of seenDir) {
   if (!/<meta[^>]*charset/i.test(html)) fail(`${dir}/index.html 缺 <meta charset>`);
   if (!/name\s*=\s*["']viewport["']/i.test(html)) fail(`${dir}/index.html 缺 viewport meta（手機版面會壞）`);
   if (!/<title>\s*\S/.test(html)) fail(`${dir}/index.html 缺非空的 <title>`);
-  const hasRM = (filesByProject.get(dir) || []).some((f) =>
-    /\.(html|css|js)$/.test(f) && fs.readFileSync(f, 'utf8').includes('prefers-reduced-motion'));
-  if (!hasRM) warn(`${dir} 整個資料夾找不到 prefers-reduced-motion——若頁面有動畫，需要完整降級`);
+  const head = (html.match(/<head\b[\s\S]*?<\/head>/i) || [''])[0];
+  if (/<script\b[^>]*\bsrc="\.\.\/\.\.\/\.\.\/assets\/kit\/kit\.js"/.test(head)) {
+    const css = (html.match(/<style>[\s\S]*?<\/style>/g) || []).join('\n');
+    const col = (n) => { const m = css.match(new RegExp(`--pk-${n}\\s*:\\s*(#[0-9a-fA-F]{6})\\b`)); return m && m[1]; };
+    const lum = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((v) => (v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)).reduce((a, v, i) => a + v * [.2126, .7152, .0722][i], 0);
+    const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+    const bg = col('bg'), ink = col('ink'), ac = col('accent');
+    if (bg && ink && ratio(bg, ink) < 4.5) fail(`${dir} 的內文對比只有 ${ratio(bg, ink).toFixed(1)}（--pk-ink 對 --pk-bg 至少 4.5）`);
+    if (bg && ac && ratio(bg, ac) < 3) warn(`${dir} 的主色對比只有 ${ratio(bg, ac).toFixed(1)}（--pk-accent 對 --pk-bg 建議 4.5 以上，至少 3）`);
+    if (/\(prefers-reduced-motion/.test(html.replace(/<style>[\s\S]*?<\/style>/g, ''))) warn(`${dir}/index.html 自己偵測減少動態——改用 PK.reduced()`);
+  } else if (/kit\/kit\.js/.test(html)) fail(`${dir}/index.html 的 kit.js 要放在 <head>，路徑是 ../../../assets/kit/kit.js`);
+  else {
+    warn(`${dir} 沒有接上元件庫（<head> 裡沒有 kit.js）`);
+    const hasRM = (filesByProject.get(dir) || []).some((f) =>
+      /\.(html|css|js)$/.test(f) && fs.readFileSync(f, 'utf8').includes('prefers-reduced-motion'));
+    if (!hasRM) warn(`${dir} 整個資料夾找不到 prefers-reduced-motion——若頁面有動畫，需要完整降級`);
+  }
   const fRe = /<footer\b[\s\S]*?<\/footer>/gi;
   let fm;
   while ((fm = fRe.exec(html))) {
@@ -381,7 +403,28 @@ if (PROJECTS.length > 1 && PROJECTS[0] && PROJECTS[0].date) {
   }
 }
 
-/* ---------- 7. 報表 ---------- */
+/* ---------- 7. 元件庫登記、下架轉址 ---------- */
+let kitReport = '';
+try {
+  const K = require('./kit.js').build();
+  for (const [f, text] of Object.entries(K.files)) {
+    const abs = path.join(ROOT, f);
+    if (!fs.existsSync(abs) || fs.readFileSync(abs, 'utf8') !== text) fail(`${f} 不是最新的——跑 node tools/kit.js`);
+  }
+  K.problems.forEach((p) => warn(p));
+  kitReport = `${K.comps.length} 個，${Object.keys(K.use).length}/${PROJECTS.length} 頁接上`;
+} catch (e) {
+  fail(`元件庫檢查失敗：${e.message}`);
+}
+const downPath = path.join(ROOT, 'tools', '下架.json');
+if (fs.existsSync(downPath)) {
+  for (const d of JSON.parse(fs.readFileSync(downPath, 'utf8'))) {
+    if (seenDir.has(d.old)) fail(`tools/下架.json：${d.old} 還掛在首頁上`);
+    if (!seenDir.has(d.to)) fail(`tools/下架.json：${d.old} 要轉去的 ${d.to} 不存在`);
+  }
+}
+
+/* ---------- 8. 報表 ---------- */
 const line = '─'.repeat(52);
 console.log(line);
 console.log(`每日小專案 · 全站健檢`);
@@ -390,6 +433,7 @@ console.log(`  作品數        ${PROJECTS.length}`);
 console.log(`  JS 語法檢查   ${jsChecked} 段`);
 console.log(`  本機參照      ${localRefsChecked} 筆`);
 console.log(`  localStorage  ${lsCalls} 個呼叫點（靜態解析 ${lsResolved}）`);
+console.log(`  元件庫        ${kitReport || '—'}`);
 const byCat = {};
 for (const p of PROJECTS) byCat[p.category] = (byCat[p.category] || 0) + 1;
 console.log(`  類別分布      ${CATEGORIES.map((c) => `${c} ${byCat[c] || 0}`).join('｜')}`);

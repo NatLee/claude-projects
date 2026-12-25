@@ -25,6 +25,10 @@ function staged() {
   }
 }
 
+/* 元件用量和封面是從頁面算出來的，改了任何一頁都會變：先重算，跟著這次一起提交 */
+spawnSync(process.execPath, [path.join(ROOT, 'tools', 'kit.js')], { cwd: ROOT, encoding: 'utf8' });
+try { execFileSync('git', ['add', 'assets/kit/registry.js', 'assets/covers.js'], { cwd: ROOT }); } catch {}
+
 const r = spawnSync(process.execPath, [path.join(ROOT, 'tools', 'check.js')], { cwd: ROOT, encoding: 'utf8' });
 const output = (r.stdout || '') + (r.stderr || '');
 if (r.status === 0) {

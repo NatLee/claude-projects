@@ -4,7 +4,8 @@
  *
  * 目的：把「每日流程步驟 1 的偵察工作」壓成一次小輸出，取代逐一閱讀
  *   assets/data.js 前 60 行、tools/保養名冊.json、grep emoji／LS 前綴。
- * 輸出刻意精簡（<80 行），供 AI 協作者以最少 token 掌握現況。
+ * 輸出刻意精簡，供 AI 協作者以最少 token 掌握現況。
+ * 想好題目後查有沒有做過：node tools/brief.js --has 瀝青 黏度
  * 只讀不寫。詳細規範見 CLAUDE.md 與 PROMPT.md。
  * ========================================================================== */
 'use strict';
@@ -18,6 +19,18 @@ vm.runInContext(fs.readFileSync(path.join(ROOT, 'assets/data.js'), 'utf8'), ctx)
 const P = vm.runInContext('PROJECTS', ctx);
 
 const line = '─'.repeat(56);
+
+/* node tools/brief.js --has 字詞…：這件事做過沒有？（標題、介紹、說明.md 都找） */
+if (process.argv.includes('--has')) {
+  const words = process.argv.slice(process.argv.indexOf('--has') + 1);
+  const hit = P.map(p => {
+    const f = path.join(ROOT, p.dir, '說明.md'), top = p.title + p.desc + p.dir, md = fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : '';
+    return { p, n: words.reduce((a, w) => a + (top.includes(w) ? 10 : 0) + Math.min(9, md.split(w).length - 1), 0), all: words.filter(w => top.includes(w) || md.includes(w)).length };
+  }).filter(x => x.n).sort((a, b) => b.all - a.all || b.n - a.n).slice(0, 12);
+  console.log(hit.length ? '做過相關的（越上面越像）：' : `沒有人做過「${words.join(' ')}」。`);
+  hit.forEach(({ p, n, all }) => console.log(` ${all}/${words.length} 詞・${n} 分　${p.date} ${p.emoji} ${p.title}\n     ${p.desc.slice(0, 60)}…  ${p.dir}`));
+  process.exit(0);
+}
 console.log(line);
 console.log('每日小專案 · 一鍵簡報（只讀。規範見 CLAUDE.md）');
 console.log(line);
@@ -80,6 +93,26 @@ const hot = T.hotTics(dossier);
 if (hot.length) {
   console.log(`  口頭禪：近 ${hot[0].of} 件裡最氾濫的是 ` +
     hot.map(h => `「${h.tic}」${h.seen}次`).join('、') + '——今天這幾個詞盡量一次都別用');
+}
+
+/* ── 今天的長相要避開什麼 ── */
+const Z = require('./長相.js');
+const LB = Z.bans(P, todayForBans);
+console.log(line);
+console.log('★ 今天的長相（最近 7 件：' + LB.recent.map(x => `${x.f.tone}${x.f.hue}／${x.c[3] || '預設'}／${x.c[4]}`).join('、') + '）');
+console.log(`  底色色系　✗ ${[...LB.hue.keys()].join('、') || '（無）'}　✓ ${Z.FAMILIES.filter(h => !LB.hue.has(h)).join('、')}${LB.noDark ? `　✗ 深色底（近 7 件已有 ${LB.dark} 件）` : ''}`);
+console.log(`  材質　　　✗ ${[...LB.skin.keys()].map(s => s || '預設').join('、')}　✓ ${Object.keys(Z.SKINS).filter(s => !LB.skin.has(s)).map(s => s || '預設').join('、')}`);
+console.log(`  第一屏　　✗ ${[...LB.look.keys()].join('、')}　✓ ${Object.keys(Z.LOOKS).filter(s => !LB.look.has(s)).join('、')}`);
+
+/* 有哪些現成元件（詳細寫法：node tools/kit.js --list 名字） */
+{
+  const c = vm.createContext({});
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'assets/kit/registry.js'), 'utf8') + ';this.K=KIT;this.U=KIT_USE', c);
+  const n = {}; Object.values(c.U).forEach(u => Object.keys(u).forEach(k => { n[k] = (n[k] || 0) + 1; }));
+  const g = {}; c.K.forEach(k => (g[k.group] = g[k.group] || []).push(`${k.title} ${k.name}`));
+  console.log(line);
+  console.log(`元件庫 ${c.K.length} 個（怎麼寫：node tools/kit.js --list 名字…；示範和用量：kit.html）`);
+  for (const k in g) console.log(`  ${k}　${g[k].join('、')}`);
 }
 
 /* 已用 emoji（新作品要挑不在此列的） */

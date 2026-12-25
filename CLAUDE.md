@@ -1,19 +1,48 @@
 # 每日小專案 — AI 協作者速查（先讀我，省 token）
 
-純靜態「每日互動敘事」網站：每天一個子頁面，首頁星座圖索引。完整規範在 `PROMPT.md`，本檔是壓縮版入口——**先跑指令、按需讀檔，不要整包掃**。
+純靜態「每日互動敘事」網站：每天一個子頁面，首頁是一面封面書牆。完整規範在 `PROMPT.md`，本檔是壓縮版入口——**先跑指令、按需讀檔，不要整包掃**。
 
-## 省 token 工作流（每日流程請照此）
+## 每日流程
 
 ```
-node tools/brief.js        # 偵察一次到位：近14天六軸/emoji/LS前綴/保養對象＋「★ 今天禁止用」
-node tools/new-page.js --slug 專案名 --ls 前綴.   # 鷹架：樣板+不變量一次到位，只填故事與互動
+node tools/brief.js        # 偵察一次到位：近14天六軸、今天禁止用、今天的長相、有哪些元件、已用 emoji/LS 前綴、保養對象
+node tools/brief.js --has 瀝青 黏度               # 想好題目後查一次：這件事做過沒有？做過就換題，或去把那一頁做得更好
+node tools/kit.js --list 名字…                   # 要用的元件怎麼寫（不接名字＝全部）
+node tools/new-page.js --slug 專案名 --ls 前綴. --use "元件…"   # 鷹架：元件庫、不變量、長相起點一次接好
 node tools/add.js --title … --emoji … --dir … --category … --desc … \
-     --genre … --domain … --container … --verb … --era … --region …   # 掛上首頁（防重複硬擋，勿手改 data.js）
-node tools/check.js        # 交付門檻：全過才算完成（pre-commit 也會跑，約 40 秒）
+     --genre … --domain … --container … --verb … --era … --region …   # 掛上首頁（撞車硬擋；自動補保養名冊、登記元件、跑健檢。勿手改 data.js）
+node tools/check.js        # 交付門檻：全過才算完成（pre-commit 也會跑，約 1 秒）
 ```
 
-- 只在需要時讀單一檔案的特定段落（grep/sed），不要通讀 195 個舊頁面。
+- 只在需要時讀單一檔案的特定段落（grep/sed），不要通讀舊頁面。
 - 舊頁保養：brief.js 會指名今日對象；只讀那一個資料夾。
+
+## 元件庫（2026-12-26 起，全站 296 頁都接上了）
+
+共用的東西在 `assets/kit/`，頁面 `<head>` 放一行就有：
+
+```html
+<script src="../../../assets/kit/kit.js" data-use="hold range stage"></script>
+```
+
+- **不要在頁面裡重寫元件庫已經有的東西**（rAF 迴圈、進場、滑桿、按鈕、面板、存檔、減少動態偵測…）。要做什麼用哪個：`tools/snippets.md`。
+- 同一種東西第三次要手寫時就抽成元件：丟一個檔進 `assets/kit/`、檔頭寫說明區塊、跑 `node tools/kit.js`。步驟在 snippets.md 最後一段。
+- 元件只能加功能，不能改既有行為；動了元件必跑 `node tools/kit.js` 和 `node tools/check.js`。改了任何一頁也會讓用量統計過期：提交時 pre-commit 會自動重算，手動跑 check.js 若說 registry 不是最新的，跑一次 `node tools/kit.js` 就好。
+- `kit.html`（元件館）看得到每個元件的示範、用了幾次、用在哪幾頁。`registry.js`、`covers.js`、`kit.js` 裡的 `<parts>`、`404.html` 裡的 `<moved>` 都是產生的，別手改。
+
+**長相**：頁面只給三個顏色，其餘自動推導；再選一種材質和一種第一屏版面。
+
+```css
+:root{ --pk-bg:#…; --pk-ink:#…; --pk-accent:#…; }   /* 內文對比至少 4.5；要寫成 #rrggbb，封面和健檢都讀這裡 */
+```
+
+| 開關 | 可選 | 規則 |
+|---|---|---|
+| 底色色系 | 紅／橘／土黃／黃／綠／青／藍／紫／粉／米白／灰白 | 4 天內不重複；近 7 件深色底最多 2 件 |
+| 材質 `<html data-skin>` | （空）／print／poster／card／lab／night／screen／scroll／toy | 2 天 |
+| 第一屏 `pk-hero is-…` | corner／center／mast／split／tate／full／tool | 2 天 |
+
+顏色要從故事來（那個年代的紙、那個地方的光、那樣東西本身），不要每次都用深色底配金色字。第一屏一定要有主視覺：一個東西、一個大字、一個數字，不要只有字浮在空底上。
 
 ## 防重複：題材軸（2026-09-09 起，硬規則）
 
@@ -43,6 +72,7 @@ node tools/check.js        # 交付門檻：全過才算完成（pre-commit 也�
    （虛詞不算。「RAG 實驗室」↔「指令注入實驗室」重疊 100%，這種同家族命名句型軸抓不到）
 
 - **先跑 `node tools/brief.js` 看「★ 今天禁止用」再構思**，不要想完故事才發現被擋。
+- **同一個故事不做第二次**：2026-12-26 下架了 14 頁，都是相隔幾週到幾個月、換個標題又講了一遍的同一件事（瀝青滴落做了三次、咖啡因半衰期做了三次）。題目想好就先 `--has` 查關鍵字，人名、地名、實驗名都查。
 - 口頭禪：brief.js 每天點名近 12 件裡最氾濫的幾個詞（「只是」「沒有人」「答案」「你以為」「親手」…），
   當天盡量一次都別用；單頁命中超過 8 個或同一詞出現 4 次以上，check.js 會警告。
 - 真的有理由撞車：`--允許撞車`，並在 說明.md 交代原因。
@@ -59,46 +89,41 @@ node tools/check.js        # 交付門檻：全過才算完成（pre-commit 也�
 
 | 路徑 | 說明 |
 |---|---|
-| `assets/data.js` | ★ 每天唯一要改的首頁檔（PROJECTS 陣列，新→舊） |
-| `assets/page-kit.{css,js}` | 子頁共用骨架/執行時（2026-09 起新頁使用）；**只加不改語意** |
-| `index.html`、`assets/app.js`、`assets/style.css` | 首頁（星座圖＋三分頁）；平常不動 |
+| `assets/data.js` | ★ 作品清單（PROJECTS 陣列，新→舊），用 add.js 掛上 |
+| `assets/kit/` | ★ 元件庫：`kit.js`＋`kit.css` 是核心，其餘一個元件一個檔 |
+| `index.html`、`assets/app.js`、`assets/style.css` | 首頁（封面書牆）；平常不動 |
+| `kit.html` | 元件館：示範、用量、用在哪 |
+| `assets/covers.js`、`assets/kit/registry.js` | 由 `tools/kit.js` 產生 |
+| `404.html` | 截斷網址回首頁；下架的舊頁自動轉到留下來的那一頁（清單在 `tools/下架.json`） |
 | `tools/check.js` | 全站健檢（也是 pre-commit hook） |
 | `tools/brief.js`、`tools/new-page.js`、`tools/add.js` | 偵察／鷹架／掛首頁 |
-| `tools/題材軸.js` | ★ 防重複六軸的共用定義（brief／add／check 都 require 它） |
-| `tools/題材檔案.json` | 每件作品的六軸申報；add.js 自動寫入，別手改 |
+| `tools/dup.js` | 找下一個該抽成元件的：哪幾段程式在三頁以上各自手寫 |
+| `tools/題材軸.js`、`tools/長相.js` | ★ 防重複的共用定義：六軸、底色／材質／版面 |
+| `tools/題材檔案.json` | 每件作品的六軸申報；add.js 自動寫入 |
 | `tools/題材回填.js` | 從舊頁推導六軸（`--write` 才寫檔；`by:"人工"` 的列不會被蓋） |
-| `tools/snippets.md` | 舊頁（自包含）行為片段正典；保養舊頁時照它修 |
-| `tools/保養名冊.json` | 保養輪替（新作補一筆 `{dir,created,lastMaintained:null,result:null}`） |
-| `tools/maintain.js` | git gc（只能在使用者本機跑，掛載環境禁 unlink） |
-
-**page-kit 政策（2026-09-01）**：新頁用 kit；**舊頁一律不回改**（保養時照 snippets.md 的自包含寫法修）；kit 語意凍結、只加不改；動 kit 必過全站健檢。
-
-## page-kit 速查（新頁一律用，別再手寫樣板）
-
-CSS：`pk-wrap/pk-hero/pk-home/pk-btn/pk-foot/pk-sr`、`.rv`+`.in` 進場、`--pk-*` 變數換膚。
-JS 全域 `PK`：`reduced()`、`onMotionChange(fn)`、`tick/untick(fn(dt,t))`（rAF 共用迴圈、隱藏自動停）、`reveal(sel)`、`fitCanvas(cv)`（dpr 防翻倍）、`replayDash(el,ms)`（dasharray 安全重播）、`type(el,txt,ms,done)`、`store(LS)`、`announce(msg)`、`scrollTo/clamp/lerp/hash`。
-頁內自己的動畫仍要各自做 reduced 降級；核心邏輯抽純函式供 node 斷言。
+| `tools/snippets.md` | 元件速查：要做什麼用哪個、怎麼新增元件 |
+| `tools/保養名冊.json` | 保養輪替；add.js 自動補新作 |
+| `tools/maintain.js` | git gc（只給使用者本機跑） |
 
 ## 渲染地雷（歷史事故，別再踩）
 
 1. SVG 漸層描邊：`gradientUnits="userSpaceOnUse"`＋實座標，否則水平/垂直線整條消失。
 2. **CSS transform 旋轉 SVG 子元素必設 `transform-box`＋`transform-origin`**（否則繞 (0,0) 飛出去；fill-box 百分比會隨 bbox 漂，軸心用 view-box 座標釘死）。
 3. 旋轉/位移可能超出 viewBox：記得 `svg{overflow:visible}` 或縮小角度。
-4. canvas：要有 CSS 尺寸；dpr 回寫前先比較尺寸相等（用 `PK.fitCanvas`）。
+4. canvas：要有 CSS 尺寸；其餘交給 `PK.stage`（dpr、改尺寸、離屏暫停都處理好了）。
 5. dasharray 重播：用 `PK.replayDash`（none→隱藏→reflow→rAF）。
 6. drop-shadow 掛 `<g>` 不掛零面積路徑；畫線動畫依實際繪製方向。
 7. 物理小遊戲：低重力+高初速會飛出畫面——封閉場景要有天花板/邊界。
-8. 隱藏面板中的 canvas 尺寸為 0：layout 函式要先檢查 `rect.width<80 → return`。
+8. 隱藏面板中的 canvas 尺寸為 0：`PK.stage` 會自己等；自己量尺寸的 layout 函式要先檢查 `rect.width<80 → return`。
+9. 網格／flex 裡的 canvas 或長下拉選單會把欄撐破手機：該欄加 `min-width:0`。
 
 ## 環境怪癖（git）
 
-- 掛載磁碟**不能 unlink**：git 會殘留 `.git/index.lock` 等，擋下次操作。處置：`mv .git/index.lock .git/stale-locks/index.lock.$RANDOM`（commit 前後都檢查）。
-- pre-commit hook 跑全站健檢約 40 秒/次——多 commit 時 bash timeout 要抓寬（每 commit 抓 60s）。
+- 有些掛載環境不能刪檔，git 會殘留 `.git/index.lock` 擋下次操作。先確認沒有 git 在跑，能刪就刪；刪不掉就 `mv` 到 `.git/_quarantine/`。
 - `git add` 用明確路徑，勿 `-A`；一專案一 commit，訊息「新增子頁面：YYYY-MM-DD 專案名（類別）」；只 commit 不 push。
 
 ## 首頁架構備忘（要動首頁時才讀）
 
-- 星空＝六星座（六大類），圖形從 `MOTIFS` 12 圖形池隨機分配；每座隨機抽星、今日之星（PROJECTS[0]）必亮鎮座；`換一批星` 重抽。
-- 三分頁 sky/wall/obs（`index.tab` 記憶）；切回 sky 時 `window.__skyRelayout()` 補排。
-- hero/卡片牆/產量圖全由 data.js 自動生成。
-- 2026-09-02 視覺升級：index.html 多了 `#dust/#torch/#grain` 三個裝飾層與 `.tab-ind` 指示器；app.js 尾端 `fancy()` 負責標題逐字、tab 指示器、游標光暈、hero／卡片 3D 傾斜；星空多了畫線點燈、整座 hover 發光、光暈精靈、游標星塵。全部 transform/opacity，reduced-motion 與觸控自動退回。
+- 封面不用圖檔：`PK.cover` 拿每頁自己的三個顏色、材質、第一屏版面長出來（資料在 `covers.js`）。新作掛上後自動有封面。
+- 「想做什麼？」七種玩法由六軸推導（`tools/kit.js` 的 `modeOf`）。
+- 搜尋、篩選、隨機抽、書牆／清單切換、每日產量圖都由 `data.js` 自動生成。首頁自己的存檔前綴是 `index.`。

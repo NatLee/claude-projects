@@ -12,6 +12,9 @@
  * 主互動／年代／地理，加上從標題自動推導的句型。撞到最近幾天用過的值就直接
  * 擋下——今天能用哪些值，跑 node tools/brief.js 看「★ 今天禁止用」那一段。
  * 真的有理由撞車就加 --允許撞車，並在 說明.md 交代原因。
+ *
+ * 2026-12-26 起也比對長相（底色色系／材質／第一屏版面，見 tools/長相.js），
+ * 並自動補保養名冊、重新登記元件庫（tools/kit.js），不用再手動做。
  */
 'use strict';
 const fs = require('fs');
@@ -146,6 +149,13 @@ if (!errors.length && PROJECTS.length) {
   } else if (ov.ratio >= T.TITLE_OVERLAP_WARN) {
     warnings.push(`標題用字與「${ov.against}」重疊 ${Math.round(ov.ratio * 100)}%，讀起來會有點像`);
   }
+  /* 長相：底色色系、材質、第一屏版面也要和最近幾天不同 */
+  {
+    const Z = require('./長相.js'), { lookOf } = require('./kit.js');
+    const L = lookOf(fs.readFileSync(path.join(ROOT, opts.dir, 'index.html'), 'utf8'));
+    if (!L.bg || !L.ink || !L.ac) errors.push('頁面的 :root 缺 --pk-bg／--pk-ink／--pk-accent（要寫成 #rrggbb）');
+    else clash.push(...Z.clash([L.bg, L.ink, L.ac, L.skin, L.look || 'corner'], Z.bans(PROJECTS, opts.date, opts.dir)));
+  }
   if (clash.length) {
     if (opts.force) clash.forEach((c) => warnings.push(`（--允許撞車）${c}`));
     else clash.forEach((c) => errors.push(c));
@@ -210,6 +220,19 @@ try {
 } catch (e) {
   console.warn(`⚠️  題材檔案寫入失敗（data.js 已寫好）：${e.message}`);
 }
+
+/* ---- 保養名冊補一筆 ---- */
+try {
+  const f = path.join(__dirname, '保養名冊.json'), rows = JSON.parse(fs.readFileSync(f, 'utf8'));
+  if (!rows.some((r) => r.dir === opts.dir)) {
+    rows.unshift({ dir: opts.dir, created: opts.date, lastMaintained: null, result: null });
+    fs.writeFileSync(f, JSON.stringify(rows, null, 2) + '\n');
+    console.log('✅ 已加進保養名冊');
+  }
+} catch (e) { console.warn(`⚠️  保養名冊寫入失敗：${e.message}`); }
+
+/* ---- 元件庫重新登記：封面、元件用量 ---- */
+spawnSync(process.execPath, [path.join(__dirname, 'kit.js')], { stdio: 'inherit' });
 
 /* ---- 收尾：跑全站健檢 ---- */
 const r = spawnSync(process.execPath, [path.join(__dirname, 'check.js')], { stdio: 'inherit' });

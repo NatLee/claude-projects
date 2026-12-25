@@ -527,6 +527,7 @@ const KIT = [
 ];
 const KIT_BYTES = 125828;
 const KIT_USE = {
+"projects/2026-12/2026-12-26-十二月沒有搖勻":{"drag":2,"field":2,"hero":1,"btn":2,"chapter":5,"reveal":3,"gate":2,"tween":1,"store":1,"more":1,"plot":2,"stage":1},
 "projects/2026-12/2026-12-25-我抽到我自己":{"bars":1,"field":3,"hero":1,"btn":8,"panel":1,"chapter":5,"band":2,"tick":1,"color":1,"reveal":10,"gate":1,"once":1,"store":1,"announce":6,"more":1,"paper":1},
 "projects/2026-12/2026-12-24-牠一天睡著一萬次":{"hold":1,"btn":6,"chapter":4,"facts":1,"tick":2,"color":27,"reveal":10,"gate":2,"once":2,"store":1,"announce":6,"more":1,"stage":2},
 "projects/2026-12/2026-12-23-把這場雪拆開來讀":{"hero":1,"btn":6,"chapter":4,"cols":1,"meter":1,"tick":5,"color":16,"reveal":6,"once":2,"store":1,"announce":1,"random":7,"more":1,"paper":2,"range":4,"stage":5,"table":1},
@@ -825,6 +826,7 @@ const KIT_USE = {
 "projects/2026-06/2026-06-25-此刻的世界":{"hero":1,"btn":1,"chapter":1,"mega":1,"facts":1,"tick":1,"color":2,"more":1,"stage":1}
 };
 const PAGE_BYTES = {
+"projects/2026-12/2026-12-26-十二月沒有搖勻":37043,
 "projects/2026-12/2026-12-25-我抽到我自己":27516,
 "projects/2026-12/2026-12-24-牠一天睡著一萬次":33999,
 "projects/2026-12/2026-12-23-把這場雪拆開來讀":36779,
@@ -975,7 +977,7 @@ const PAGE_BYTES = {
 "projects/2026-08/2026-08-08-九成五還不夠":104994,
 "projects/2026-08/2026-08-08-他們聽不出那個差別":73846,
 "projects/2026-08/2026-08-08-一個詞根打開一片字":87751,
-"projects/2026-08/2026-08-08-十七點四歲":36737,
+"projects/2026-08/2026-08-08-十七點四歲":36731,
 "projects/2026-08/2026-08-08-你讀第二遍的時候":55851,
 "projects/2026-08/2026-08-08-換一種語言再問一次":31170,
 "projects/2026-08/2026-08-08-兩分鐘就學會切詞":75757,

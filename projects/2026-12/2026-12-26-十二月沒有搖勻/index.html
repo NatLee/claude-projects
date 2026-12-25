@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW" data-skin="poster">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>十二月沒有搖勻｜每日小專案</title>
+<meta name="description" content="1969 年，美國用抽生日決定誰先去越南。十二月出生的人，抽到前面的多得不像話。親手裝一次那個箱子，看看怎麼回事。">
+<script src="../../../assets/kit/kit.js" data-use="drag stage plot field"></script>
+<style>
+:root{ --pk-bg:#a8b586; --pk-ink:#182011; --pk-accent:#17357a; --pk-h1:clamp(38px,6.4vw,88px);
+  --cap:#2f5fc4; --cap2:#1d3f8f; --dec:#d8361b; --slip:#f7f2e0; --decT:#7e1606; }
+.pk-hero .pk-field select{ font-weight:700; font-size:20px; background:var(--slip); }
+.verdict{ font-size:18px; line-height:1.75; min-height:3.5em; margin:18px 0 0; }
+.caps{ display:block; width:100%; max-width:560px; margin-inline:auto; overflow:visible; }
+.caps text{ font-family:var(--pk-sans); fill:#182011; text-anchor:middle; }
+#slipG{ transition:transform .55s cubic-bezier(.2,.9,.25,1); }
+#slipG.tuck{ transform:translateY(96px); transition-duration:.16s; }
+
+/* 月曆 */
+.cal{ position:relative; display:grid; gap:5px; margin:30px 0 10px; padding:14px 0; cursor:ew-resize; user-select:none; -webkit-user-select:none; }
+.cal .row{ display:grid; grid-template-columns:3.1em minmax(0,1fr) 2.6em; gap:8px; align-items:center; font:700 14px/1 var(--pk-sans); }
+.cal .row > b{ text-align:right; font-size:18px; font-variant-numeric:tabular-nums; }
+.cal .d{ display:grid; grid-template-columns:repeat(31,minmax(0,1fr)); gap:2px; }
+.cal i{ height:clamp(15px,2.5vw,23px); background:color-mix(in oklab,var(--pk-ink) 14%,var(--pk-bg)); border-radius:2px; }
+.cal i.on{ background:var(--cap); } .cal .dec i.on{ background:var(--dec); }
+.cal i.me{ box-shadow:0 0 0 2px var(--pk-ink); }
+.cal .dec.hot{ color:var(--decT); }
+.track{ height:44px; position:relative; margin:0 0 6px; }
+.track::before{ content:''; position:absolute; left:0; right:0; top:20px; height:4px; background:color-mix(in oklab,var(--pk-ink) 28%,var(--pk-bg)); }
+.track .stop{ position:absolute; top:8px; height:28px; width:2px; background:var(--pk-ink); left:53.28%; }
+.track .knob{ position:absolute; top:3px; left:0; min-width:74px; height:38px; margin-left:0; border-radius:19px; background:var(--pk-accent); color:var(--slip); font:700 17px/38px var(--pk-sans); text-align:center; font-variant-numeric:tabular-nums; will-change:transform; }
+.after{ margin-top:34px; }
+
+/* 裝箱台 */
+#lab{ padding-top:48px; margin-top:60px; }
+.bench{ display:grid; gap:22px; margin-top:26px; }
+.bench > *{ min-width:0; }
+#box{ display:block; width:100%; aspect-ratio:360/292; background:#cfd6b4; cursor:grab; }
+#box.is-drag{ cursor:grabbing; }
+.say{ font-size:20px; line-height:1.7; font-weight:700; min-height:5.1em; margin:0 0 14px; }
+.say small{ display:block; font-size:16px; font-weight:400; margin-top:4px; }
+.gauge{ position:relative; overflow:hidden; overflow:clip; height:58px; margin:20px 0 6px; font:600 13px/1 var(--pk-sans); }
+.gauge .bar{ position:absolute; left:0; right:0; top:8px; height:18px; background:color-mix(in oklab,var(--pk-ink) 16%,var(--pk-bg)); }
+.gauge .luck{ position:absolute; top:8px; height:18px; background:#f3cf45; left:34.5%; width:31%; }
+.gauge .pin{ position:absolute; left:50%; top:0; width:5px; height:34px; margin-left:-2.5px; background:var(--pk-ink); }
+.gauge .rail{ position:absolute; inset:0; pointer-events:none; will-change:transform; }
+.gauge span{ position:absolute; top:40px; } .gauge span:nth-of-type(2){ left:50%; transform:translateX(-50%); } .gauge span:nth-of-type(3){ right:0; }
+#pl,#pl2{ display:block; width:100%; height:250px; }
+.key{ display:flex; flex-wrap:wrap; gap:4px 20px; font-size:15px; margin:6px 0 0; }
+.key i{ display:inline-block; width:22px; height:0; border-top:4px solid; vertical-align:4px; margin-right:7px; } .key .dash{ border-top-style:dashed; }
+@media (min-width:900px){ .bench{ grid-template-columns:minmax(0,1.25fr) minmax(0,1fr); gap:44px; align-items:start; } }
+
+/* 跨年 */
+.pair{ display:grid; grid-template-columns:1fr 1fr; gap:clamp(10px,3vw,30px); margin:34px 0; }
+.pair div{ background:var(--slip); color:#182011; padding:clamp(16px,4vw,34px); font-size:clamp(14px,2.4vw,18px); line-height:1.6; }
+.pair b{ display:block; font:900 clamp(52px,13vw,128px)/1.1 var(--pk-sans); letter-spacing:-.03em; font-variant-numeric:tabular-nums; }
+.pair .first b{ color:#c02a12; } .pair .second b{ color:var(--cap2); }
+@media (prefers-reduced-motion:reduce){ #slipG{ transition:none; } }
+</style>
+</head>
+<body>
+<a class="pk-home" href="../../../index.html">← 回首頁</a>
+
+<header class="pk-hero is-split">
+  <div class="pk-wrap">
+    <div>
+      <p class="pk-kicker">1969 年 12 月 1 日，華盛頓，電視直播</p>
+      <h1>今晚的節目<br>在抽生日。<br>抽得越早，<br>越早去越南。</h1>
+      <p class="pk-lede">假設你是那年適齡的美國男生。選你的生日：</p>
+      <div class="pk-row">
+        <label class="pk-field is-row"><select id="mo" aria-label="月"></select> 月</label>
+        <label class="pk-field is-row"><select id="da" aria-label="日"></select> 日</label>
+      </div>
+      <p class="verdict" id="verdict" aria-live="polite"></p>
+    </div>
+    <div class="pk-view">
+      <svg class="caps" viewBox="0 0 520 470" role="img" aria-label="一顆打開的藍色膠囊，裡面的紙條寫著你的生日和號碼">
+        <g transform="rotate(-7 260 250)">
+          <path d="M95 236 a22 22 0 0 1 22 -22 h286 a22 22 0 0 1 22 22 v20 H95z" fill="#13295c"/>
+          <g id="slipG">
+            <rect x="122" y="18" width="276" height="260" fill="#f7f2e0"/>
+            <text x="260" y="66" font-size="28" font-weight="700" id="sD">12 月 26 日</text>
+            <path d="M144 84H376" stroke="#182011" stroke-width="2"/>
+            <text x="260" y="192" font-size="124" font-weight="900" letter-spacing="-4" id="sN">173</text>
+          </g>
+          <path d="M95 240 H425 V330 a100 100 0 0 1 -100 100 H195 a100 100 0 0 1 -100 -100z" fill="#2f5fc4"/>
+          <path d="M95 240 H425 V262 H95z" fill="#1d3f8f"/>
+          <path d="M126 284 v48 a66 66 0 0 0 34 58" fill="none" stroke="#8fb0f2" stroke-width="13" stroke-linecap="round"/>
+        </g>
+      </svg>
+    </div>
+  </div>
+</header>
+
+<main>
+<section class="pk-beat pk-wrap" style="--pk-maxw:860px">
+  <h2 class="rv">整個 1970 年，徵兵處照著號碼叫人。</h2>
+  <p class="rv">366 顆藍色膠囊，每顆裝一個日期，從玻璃缸裡一顆一顆拿出來。第一顆是 9 月 14 日，那天出生的人全是 1 號。膠囊長得一模一樣，伸手的人看不見裡面。誰也挑不出毛病。</p>
+  <p class="rv"><b>往右拖，從 1 號開始叫。</b>亮起來的日子，就是接到報到通知的生日。</p>
+  <div class="cal" id="cal" tabindex="0" role="slider" aria-label="叫到幾號" aria-valuemin="0" aria-valuemax="195" aria-valuenow="0">
+    <div class="track" aria-hidden="true"><span class="stop"></span><span class="knob" id="knob">0 號</span></div>
+  </div>
+  <p class="pk-out" id="calOut" aria-live="polite"></p>
+  <div class="after" id="calAfter" hidden>
+    <p class="pk-pull">一月出生的，31 天裡叫走 14 天。<br>十二月出生的，叫走 26 天。</p>
+    <p>如果每顆膠囊的機會相等，平均要辦六萬次這樣的抽籤，才會碰上一次月份歪得這麼厲害的。可是這種籤，那年只抽了一次。</p>
+    <p>統計學家一個月後就在《紐約時報》上發難。要找原因，用不著抓內賊，得回到直播前的那個週末。</p>
+    <p><button class="pk-btn" id="go" type="button">回到那個週末</button></p>
+  </div>
+</section>
+
+<section class="pk-beat pk-wrap is-wide" id="lab" hidden>
+  <h2>換你來裝箱。</h2>
+  <p style="max-width:43em">當時是兩位軍官動手，一位上尉、一位上校。做法很有條理：一月的膠囊先進木箱，推到一邊；空的那邊倒進二月，數清楚，再用紙板刮過去，跟一月的混在一起。然後三月，然後四月。十二月用紅色標出來，方便你盯著。</p>
+  <div class="bench">
+    <canvas id="box" tabindex="0" role="application" aria-label="裝箱台：拖曳或用方向鍵操作，也可以用旁邊的按鈕代勞"></canvas>
+    <div>
+      <p class="say" id="say" aria-live="polite"></p>
+      <div class="pk-row" id="ctl"></div>
+      <div id="gaugeBox" hidden>
+        <div class="gauge" role="img" id="gauge" aria-label="月份偏斜程度"><div class="bar"></div><div class="luck"></div><div class="rail" id="rail"><div class="pin"></div></div><span>年頭先被抽</span><span>運氣的範圍</span><span>年尾先被抽</span></div>
+        <p class="pk-out" id="gOut"></p>
+      </div>
+      <div id="plotBox" hidden>
+        <canvas id="pl" role="img" aria-label="各月份平均號碼：你的缸和 1969 年的缸"></canvas>
+        <p class="key"><span><i style="border-color:var(--dec)"></i>你的缸</span><span><i class="dash" style="border-color:var(--pk-ink)"></i>1969 年那一缸</span></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="pk-beat pk-wrap" id="coda" hidden style="--pk-maxw:860px">
+  <h2>隔年夏天，他們重新學會了抽籤。</h2>
+  <p>1970 年 7 月 1 日，輪到 1951 年出生的人。這回日期和號碼各裝一個透明圓筒，裝填的順序先用亂數表排過，開抽前，圓筒照計畫先轉上一個小時。</p>
+  <canvas id="pl2" role="img" aria-label="各月份平均號碼：1969 年往年尾一路下滑，1970 年大致持平"></canvas>
+  <p class="key"><span><i class="dash" style="border-color:var(--pk-ink)"></i>1969 年，沒攪</span><span><i style="border-color:var(--pk-accent)"></i>1970 年，圓筒</span></p>
+  <p style="margin-top:26px" id="again"></p>
+  <p>至於 1969 年那張號碼表，照用。1944 到 1950 年出生的人，拿的還是那晚的號碼。</p>
+  <h2 style="margin-top:2.2em">再過幾天，又要跨年了。</h2>
+  <p>想像 1949 年的最後一夜，同一間產房，兩個男孩前後腳出生，中間隔著午夜的鐘聲。二十年後，他們的號碼是：</p>
+  <div class="pair"><div class="first">1949 年 12 月 31 日<b>100</b>叫到了</div><div class="second">1950 年 1 月 1 日<b>305</b>沒叫到</div></div>
+  <p class="pk-pull">早幾分鐘和晚幾分鐘之間，隔著一整箱膠囊。</p>
+</section>
+</main>
+
+<footer class="pk-foot">資料來源：美國兵役局 1970、1971 年度號碼表；Fienberg，Science 171（1971）；Johnson 等，The American Statistician（2019）。箱與缸為簡化模擬。</footer>
+
+<script>
+'use strict';
+const LS = 'drft69.', store = PK.store(LS), $ = PK.$;
+/* 1969-12-01 抽出、1970 年使用：1/1…12/31（含 2/29）各日的號碼 */
+const A69 = [305,159,251,215,101,224,306,199,194,325,329,221,318,238,17,121,235,140,58,280,186,337,118,59,52,92,355,77,349,164,211,86,144,297,210,214,347,91,181,338,216,150,68,152,4,89,212,189,292,25,302,363,290,57,236,179,365,205,299,285,108,29,267,275,293,139,122,213,317,323,136,300,259,354,169,166,33,332,200,239,334,265,256,258,343,170,268,223,362,217,30,32,271,83,81,269,253,147,312,219,218,14,346,124,231,273,148,260,90,336,345,62,316,252,2,351,340,74,262,191,208,330,298,40,276,364,155,35,321,197,65,37,133,295,178,130,55,112,278,75,183,250,326,319,31,361,357,296,308,226,103,313,249,228,301,20,28,110,85,366,335,206,134,272,69,356,180,274,73,341,104,360,60,247,109,358,137,22,64,222,353,209,93,350,115,279,188,327,50,13,277,284,248,15,42,331,322,120,98,190,227,187,27,153,172,23,67,303,289,88,270,287,193,111,45,261,145,54,114,168,48,106,21,324,142,307,198,102,44,154,141,311,344,291,339,116,36,286,245,352,167,61,333,11,225,161,49,232,82,6,8,184,263,71,158,242,175,1,113,207,255,246,177,63,204,160,119,195,149,18,233,257,151,315,359,125,244,202,24,87,234,283,342,220,237,72,138,294,171,254,288,5,241,192,243,117,201,196,176,7,264,94,229,38,79,19,34,348,266,310,76,51,97,80,282,46,66,126,127,131,107,143,146,203,185,156,9,182,230,132,309,47,281,99,174,129,328,157,165,56,10,12,105,43,41,39,314,163,26,320,96,304,128,240,135,70,53,162,95,84,173,78,123,16,3,100];
+/* 1970-07-01 抽出、1971 年使用：365 天 */
+const A70 = [133,195,336,99,33,285,159,116,53,101,144,152,330,71,75,136,54,185,188,211,129,132,48,177,57,140,173,346,277,112,60,335,354,186,94,97,16,25,127,187,46,227,262,13,260,201,334,345,337,331,20,213,271,351,226,325,86,66,234,14,77,207,117,299,296,141,79,278,150,317,24,241,12,157,258,220,319,189,170,246,269,281,203,298,121,254,95,147,56,38,224,216,297,37,124,312,142,267,223,165,178,89,143,202,182,31,264,138,62,118,8,256,292,244,328,137,235,82,111,358,179,96,171,240,301,268,29,105,357,146,293,210,353,40,344,175,212,180,155,242,225,199,222,22,26,148,122,9,61,209,350,65,304,135,42,233,153,169,7,352,76,355,51,342,363,276,229,289,214,163,43,113,307,44,236,327,308,55,215,154,217,104,322,30,59,287,164,365,106,1,158,174,257,349,156,273,284,341,90,316,120,356,282,172,360,3,47,85,190,4,15,221,326,102,279,300,64,251,263,49,125,359,230,320,58,103,270,329,343,109,83,69,50,250,10,274,364,91,232,248,32,167,275,283,161,183,231,295,21,265,108,313,130,288,314,238,247,291,139,200,333,228,261,68,88,206,237,107,93,338,309,303,18,306,191,134,266,166,78,131,45,302,160,84,70,92,115,310,34,290,340,74,196,5,36,339,149,17,184,318,28,259,332,311,243,205,294,39,286,245,72,119,176,63,123,255,272,11,362,197,6,280,252,98,35,253,193,81,23,52,168,324,100,67,347,321,110,305,27,198,162,323,114,204,73,19,151,348,87,41,315,208,249,218,181,194,219,2,361,80,239,128,145,192,126];
+
+/*SIM*/
+/* ── 模擬核心：純函式＋一個小物理世界（SIM 標記之間可以整段丟給 node 驗證） ── */
+const MD = [31,29,31,30,31,30,31,31,30,31,30,31], N = 366, R = 4.7, W = 360, H = 292;
+const DAYS = []; MD.forEach((n, m) => { for (let d = 1; d <= n; d++) DAYS.push([m, d]); });
+const dayIx = (m, d) => MD.slice(0, m - 1).reduce((a, b) => a + b, 0) + d - 1;      /* m 從 1 起 */
+function monthAvg(rank, feb) {                          /* rank[第幾天]=號碼；feb=28 時資料只有 365 天 */
+  const out = []; let i = 0;
+  MD.forEach((n, m) => { if (m === 1 && feb) n = feb; let s = 0; for (let k = 0; k < n; k++) s += rank[i++]; out.push(s / n); });
+  return out;
+}
+function perMonth(rank) {                               /* 生日每晚一個月，號碼平均提早幾號（迴歸斜率×−30.5） */
+  const n = rank.length, c = (n - 1) / 2; let a = 0, b = 0;
+  for (let i = 0; i < n; i++) { a += (i - c) * (rank[i] - c - 1); b += (i - c) * (i - c); }
+  return -a / b * 30.5;
+}
+const LUCK = 1.96 / Math.sqrt(N - 1) * 30.5;            /* 完全隨機時，95% 的抽籤都落在 ±這個數字裡（約 3.1） */
+
+const BOX = { x0: 8, x1: 352, y1: 250, sep: 222 }, BOWL = { x0: 58, x1: 302, y1: 282, c: 74 };
+const GC = 56, GR = 50;
+class World {
+  constructor(r) {
+    this.r = r; this.n = 0; this.x = new Float64Array(N); this.y = new Float64Array(N);
+    this.px = new Float64Array(N); this.py = new Float64Array(N); this.side = new Uint8Array(N); this.on = new Uint8Array(N);
+    /* 處理順序先洗過：照日期順序算，物理引擎自己就會偏心 */
+    this.ord = [...Array(N).keys()]; for (let i = N - 1; i; i--) { const j = Math.floor(r() * (i + 1)); [this.ord[i], this.ord[j]] = [this.ord[j], this.ord[i]]; }
+    this.head = new Int16Array(GC * GR); this.next = new Int16Array(N);
+    this.mode = 'box'; this.ox = 0; this.oy = 0; this.wall = null; this.push = null; this.pad = null;
+  }
+  put(i, x, y) { this.x[i] = this.px[i] = x; this.y[i] = this.py[i] = y; this.on[i] = 1; }
+  pour(m) {                                             /* 第 m 個月倒進空的那半邊 */
+    let i = dayIx(m + 1, 1); const w = BOX.x1 - BOX.sep - 20, per = Math.floor(w / (R * 2.3));
+    for (let k = 0; k < MD[m]; k++, i++) { this.put(i, BOX.sep + 12 + (k % per + .5) * w / per + (this.r() - .5) * 2, 30 - Math.floor(k / per) * 11 + this.r()); this.side[i] = 1; }
+  }
+  step() {
+    const { x, y, px, py, on, side } = this, { ord, head, next } = this, D = R * 2;
+    for (let i = 0; i < N; i++) if (on[i]) {
+      let vx = (x[i] - px[i]) * .985, vy = (y[i] - py[i]) * .985 + .16; const v = Math.hypot(vx, vy);
+      if (v > 6.5) { vx *= 6.5 / v; vy *= 6.5 / v; }
+      px[i] = x[i]; py[i] = y[i]; x[i] += vx; y[i] += vy;
+    }
+    for (let it = 0; it < 5; it++) {
+      head.fill(-1);
+      for (let q = 0; q < N; q++) {
+        const i = ord[q]; if (!on[i]) continue;
+        const cx = Math.max(1, Math.min(GC - 2, Math.floor(x[i] / D) + 8)), cy = Math.max(1, Math.min(GR - 2, Math.floor(y[i] / D) + 14));
+        for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) for (let j = head[(cy + b) * GC + cx + a]; j >= 0; j = next[j]) {
+          let dx = x[i] - x[j], dy = y[i] - y[j], d2 = dx * dx + dy * dy; if (d2 >= D * D) continue;
+          if (d2 < 1e-6) { dx = .01; dy = .01; d2 = 2e-4; }
+          const d = Math.sqrt(d2), k = (D - d) / d * .5; x[i] += dx * k; y[i] += dy * k; x[j] -= dx * k; y[j] -= dy * k;
+        }
+        const c = cy * GC + cx; next[i] = head[c]; head[c] = i;
+      }
+      for (let i = 0; i < N; i++) if (on[i]) this.bound(i);
+    }
+    for (let i = 0; i < N; i++) if (on[i] && y[i] > (this.mode === 'box' ? BOX.y1 + this.oy : BOWL.y1) - R - .5) px[i] += (x[i] - px[i]) * .25;
+  }
+  bound(i) {
+    const { x, y } = this;
+    if (this.mode === 'box') {
+      const a = BOX.x0 + this.ox + R, b = BOX.x1 + this.ox - R, f = BOX.y1 + this.oy - R;
+      if (this.wall !== null) { if (this.side[i]) { if (x[i] < this.wall + 3 + R) x[i] = this.wall + 3 + R; } else if (x[i] > this.wall - 3 - R) x[i] = this.wall - 3 - R; }
+      if (this.push !== null && x[i] > this.push - 3 - R) x[i] = this.push - 3 - R;
+      if (x[i] < a) x[i] = a; if (x[i] > b) x[i] = b; if (y[i] > f) y[i] = f;
+      if (y[i] < this.oy + 8 && this.lid) y[i] = this.oy + 8;
+    } else {
+      const c = BOWL.c, l = BOWL.x0 + c, r = BOWL.x1 - c, t = BOWL.y1 - c;
+      if (x[i] < BOWL.x0 + R) x[i] = BOWL.x0 + R; if (x[i] > BOWL.x1 - R) x[i] = BOWL.x1 - R; if (y[i] > BOWL.y1 - R) y[i] = BOWL.y1 - R;
+      if (y[i] > t && (x[i] < l || x[i] > r)) { const qx = x[i] < l ? l : r, dx = x[i] - qx, dy = y[i] - t, d = Math.hypot(dx, dy); if (d > c - R) { x[i] = qx + dx / d * (c - R); y[i] = t + dy / d * (c - R); } }
+      if (this.pad) { const dx = x[i] - this.pad.x, dy = y[i] - this.pad.y, d = Math.hypot(dx, dy) || .01, m = R + PAD; if (d < m) { x[i] = this.pad.x + dx / d * m; y[i] = this.pad.y + dy / d * m; } }
+    }
+  }
+}
+const PAD = 15;
+/* 手伸進缸裡：多半拿最上面，偶爾往深處撈。回傳 rank[第幾天]=第幾個被抽出 */
+function drawOrder(w, r) {
+  const left = [...Array(N).keys()].sort((a, b) => w.y[a] - w.y[b]), rank = new Array(N);
+  for (let k = 1; k <= N; k++) { const j = r() < .12 ? Math.floor(r() * left.length) : 0; rank[left.splice(j, 1)[0]] = k; }
+  return rank;
+}
+/* 只看高低、不真的抽：攪拌時的即時讀數 */
+function layer(w) { const o = [...Array(N).keys()].sort((a, b) => w.y[a] - w.y[b]), rank = []; o.forEach((i, k) => rank[i] = k + 1); return perMonth(rank); }
+/*/SIM*/
+
+/* ── 第一屏：你的生日 ── */
+const CALLED = 195;
+let me = store.get('bday', null);
+if (!Array.isArray(me) || !(me[0] >= 1 && me[0] <= 12) || !(me[1] >= 1 && me[1] <= MD[me[0] - 1])) { const t = new Date(); me = [t.getMonth() + 1, t.getDate()]; }
+const mo = $('mo'), da = $('da');
+for (let m = 1; m <= 12; m++) mo.add(new Option(m, m));
+function days() { const n = MD[mo.value - 1], v = Math.min(+da.value || me[1], n); da.length = 0; for (let d = 1; d <= n; d++) da.add(new Option(d, d)); da.value = v; }
+function show(first) {
+  me = [+mo.value, +da.value]; const n = A69[dayIx(me[0], me[1])];
+  const put = () => { $('sD').textContent = me[0] + ' 月 ' + me[1] + ' 日'; $('sN').textContent = n; $('slipG').classList.remove('tuck'); };
+  if (first) put(); else { store.set('bday', me); $('slipG').classList.add('tuck'); setTimeout(put, PK.reduced() ? 0 : 180); }
+  $('verdict').innerHTML = `<b>${n} 號。</b>` + (n <= CALLED ? `那一年叫到 ${CALLED} 號為止。你會在信箱裡看到一封報到通知。` : `那一年叫到 ${CALLED} 號為止。你可以把這封信摺起來，繼續過日子。`);
+  document.querySelectorAll('.cal i.me').forEach(e => e.classList.remove('me'));
+  if (cells.length) cells[dayIx(me[0], me[1])].classList.add('me');
+}
+
+/* ── 月曆：往右拖，照號碼叫人 ── */
+const cells = [], counts = [], rows = [], cal = $('cal');
+MD.forEach((n, m) => {
+  const row = document.createElement('div'); row.className = 'row' + (m === 11 ? ' dec' : ''); row.setAttribute('aria-hidden', 'true');
+  row.innerHTML = `<span>${m + 1} 月</span><div class="d">${'<i></i>'.repeat(n)}</div><b>0</b>`;
+  cal.append(row); rows.push(row); counts.push(row.lastChild); cells.push(...row.querySelectorAll('i'));
+});
+const byNo = []; A69.forEach((n, i) => byNo[n] = i);
+let called = 0, calDone = false;
+const tally = new Array(12).fill(0);
+function call(to) {
+  to = Math.round(PK.clamp(to, 0, CALLED));
+  while (called < to) { const i = byNo[++called]; cells[i].classList.add('on'); tally[DAYS[i][0]]++; }
+  while (called > to) { const i = byNo[called--]; cells[i].classList.remove('on'); tally[DAYS[i][0]]--; }
+  tally.forEach((v, m) => counts[m].textContent = v);
+  rows[11].classList.toggle('hot', tally[11] === Math.max(...tally) && called > 40);
+  const tw = cal.clientWidth, kw = $('knob').offsetWidth;
+  $('knob').style.transform = `translateX(${called / N * tw - kw * Math.min(1, called / CALLED)}px)`; $('knob').textContent = called + ' 號';
+  cal.setAttribute('aria-valuenow', called);
+  if (called === CALLED && !calDone) { calDone = true; $('calOut').textContent = '195 號，1970 年叫到這裡為止。看右邊那排數字。'; $('calAfter').hidden = false; }
+}
+let from = 0, x0 = 0;
+PK.drag(cal, { touch: 'pan-y', start(p) { x0 = p.nx; from = called; }, move(p) { call(from + (p.nx - x0) * N * 1.15); }, key(dx, dy) { call(called + (dx - dy) * 5); } });
+days(); mo.value = me[0]; days(); da.value = me[1]; show(true); call(0);
+mo.onchange = () => { days(); show(); }; da.onchange = () => show();
+addEventListener('resize', () => call(called));
+$('go').onclick = () => { PK.open('lab'); $('go').disabled = true; };
+
+/* ── 裝箱台 ── */
+const rand = Math.random, cv = $('box');
+let w = new World(rand), phase = 'fill', month = 0, wait = 0, auto = false, target = BOX.x1, hits = 0, lastDir = 0, shakeLeft = 0,
+  queue = [], order = [], snap = null, rank = null, ox = 0, oy = 0, round = 1, calm = 0, stirred = 0, padAuto = false, clock = 0, val = 0, lay = 0, seat = [];
+const CN = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十', '十一', '十二'];
+function say(t, s) { $('say').innerHTML = t + (s ? `<small>${s}</small>` : ''); }
+function ctl(...list) { const c = $('ctl'); c.textContent = ''; list.forEach(([t, fn, ghost]) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'pk-btn' + (ghost ? ' is-ghost' : ''); b.textContent = t; b.onclick = () => fn(b); c.append(b); }); }
+const fast = n => { while (n-- > 0) advance(); };
+const phrase = v => Math.abs(v) < .05 ? '生日早晚，號碼一樣' : `生日每晚一個月，號碼平均${v > 0 ? '提早' : '延後'} <b>${Math.abs(v).toFixed(1)}</b> 號`;
+function gauge(v) { $('rail').style.transform = `translateX(${PK.clamp(v / 10, -1, 1) * 49}%)`; $('gOut').innerHTML = phrase(v); }
+
+function begin() {
+  w = new World(rand); phase = 'fill'; month = 0; auto = false; round = 1; hits = 0; lastDir = 0; stirred = 0; val = 0; w.wall = BOX.sep; w.pour(0); w.side.fill(0); wait = 40;
+  for (let i = 0; i < 31; i++) w.put(i, 20 + (i % 16) * 12.5, 30 - Math.floor(i / 16) * 11);
+  $('gaugeBox').hidden = $('plotBox').hidden = true;
+  say('一月的 31 顆進箱。'); ctl();
+}
+function nextMonth() {
+  w.push = null; w.side.fill(0); w.wall = BOX.sep;
+  if (++month > 11) { w.wall = null; phase = 'shake'; auto = false; ox = oy = 0; w.lid = true;
+    say('蓋上蓋子。抓住箱子，左右搖。', '上校當年「搖了幾下」，扛著它爬三層樓，開播前再扛下來。');
+    ctl(['替我搖十下', b => { b.disabled = true; shakeLeft = 20; if (PK.reduced()) fast(330); }, true]); cv.style.touchAction = 'none'; return; }
+  w.pour(month); wait = 46; phase = 'fill';
+  if (month === 1) { say('二月倒進空的那邊。', '抓住右邊的紙板，往左推到底。'); ctl(['剩下的幫我推完', b => { b.disabled = true; auto = true; if (PK.reduced()) while (phase !== 'shake') advance(); }, true]); }
+  else say(`${CN[month]}月倒進去了。`, month === 11 ? '紅色的，今年最後一批。推完這一次，再也沒有下一批來攪它們。' : `一月到目前被攪過 ${month - 1} 次。繼續推。`);
+}
+function toPour() {
+  phase = 'choose'; ox = oy = 0; w.ox = w.oy = 0; cv.style.touchAction = 'pan-y';
+  say('該倒進玻璃缸了。從哪一頭倒？', '上尉事後說，他不記得自己從哪一頭倒的。');
+  const go = end => () => pour(end);
+  ctl(['左邊，一月那頭', go(0)], ['右邊，十二月那頭', go(1)]);
+}
+let pourEnd = 0;
+function pour(end) {
+  pourEnd = end; const xs = Array.from(w.x); queue = [...Array(N).keys()].sort((a, b) => end ? xs[b] - xs[a] : xs[a] - xs[b]);
+  w.on.fill(0); w.mode = 'bowl'; w.lid = false; w.wall = w.push = null; phase = 'pour'; ctl(); say('倒進缸裡。', '先倒出來的沉在底下，後倒的蓋在上面。');
+  if (PK.reduced()) while (phase === 'pour') advance();
+}
+function settled() {
+  snap = [Array.from(w.x), Array.from(w.y)]; phase = 'ready';
+  say('缸裡沒有人再攪。開始抽。', '那晚伸手的人多半拿最上面的，偶爾才往深處撈。');
+  ctl(['開抽 366 顆', draw]);
+}
+function draw() {
+  rank = drawOrder(w, rand); order = []; rank.forEach((n, i) => order[n - 1] = i); phase = 'draw'; w.pad = null; padAuto = false; cv.style.touchAction = 'pan-y'; ctl(); say('抽籤中……');
+  if (PK.reduced()) while (phase === 'draw') advance();
+}
+const plot = PK.plot($('pl'), { x: [1, 12], y: [30, 310], left: 40, xt: [[1, '1 月'], [4, '4 月'], [8, '8 月'], [12, '12 月']], yt: [[100, '100'], [200, '200'], [300, '300']], lines: [] });
+const L69 = monthAvg(A69).map((v, i) => [i + 1, v]);
+function drawn() {
+  phase = 'rest'; val = perMonth(rank); lay = 0; seat = []; rank.forEach((n, i) => { seat[i] = n - 1; }); PK.tween(900, k => { lay = k; }); $('gOut').hidden = true; $('gaugeBox').hidden = $('plotBox').hidden = false; gauge(val);
+  plot.set({ lines: [{ pts: L69, color: 'ink', dash: true }, { pts: monthAvg(rank).map((v, i) => [i + 1, v]), color: 'dec', dots: true }] });
+  const early = rank.slice(335).filter(n => n <= CALLED).length, in0 = Math.abs(val) <= LUCK;
+  if (round === 1) {
+    say(in0 ? '這一缸剛好混進運氣的範圍。' : val > 0 ? '同一種歪法，出現在你的缸裡。' : '這次換年頭的人倒楣。',
+      `${phrase(val)}。你的十二月有 ${early} 天落在 ${CALLED} 號以內。1969 年那缸，每晚一個月提早 6.9 號。` + (in0 ? '他們沒碰上這種手氣。' : val > 0 ? '你沒作弊，他們也沒有。' : '換一頭倒，偏心也跟著換邊，並不會消失。'));
+    ctl(['倒回去，這次攪一攪', stirPhase], ['重裝一箱', begin, true]);
+  } else {
+    say(in0 ? '月份看不出來了。' : '抽的時候又歪了一點。手氣也會這樣。', `${phrase(val)}。十二月有 ${early} 天落在 ${CALLED} 號以內。你攪了 ${Math.round(stirred / 60)} 秒。1969 年那一缸，攪了 0 秒。`);
+    ctl(['看他們後來怎麼做', () => { coda(); }], ['再攪一輪', stirPhase, true]);
+  }
+}
+function stirPhase() {
+  for (let i = 0; i < N; i++) w.put(i, snap[0][i], snap[1][i]);
+  round = 2; phase = 'stir'; $('gOut').hidden = false; calm = 0; stirred = 0; w.pad = null; cv.style.touchAction = 'none'; $('plotBox').hidden = true; val = layer(w); gauge(val);
+  say('把手伸進缸裡，攪。', '攪到指針停在黃色裡面，單看月份就猜不出誰先誰後。');
+  ctl(['替我攪', b => { padAuto = !padAuto; b.textContent = padAuto ? '停手' : '替我攪'; if (PK.reduced()) { padAuto = true; let k = 0; while (phase === 'stir' && k++ < 4000) advance(); } }, true]);
+  if (innerWidth < 900) cv.scrollIntoView({ block: 'start', behavior: PK.reduced() ? 'auto' : 'smooth' });
+}
+function mixed() {
+  phase = 'mixed'; const s = Math.round(stirred / 60);
+  say(`攪了 ${s} 秒，月份散開了。`, '紅色的十二月，現在哪一層都有。你可以繼續攪，或者現在就抽。');
+  ctl(['現在抽', () => { snap = [Array.from(w.x), Array.from(w.y)]; draw(); }]);
+}
+
+/* 一步 1/60 秒 */
+function advance() {
+  clock++;
+  if (phase === 'fill') { if (--wait <= 0) { if (month === 0) nextMonth(); else { phase = 'push'; w.wall = null; w.push = target = BOX.x1; } } }
+  else if (phase === 'push') {
+    if (auto) target = BOX.sep;
+    w.push += PK.clamp(target - w.push, auto ? -5 : -4, 6);
+    if (w.push <= BOX.sep + 4) nextMonth();
+  } else if (phase === 'shake') {
+    if (shakeLeft > 0) { const k = clock % 16; ox = (shakeLeft % 2 ? -1 : 1) * (-22 + 44 * k / 15); oy = -7 * Math.sin(k / 15 * Math.PI); if (k === 15) { shakeLeft--; if (shakeLeft % 2) hit(); } if (!shakeLeft) ox = oy = 0; }
+    w.ox += PK.clamp(ox - w.ox, -6, 6); w.oy += PK.clamp(oy - w.oy, -5, 5);
+  } else if (phase === 'pour') {
+    if (queue.length) { for (let k = 0; k < 2 && queue.length; k++) w.put(queue.shift(), 180 + (rand() - .5) * 26, 4 + k * 10); wait = 100; } else if (--wait <= 0) settled();
+  } else if (phase === 'draw') {
+    for (let k = 0; k < 3 && order.length; k++) w.on[order.shift()] = 0; if (!order.length) drawn();
+  } else if (phase === 'stir' || phase === 'mixed') {
+    if (padAuto) { w.pad = w.pad || { x: 180, y: 120, tx: 180, ty: 120 }; w.pad.tx = 180 + 82 * Math.sin(clock / 11); w.pad.ty = 198 - 74 * Math.cos(clock / 17); }
+    if (w.pad) { const p = w.pad, dx = p.tx - p.x, dy = p.ty - p.y, d = Math.hypot(dx, dy), k = d > 7 ? 7 / d : 1; p.x += dx * k; p.y += dy * k; if (d > .8 && p.y > 100) stirred++; }
+    if (clock % 10 === 0) { val += (layer(w) - val) * .3; gauge(val); calm = Math.abs(val) < LUCK * .8 && stirred > 180 ? calm + 1 : 0; if (phase === 'stir' && calm > 6) mixed(); }
+  }
+  if (phase === 'rest') return;
+  w.step();
+}
+function hit() { if (++hits === 6) ctl(['夠了，端去攝影棚', toPour]); if (phase === 'shake') say(`搖了 ${hits} 下。`, hits < 6 ? '上校當年「搖了幾下」。繼續。' : '想搖多久都行。看看紅色的跑了多遠。'); }
+
+PK.drag(cv, {
+  start(p) { if (phase === 'stir' || phase === 'mixed') { padAuto = false; w.pad = { x: p.nx * W, y: 60, tx: p.nx * W, ty: p.ny * H }; } this.sx = p.nx * W; this.sy = p.ny * H; this.base = w.push || 0; return ['fill', 'push', 'shake', 'stir', 'mixed'].includes(phase); },
+  move(p) {
+    const x = p.nx * W, y = p.ny * H;
+    if (phase === 'push') { if (!this.base) { this.base = w.push; this.sx = Math.max(x, this.sx); } target = PK.clamp(BOX.x1 + (x - this.sx) * 1.3, BOX.sep, BOX.x1); }
+    else if (phase === 'fill') { this.sx = x; this.base = 0; }
+    else if (phase === 'shake') { const nx = PK.clamp(x - this.sx, -26, 26), d = Math.sign(nx - ox); if (Math.abs(nx) > 9) { const s = Math.sign(nx); if (lastDir && s !== lastDir) hit(); lastDir = s; } ox = nx; oy = PK.clamp(y - this.sy, -20, 6); }
+    else if (w.pad && (phase === 'stir' || phase === 'mixed')) { w.pad.tx = PK.clamp(x, BOWL.x0 + 18, BOWL.x1 - 18); w.pad.ty = PK.clamp(y, 40, BOWL.y1 - 20); }
+  },
+  end() { if (phase === 'shake') { ox = oy = 0; } if (w.pad && !padAuto) w.pad = null; if (phase === 'push' && target > BOX.sep) target = w.push; },
+  key(dx, dy) {
+    if (phase === 'push') target = PK.clamp(target + dx * 26, BOX.sep, BOX.x1);
+    else if (phase === 'shake' && dx) { ox = dx > 0 ? 22 : -22; const s = Math.sign(ox); if (lastDir && s !== lastDir) hit(); lastDir = s; }
+    else if (phase === 'stir' || phase === 'mixed') { padAuto = false; w.pad = w.pad || { x: 180, y: 130, tx: 180, ty: 130 }; w.pad.tx = PK.clamp(w.pad.tx + dx * 26, 76, 284); w.pad.ty = PK.clamp(w.pad.ty + dy * 26, 40, 262); }
+  }
+});
+
+/* 膠囊顏色：一月最淡，越往年尾越深；十二月紅 */
+const TINT = Array.from({ length: 12 }, (_, m) => m === 11 ? '#d8361b' : `hsl(219 ${52 + m}% ${80 - m * 4.6}%)`);
+function caps(g) {
+  for (let m = 0, i = 0; m < 12; m++) { g.fillStyle = TINT[m]; g.beginPath(); for (let k = 0; k < MD[m]; k++, i++) if (w.on[i]) { g.moveTo(w.x[i] + R, w.y[i]); g.arc(w.x[i], w.y[i], R - .25, 0, 7); } g.fill(); }
+}
+/* 抽完：366 顆照抽出的先後排好，一列 24 顆，一眼看得出紅色擠在哪裡 */
+function tray(g) {
+  const at = k => [18 + (k % 24) * 14.1, 42 + Math.floor(k / 24) * 15];
+  g.fillStyle = '#182011'; g.font = '700 13px ' + getComputedStyle(document.body).fontFamily; g.textAlign = 'left'; g.fillText('先抽到', 13, 22); g.textAlign = 'right'; g.fillText('後抽到', 347, 286); g.fillText('線以上＝1970 年會叫到', 347, 22);
+  for (let i = 0; i < N; i++) { const [x, y] = at(seat[i]), q = PK.clamp(lay * 2 - seat[i] / N, 0, 1); if (!q) continue; g.fillStyle = TINT[DAYS[i][0]]; g.beginPath(); g.arc(x, y, 5.6 * q, 0, 7); g.fill(); }
+  const [cx, cy] = at(CALLED), e = cx - 7.05, a = cy - 7.5, b = cy + 7.5; g.strokeStyle = '#182011'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(10, b); g.lineTo(e, b); g.lineTo(e, a); g.lineTo(350, a); g.stroke();
+}
+function paint(g) {
+  const ink = '#182011'; g.lineJoin = g.lineCap = 'round';
+  if (phase === 'rest') return tray(g);
+  if (w.mode === 'box') {
+    const a = BOX.x0 + w.ox, b = BOX.x1 + w.ox, f = BOX.y1 + w.oy, t = 62 + w.oy;
+    g.fillStyle = '#e3d3ab'; g.fillRect(a, t, b - a, f - t); caps(g);
+    g.strokeStyle = '#6a4a22'; g.lineWidth = 7; g.beginPath(); g.moveTo(a - 3.5, t); g.lineTo(a - 3.5, f + 3.5); g.lineTo(b + 3.5, f + 3.5); g.lineTo(b + 3.5, t); g.stroke();
+    if (w.lid) { g.beginPath(); g.moveTo(a - 3.5, t); g.lineTo(b + 3.5, t); g.stroke(); }
+    const bx = w.wall !== null ? w.wall : w.push;
+    if (bx !== null) {
+      g.fillStyle = '#b98a4e'; g.fillRect(bx - 3, 50, 6, f - 50);
+      if (w.push !== null && !auto) { g.fillStyle = '#17357a'; g.beginPath(); g.roundRect(bx - 34, 24, 40, 28, 14); g.fill(); g.strokeStyle = '#f7f2e0'; g.lineWidth = 3; g.beginPath(); g.moveTo(bx - 4, 38); g.lineTo(bx - 24, 38); g.moveTo(bx - 17, 31); g.lineTo(bx - 24, 38); g.lineTo(bx - 17, 45); g.stroke(); }
+    }
+    if (phase === 'choose') { g.fillStyle = ink; g.font = '700 14px ' + getComputedStyle(document.body).fontFamily; g.textAlign = 'left'; g.fillText('← 一月那頭', 10, 50); g.textAlign = 'right'; g.fillText('十二月那頭 →', 350, 50); }
+  } else {
+    const c = BOWL.c, l = BOWL.x0, r = BOWL.x1, b = BOWL.y1;
+    const path = () => { g.beginPath(); g.moveTo(l, 74); g.lineTo(l, b - c); g.arc(l + c, b - c, c, Math.PI, Math.PI / 2, true); g.lineTo(r - c, b); g.arc(r - c, b - c, c, Math.PI / 2, 0, true); g.lineTo(r, 74); };
+    path(); g.fillStyle = 'rgba(247,250,240,.62)'; g.fill(); caps(g);
+    path(); g.strokeStyle = '#56704f'; g.lineWidth = 5; g.stroke(); g.beginPath(); g.moveTo(l - 9, 74); g.lineTo(l + 1, 74); g.moveTo(r - 1, 74); g.lineTo(r + 9, 74); g.stroke();
+    g.strokeStyle = 'rgba(255,255,255,.75)'; g.lineWidth = 6; g.beginPath(); g.moveTo(l + 13, 92); g.lineTo(l + 13, b - c - 6); g.stroke();
+    if (w.pad) { g.strokeStyle = '#8a5a26'; g.lineWidth = 9; g.beginPath(); g.moveTo(w.pad.x + (w.pad.x - 180) * .1 + 10, -10); g.lineTo(w.pad.x, w.pad.y); g.stroke(); g.fillStyle = '#8a5a26'; g.beginPath(); g.arc(w.pad.x, w.pad.y, PAD, 0, 7); g.fill(); }
+    else if (phase === 'stir') { g.strokeStyle = '#17357a'; g.lineWidth = 4; g.setLineDash([2, 9]); g.beginPath(); g.ellipse(180, 200, 62, 44, 0, 0, 5.4); g.stroke(); g.setLineDash([]); }
+  }
+}
+let acc = 0;
+PK.stage(cv, (g, cw, ch, t, dt) => { acc = Math.min(acc + dt, .05); while (acc >= 1 / 60) { acc -= 1 / 60; advance(); } g.scale(cw / W, cw / W); paint(g); }, { animate: true, always: true });
+begin();
+
+/* ── 尾聲 ── */
+function coda() {
+  const n = A70[me[0] === 2 && me[1] === 29 ? 58 : dayIx(me[0], me[1]) - (dayIx(me[0], me[1]) > 59 ? 1 : 0)];
+  $('again').innerHTML = `生日每晚一個月，號碼差不到半號。` + (me[0] === 2 && me[1] === 29 ? '1951 年沒有 2 月 29 日，你的生日這次不在筒子裡。' : `你的生日 ${me[0]} 月 ${me[1]} 日，前一年抽到 ${A69[dayIx(me[0], me[1])]} 號，這一年是 ${n} 號。`);
+  PK.open('coda');
+}
+PK.plot($('pl2'), { x: [1, 12], y: [60, 300], left: 40, xt: [[1, '1 月'], [4, '4 月'], [8, '8 月'], [12, '12 月']], yt: [[100, '100'], [200, '200'], [300, '300']],
+  lines: [{ pts: L69, color: 'ink', dash: true }, { pts: monthAvg(A70, 28).map((v, i) => [i + 1, v]), color: 'accent', dots: true }] });
+</script>
+</body>
+</html>

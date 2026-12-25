@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>元件館｜每日小專案</title>
+<meta name="description" content="每日小專案的共用元件：每個用了幾次、用在哪一頁、現場試用。">
+<script src="assets/kit/kit.js" data-use="*"></script>
+<style>
+:root{ --pk-bg:#f4f2ee; --pk-ink:#17171a; --pk-accent:#1f4fd8; --pk-head:var(--pk-sans); --pk-hw:900; --side:clamp(16px,3.4vw,48px);
+  --g1:#1f4fd8; --g2:#b3341c; --g3:#0b6b4a; --g4:#7a2f9c; --g5:#a35a00; }
+h2{ font-size:clamp(24px,3vw,34px); }
+.top{ display:flex; align-items:center; justify-content:space-between; padding:18px var(--side); font-weight:600; font-size:16px; }
+.top a{ text-decoration:none; } .top a:hover{ text-decoration:underline; }
+.head{ padding:clamp(20px,5vw,64px) var(--side) clamp(40px,6vw,80px); display:grid; gap:32px clamp(32px,6vw,96px); align-items:end; }
+.head h1{ font-size:clamp(60px,12vw,170px); line-height:1; margin:0; letter-spacing:-.03em; }
+.head p{ font-size:clamp(17px,1.6vw,21px); max-width:30em; margin:0; }
+.head p b{ font-size:1.5em; font-weight:900; font-variant-numeric:tabular-nums; }
+@media (min-width:900px){ .head{ grid-template-columns:auto minmax(0,1fr); } }
+
+/* 排行＋細節 */
+.main{ display:grid; gap:32px clamp(32px,4vw,72px); padding:0 var(--side); align-items:start; }
+.rank{ list-style:none; margin:0; padding:0; }
+.rank button{ appearance:none; border:0; background:none; cursor:pointer; width:100%; display:grid; grid-template-columns:8em minmax(0,1fr) 3.2em; gap:14px; align-items:center; text-align:left; padding:6px 10px; border-radius:8px; font-size:16px; font-weight:600; }
+.rank button:hover{ background:color-mix(in oklab, var(--pk-ink) 7%, transparent); }
+.rank button[aria-pressed=true]{ background:var(--pk-ink); color:var(--pk-bg); }
+.rank i{ display:block; height:18px; border-radius:3px; background:var(--g); transform-origin:0 50%; transform:scaleX(var(--v)); min-width:2px; }
+.rank .n{ text-align:right; font-variant-numeric:tabular-nums; }
+.rank .zero{ opacity:.55; }
+.groups{ margin:0 0 16px; }
+.card{ background:#fff; border-radius:14px; padding:clamp(20px,3vw,36px); }
+.card h2{ margin:0; font-size:clamp(30px,4vw,48px); line-height:1.2; } .card h2 code{ font:500 .42em var(--pk-mono); margin-left:.7em; color:var(--pk-dim); }
+.card > p{ font-size:17px; margin:.7em 0 1.2em; max-width:36em; }
+.demo{ padding:26px; border-radius:10px; min-height:110px; }
+.skins{ margin:0 0 12px; }
+pre{ font:14px/1.75 var(--pk-mono); white-space:pre-wrap; overflow-wrap:anywhere; background:var(--pk-bg); border-radius:10px; padding:14px 18px; margin:14px 0 8px; }
+.card .pk-facts{ margin:26px 0; grid-template-columns:repeat(auto-fit,minmax(110px,1fr)); }
+.where{ display:grid; grid-template-columns:repeat(auto-fill,minmax(84px,1fr)); gap:10px; margin-top:12px; }
+.where a{ position:relative; } .where .k{ position:absolute; right:0; top:0; z-index:4; background:var(--pk-ink); color:var(--pk-bg); font:700 13px/1 var(--pk-sans); padding:5px 7px; border-radius:0 3px 0 6px; }
+@media (min-width:1000px){ .main{ grid-template-columns:minmax(0,5fr) minmax(0,6fr); } .card{ position:sticky; top:16px; max-height:calc(100vh - 32px); overflow:auto; } }
+
+/* 月份熱區 */
+.wide{ padding:clamp(72px,11vw,140px) var(--side) 0; }
+.heat{ overflow-x:auto; } .heat table{ border-collapse:separate; border-spacing:3px; font-size:14.5px; min-width:640px; width:100%; }
+.heat th{ font-weight:600; text-align:left; white-space:nowrap; padding-right:14px; } .heat thead th{ text-align:center; padding:0 0 6px; }
+.heat td{ text-align:center; height:32px; border-radius:4px; font-variant-numeric:tabular-nums; background:color-mix(in oklab, var(--g) var(--a), var(--pk-bg)); color:var(--t,var(--pk-ink)); }
+.size canvas{ display:block; width:100%; height:300px; }
+.add{ counter-reset:s; } .add > *{ counter-increment:s; } .add > *::before{ content:counter(s); display:block; font:900 44px/1.1 var(--pk-sans); }
+code{ font-family:var(--pk-mono); font-size:.94em; }
+footer{ padding:70px var(--side) 50px; font-size:14px; color:var(--pk-dim); }
+</style>
+</head>
+<body>
+<nav class="top"><a href="index.html">← 每日小專案</a><a href="#add">怎麼加新元件</a></nav>
+<header class="head"><h1>元件館</h1><p id="sum"></p></header>
+
+<main>
+<section class="main" aria-label="元件排行與細節">
+  <div>
+    <p class="pk-legend groups" id="groups"></p>
+    <ol class="rank" id="rank"></ol>
+    <p class="pk-note">橫條是用到它的頁數，右邊是同一個數字。</p>
+  </div>
+  <article class="card" id="card" aria-live="polite"></article>
+</section>
+
+<section class="wide" aria-labelledby="heatT">
+  <h2 id="heatT">哪個月愛用哪個</h2>
+  <p>每一格是那個月的頁面裡，有幾成用了這個元件。</p>
+  <div class="heat" id="heat"></div>
+</section>
+
+<section class="wide size" aria-labelledby="sizeT">
+  <h2 id="sizeT">一頁有多重</h2>
+  <p id="sizeP"></p>
+  <canvas id="size" role="img" aria-label="每一頁的程式碼大小，依日期排列"></canvas>
+</section>
+
+<section class="wide" id="add">
+  <h2>怎麼加新元件</h2>
+  <div class="pk-cols add">
+    <div><p>在 <code>assets/kit/</code> 放一個 <code>名字.js</code> 或 <code>名字.css</code>，檔頭照其他元件寫 <code>@component</code> 說明。</p></div>
+    <div><p>跑 <code>node tools/kit.js</code>。它會登記元件、掃過每一頁、重算這裡的統計。</p></div>
+    <div><p>頁面在 <code>data-use="名字"</code> 點名就能用。沒點名的頁面完全不受影響。</p></div>
+  </div>
+</section>
+</main>
+<footer>統計由 <code>tools/kit.js</code> 掃描全站原始碼產生。</footer>
+
+<script src="assets/data.js"></script>
+<script src="assets/covers.js"></script>
+<script src="assets/kit/registry.js"></script>
+<script>
+'use strict';
+const { $, el } = PK, GROUPS = [...new Set(KIT.map(c => c.group))];
+const tint = g => `var(--g${GROUPS.indexOf(g) + 1})`, BY = new Map(PROJECTS.map(p => [p.dir, p]));
+const pagesOf = n => PROJECTS.filter(p => (KIT_USE[p.dir] || {})[n]), usesOf = n => pagesOf(n).reduce((a, p) => a + KIT_USE[p.dir][n], 0);
+KIT.forEach(c => { c.pages = pagesOf(c.name); c.uses = usesOf(c.name); });
+const shown = KIT.slice().sort((a, b) => b.pages.length - a.pages.length || b.uses - a.uses), top1 = shown[0].pages.length || 1;
+const kb = b => PK.fmt(b / 1000), hooked = Object.keys(KIT_USE).length, total = Object.values(PAGE_BYTES).reduce((a, b) => a + b, 0);
+
+/* 前言。13.3 MB 是 2026-12-25 重構前 309 頁的總量 */
+$('sum').innerHTML = `<b>${hooked}</b> 頁共用 <b>${KIT.length}</b> 個元件，整包 <b>${kb(KIT_BYTES)}</b> KB。全站頁面的程式碼從 13.3 MB 變成 <b>${PK.fmt(total / 1e6, 1)}</b> MB。`;
+$('groups').append(...GROUPS.map(g => el('span', null, el('i', { style: '--c:' + tint(g) }), g)));
+
+/* 排行 */
+$('rank').append(...shown.map(c => el('li', null, el('button', { type: 'button', class: c.pages.length ? null : 'zero', 'data-n': c.name, 'aria-pressed': 'false', onclick: () => open(c, true) },
+  el('span', null, c.title), el('i', { style: `--g:${tint(c.group)};--v:${c.pages.length / top1}` }), el('span.n', null, c.pages.length)))));
+
+/* 細節卡 */
+const SKINS = [['', '預設'], ['print', '印刷'], ['poster', '海報'], ['card', '卡片'], ['lab', '方格'], ['night', '夜'], ['screen', '螢幕'], ['scroll', '卷軸'], ['toy', '玩具']];
+const LOOK = { '': ['#f3ece0', '#1f1b16', '#a8321f'], print: ['#efe6d0', '#1f1a14', '#9c2419'], poster: ['#f2c230', '#17130a', '#961212'], card: ['#cfe0f4', '#14233a', '#1a58c4'], lab: ['#d9e6d2', '#17260f', '#285f0e'],
+  night: ['#231d52', '#ece8ff', '#ffc47f'], screen: ['#12301d', '#d9f3dc', '#86e6a6'], scroll: ['#e9d8ae', '#24190d', '#98221a'], toy: ['#ffc9d8', '#2a1136', '#b51a4e'] };
+let skin = '';
+function open(c, push) {
+  PK.$$('#rank button').forEach(b => b.setAttribute('aria-pressed', b.dataset.n === c.name));
+  if (push) history.replaceState(null, '', '#' + c.name);
+  const months = [...new Set(c.pages.map(p => p.date.slice(0, 7)))], box = el('div.demo.pk-theme'), copy = el('button.pk-btn.is-ghost.is-small', { type: 'button' }, '複製用法');
+  const partners = {};
+  c.pages.forEach(p => Object.keys(KIT_USE[p.dir]).forEach(n => { if (n !== c.name) partners[n] = (partners[n] || 0) + 1; }));
+  const mates = KIT.filter(k => !k.core && partners[k.name]).sort((a, b) => partners[b.name] - partners[a.name]).slice(0, 3);
+  const seg = el('div.pk-seg.is-wrap.skins', { role: 'group', 'aria-label': '材質' }, SKINS.map(([k, t]) => el('button', { type: 'button', value: k || '-', 'aria-pressed': k === skin }, t)));
+  $('card').replaceChildren(el('h2', null, c.title, el('code', null, c.name)), el('p', null, c.desc),
+    ...(c.demo ? [seg, box] : []), el('pre', null, c.use), copy,
+    el('ul.pk-facts', null, el('li', null, el('b', null, c.pages.length), '頁用了它'), el('li', null, el('b', null, c.uses), '處'), el('li', null, el('b', null, c.core ? '核心' : kb(c.bytes) + ' KB'), c.core ? '每頁都有' : '自己的大小'), el('li', null, el('b', null, months.length), '個月裡出現過')),
+    ...(mates.length ? [el('p.pk-note', null, '最常一起出現：' + mates.map(m => `${m.title} ${partners[m.name]} 頁`).join('、'))] : []),
+    el('h3', null, c.pages.length ? '用在哪' : '還沒有頁面用它'),
+    el('div.where', null, c.pages.slice(0, 60).map(p => { const a = PK.cover(p, COVERS[p.dir]); a.append(el('span.k', null, KIT_USE[p.dir][c.name])); a.title = `${p.title}：用了 ${KIT_USE[p.dir][c.name]} 處`; return a; })),
+    ...(c.pages.length > 60 ? [el('p.pk-note', { style: 'margin-top:12px' }, `還有 ${c.pages.length - 60} 頁。`)] : []));
+  $('card').scrollTop = 0;
+  PK.copy(copy, c.use);
+  function run() {
+    const L = LOOK[skin]; box.setAttribute('data-skin', skin || 'x');
+    box.style.cssText = `--pk-bg:${L[0]};--pk-ink:${L[1]};--pk-accent:${L[2]}` + (skin ? '' : ';--pk-head:var(--pk-serif);--pk-hw:700');
+    PK.recolor(); box.innerHTML = c.demo;
+    PK.color.at = box;
+    if (c.js) try { new Function('$', 'PK', c.js)(id => box.querySelector('#' + id), PK); } catch (e) { box.append(' ' + e.message); }
+    PK.color.at = null;
+    if (PK.range) PK.$$('.pk-range input', box).forEach(PK.range.paint);
+  }
+  if (c.demo) { PK.seg(seg, v => { skin = v === '-' ? '' : v; run(); }); run(); }
+}
+const want = decodeURIComponent(location.hash.slice(1));
+open(KIT.find(c => c.name === want) || shown.find(c => c.demo && !c.core) || shown[0]);
+addEventListener('hashchange', () => { const c = KIT.find(k => k.name === decodeURIComponent(location.hash.slice(1))); if (c) open(c); });
+
+/* 月份熱區 */
+const months = [...new Set(PROJECTS.map(p => p.date.slice(0, 7)))].reverse(), inMonth = m => PROJECTS.filter(p => p.date.startsWith(m));
+$('heat').append(el('table', null, el('thead', null, el('tr', null, el('th'), months.map(m => el('th', null, `${+m.slice(5)} 月`)))), el('tbody', null, shown.filter(c => c.pages.length && !['more', 'hero'].includes(c.name)).map(c => el('tr', { style: '--g:' + tint(c.group) }, el('th', { scope: 'row' }, c.title),
+  months.map(m => { const all = inMonth(m), k = all.filter(p => c.pages.includes(p)).length, r = Math.round(k / all.length * 100); return el('td', { style: `--a:${Math.round(r * .9) + (r ? 6 : 3)}%;${r > 42 ? '--t:var(--pk-bg)' : ''}`, title: `${m}：${k}／${all.length} 頁` }, r || ''); }))))));
+
+/* 每頁大小 */
+const S = PROJECTS.slice().reverse().map(p => [p, PAGE_BYTES[p.dir] / 1000]), sorted = S.map(x => x[1]).sort((a, b) => a - b), mid = sorted[sorted.length >> 1];
+$('sizeP').textContent = `全站 ${PROJECTS.length} 頁的程式碼加起來 ${(total / 1e6).toFixed(1)} MB，中間那頁 ${mid.toFixed(0)} KB。重構前是 13.3 MB、38 KB。`;
+let hot = -1;
+const sz = PK.stage('size', (g, w, h) => {
+  const max = Math.min(160, sorted[sorted.length - 1]), bw = w / S.length;
+  g.font = '600 13px ' + getComputedStyle(document.body).fontFamily;
+  S.forEach(([p, k], i) => { const y = Math.min(1, k / max) * (h - 40); g.fillStyle = i === hot ? PK.color('#1f4fd8') : (COVERS[p.dir] || [])[2] || '#888'; g.fillRect(i * bw, h - 22 - y, Math.max(1, bw - 1), y); });
+  g.fillStyle = PK.color('#17171a'); g.setLineDash([5, 5]); g.strokeStyle = '#17171a'; const my = h - 22 - mid / max * (h - 40); g.beginPath(); g.moveTo(0, my); g.lineTo(w, my); g.stroke(); g.setLineDash([]);
+  let last = '', x = -99; S.forEach(([p], i) => { const m = p.date.slice(5, 7); if (m !== last) { last = m; if (i * bw - x > 38 && w - i * bw > 30) { x = i * bw; g.fillText(+m + ' 月', x, h - 4); } } });
+  if (hot >= 0) { const [p, k] = S[hot], t = `${p.title}　${k.toFixed(0)} KB`; g.textAlign = hot * bw > w / 2 ? 'right' : 'left'; g.fillText(t, PK.clamp(hot * bw, 4, w - 4), 14); g.textAlign = 'left'; }
+});
+$('size').onpointermove = e => { hot = Math.floor(e.offsetX / $('size').clientWidth * S.length); sz.dirty(); };
+$('size').onpointerleave = () => { hot = -1; sz.dirty(); };
+$('size').onclick = () => { if (hot >= 0) location.href = S[hot][0].dir.split('/').map(encodeURIComponent).join('/') + '/index.html'; };
+</script>
+</body>
+</html>

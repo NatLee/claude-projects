@@ -1,29 +1,64 @@
 <!DOCTYPE html>
-<html lang="zh-Hant">
+<html lang="zh-Hant-TW" data-skin="print">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>下一個字 · GPT 的預訓練，本質上只有這一件事</title>
 <meta name="description" content="在瀏覽器裡當場訓練一個真的語言模型，親眼看見「下一個字的機率分布」，再用溫度與 top-k 把它從復讀機調成瘋子。">
-<link rel="stylesheet" href="style.css">
+<script src="../../../assets/kit/kit.js" data-use="range field"></script>
+<style>
+:root{ --pk-bg:#f1e0b8; --pk-ink:#231b0f; --pk-accent:#3a4f12; --pk-h1:clamp(72px,14vw,210px); --pk-wide:1100px; }
+.pk-hero h1{ line-height:1.05; margin-bottom:.2em; }
+.guess{ font:700 clamp(30px,5vw,58px)/1.4 var(--pk-head); margin:0 0 .4em; } .guess b{ display:inline-block; min-width:1.4em; text-align:center; background:var(--pk-accent); color:var(--pk-on); }
+.panel-head h2 .step{ font-size:2.2em; line-height:1; margin-right:.3em; color:var(--pk-accent); }
+.pk-panel{ margin-top:48px; }
+.corpus-chips{ display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px; }
+.chip{ cursor:pointer; padding:7px 14px; font-weight:700; background:none; border:1.5px solid var(--pk-ink); }
+.chip[aria-pressed=true]{ background:var(--pk-ink); color:var(--pk-bg); }
+#corpus{ display:block; width:100%; min-height:132px; resize:vertical; }
+.train-row{ display:flex; flex-wrap:wrap; gap:20px; align-items:center; }
+.train-row .pk-facts{ flex:1; margin:0; grid-template-columns:repeat(auto-fit,minmax(100px,1fr)); } .pk-facts dd{ margin:0; font:700 26px var(--pk-head); font-variant-numeric:tabular-nums; }
+.lab{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:28px; }
+.ctx-label,.dist-head{ display:block; font-weight:700; margin-bottom:6px; }
+.ctx{ display:flex; flex-wrap:wrap; gap:4px; min-height:2em; font:700 28px var(--pk-head); }
+.ctx .c{ min-width:1.5em; text-align:center; border:1.5px solid var(--pk-ink); } .ctx-empty{ font:400 15px var(--pk-font); }
+.output{ font:400 19px/2 var(--pk-head); min-height:6em; max-height:14em; overflow-y:auto; white-space:pre-wrap; overflow-wrap:anywhere; border-block:1px solid var(--pk-ink); padding-block:8px; }
+.output .seed{ color:var(--pk-dim); } .output .new{ background:var(--pk-accent); color:var(--pk-on); }
+.metrics{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:14px; }
+.m-label,.m-note{ display:block; font-size:14.5px; } .m-val{ display:block; font:700 26px var(--pk-head); }
+.dist{ list-style:none; margin:0; padding:0; min-height:390px; }
+.dist li{ position:relative; display:flex; align-items:center; gap:10px; padding:5px 6px; font-size:15px; border-bottom:1px solid var(--pk-line); }
+.dist .bar{ position:absolute; inset:2px 0; background:color-mix(in oklab, var(--pk-accent) 24%, transparent); transform:scaleX(0); transform-origin:0 50%; transition:transform .35s; }
+.dist .ch,.dist .pct,.dist .cnt{ position:relative; } .dist .ch{ min-width:1.8em; text-align:center; font:700 20px var(--pk-head); } .dist li.hit .ch{ background:var(--pk-ink); color:var(--pk-bg); } .dist .cnt{ margin-left:auto; }
+.dice{ display:inline-block; width:10px; height:10px; margin-left:8px; border-radius:50%; background:var(--pk-dim); transition:transform .2s; } .dice.roll{ transform:scale(2); background:var(--pk-accent); }
+.knobs{ display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:4px 28px; margin-top:20px; } .knobs em{ font-style:normal; font-size:14.5px; color:var(--pk-dim); }
+.actions{ display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-top:12px; } .ico{ margin-right:6px; } .len{ margin-left:auto; }
+.disc-list{ list-style:none; }
+.disc-list li b,.disc-list li span{ display:block; } .disc-list li.found{ background:var(--pk-ink); color:var(--pk-bg); padding-inline:12px; }
+.disc-dot{ display:none !important; }
+.fact-no{ font:700 34px var(--pk-head); color:var(--pk-accent); } .fact-foot{ font-size:15px; color:var(--pk-dim); }
+.card-pop{ position:fixed; left:50%; bottom:20px; translate:-50% 0; z-index:40; width:min(440px,calc(100vw - 28px)); max-height:70vh; overflow:auto; background:var(--pk-ink); color:var(--pk-bg); padding:18px 20px; }
+.card-pop p{ font-size:15px; margin:0; } .card-pop h3{ margin:0 0 6px; }
+.card-x{ float:right; width:30px; height:30px; background:none; border:1px solid var(--pk-bg); color:inherit; cursor:pointer; }
+@media (max-width:860px){ .lab{ grid-template-columns:minmax(0,1fr); } .dist{ min-height:0; } }
+</style>
 </head>
 <body>
-<a class="back" href="../../../index.html" aria-label="回到每日小專案首頁">← 回首頁</a>
+<a class="pk-home" href="../../../index.html">← 回首頁</a>
 
-<main class="page">
+<header class="pk-hero is-corner">
+  <div class="pk-wrap">
+    <p class="pk-kicker">學習新知 · 語言模型的祖先</p>
+    <p class="guess" aria-hidden="true">春眠不覺<b>?</b></p>
+    <h1>下一個字</h1>
+    <p class="pk-lede">猜下一個字，就是 GPT <strong>學會語言</strong>的方式。這頁讓你在瀏覽器裡<strong>當場訓練一個真的語言模型</strong>——不是神經網路，是它的祖先，一個只會數次數的 n-gram。它一個字都不懂，卻和 GPT 的<strong>預訓練</strong>用著同一個目標函數。</p>
+  </div>
+</header>
 
-  <header class="hero">
-    <p class="eyebrow" data-fade="1">學習新知 · 語言模型的祖先</p>
-    <h1 data-fade="2">下一個字</h1>
-    <p class="lede" data-fade="3">
-      猜下一個字，就是 GPT <strong>學會語言</strong>的方式。
-      這頁讓你在瀏覽器裡<strong>當場訓練一個真的語言模型</strong>——不是神經網路，是它的祖先，
-      一個只會數次數的 n-gram。它一個字都不懂，卻和 GPT 的<strong>預訓練</strong>用著同一個目標函數。
-    </p>
-  </header>
+<main class="pk-wrap is-wide">
 
   <!-- ── 語料 ── -->
-  <section class="panel" data-fade="4" aria-labelledby="h-corpus">
+  <section class="pk-panel" aria-labelledby="h-corpus">
     <div class="panel-head">
       <h2 id="h-corpus"><span class="step">1</span>餵它一些字</h2>
       <p>它只知道你餵給它的東西。換一份語料，它就換一個腦袋。</p>
@@ -31,14 +66,14 @@
 
     <div class="corpus-chips" id="chips" role="group" aria-label="選擇語料"></div>
 
-    <label class="sr-only" for="corpus">語料文字</label>
-    <textarea id="corpus" spellcheck="false" aria-describedby="corpus-hint"
+    <label class="pk-sr" for="corpus">語料文字</label>
+    <textarea class="pk-field" id="corpus" spellcheck="false" aria-describedby="corpus-hint"
       placeholder="貼上任何一段中文文字……"></textarea>
-    <p class="hint" id="corpus-hint">也可以貼上你自己的文字：一封信、一篇日記、一份會議紀錄——它會學會那個人的口氣。</p>
+    <p class="pk-note" id="corpus-hint">也可以貼上你自己的文字：一封信、一篇日記、一份會議紀錄——它會學會那個人的口氣。</p>
 
     <div class="train-row">
-      <button class="btn primary" id="trainBtn"><span class="ico" aria-hidden="true">⚡</span>訓練</button>
-      <dl class="stats" id="stats" aria-live="polite">
+      <button class="pk-btn" id="trainBtn"><span class="ico" aria-hidden="true">⚡</span>訓練</button>
+      <dl class="pk-facts" id="stats" aria-live="polite">
         <div><dt>總字數</dt><dd id="stChars">—</dd></div>
         <div><dt>相異字</dt><dd id="stVocab">—</dd></div>
         <div><dt>學到的接續</dt><dd id="stGrams">—</dd></div>
@@ -48,7 +83,7 @@
   </section>
 
   <!-- ── 模型 ── -->
-  <section class="panel" data-fade="5" aria-labelledby="h-model">
+  <section class="pk-panel" aria-labelledby="h-model">
     <div class="panel-head">
       <h2 id="h-model"><span class="step">2</span>看它猜</h2>
       <p>左邊是它讀到的上下文，右邊是它對「下一個字」的<strong>機率分布</strong>。每一次生成，就是在這排長條上擲一次骰子。</p>
@@ -90,39 +125,27 @@
       </div>
     </div>
 
-    <div class="controls">
-      <label class="slider">
-        <span>n＝<b id="nOut">3</b></span>
-        <input type="range" id="nRange" min="1" max="5" step="1" value="3" aria-label="n-gram 階數">
-        <em>看前 <b id="nCtx">2</b> 個字</em>
-      </label>
-      <label class="slider">
-        <span>溫度 <b id="tOut">0.8</b></span>
-        <input type="range" id="tRange" min="0" max="2" step="0.05" value="0.8" aria-label="溫度">
-        <em id="tNote">正常</em>
-      </label>
-      <label class="slider">
-        <span>top-k <b id="kOut">10</b></span>
-        <input type="range" id="kRange" min="1" max="30" step="1" value="10" aria-label="top-k">
-        <em>只留機率最高的 k 個字</em>
-      </label>
+    <div class="knobs">
+      <div><label class="pk-range">n＝<output id="nOut">3</output><input type="range" id="nRange" min="1" max="5" step="1" value="3" aria-label="n-gram 階數"></label><em>看前 <b id="nCtx">2</b> 個字</em></div>
+      <div><label class="pk-range">溫度 <output id="tOut">0.8</output><input type="range" id="tRange" min="0" max="2" step="0.05" value="0.8" aria-label="溫度"></label><em id="tNote">正常</em></div>
+      <div><label class="pk-range">top-k <output id="kOut">10</output><input type="range" id="kRange" min="1" max="30" step="1" value="10" aria-label="top-k"></label><em>只留機率最高的 k 個字</em></div>
     </div>
 
     <div class="actions">
-      <button class="btn" id="stepBtn" disabled><span class="ico" aria-hidden="true">→</span>下一個字</button>
-      <button class="btn primary" id="autoBtn" disabled aria-pressed="false"><span class="ico" aria-hidden="true">▶</span><span id="autoText">連續生成</span></button>
-      <button class="btn ghost" id="resetBtn" disabled><span class="ico" aria-hidden="true">↺</span>換個開頭</button>
+      <button class="pk-btn" id="stepBtn" disabled><span class="ico" aria-hidden="true">→</span>下一個字</button>
+      <button class="pk-btn" id="autoBtn" disabled aria-pressed="false"><span class="ico" aria-hidden="true">▶</span><span id="autoText">連續生成</span></button>
+      <button class="pk-btn is-ghost" id="resetBtn" disabled><span class="ico" aria-hidden="true">↺</span>換個開頭</button>
       <span class="len" id="lenOut" aria-live="off"></span>
     </div>
   </section>
 
   <!-- ── 三個現象 ── -->
-  <section class="panel discover" data-fade="6" aria-labelledby="h-disc">
+  <section class="pk-beat discover" aria-labelledby="h-disc">
     <div class="panel-head">
       <h2 id="h-disc"><span class="step">3</span>三個你會親眼看到的現象</h2>
       <p>把滑桿推到極端，它會露出馬腳——而那三個馬腳，大型語言模型至今都還在對付。</p>
     </div>
-    <ul class="disc-list" id="discList">
+    <ul class="pk-cols disc-list" id="discList">
       <li data-key="loop" class="locked">
         <span class="disc-dot" aria-hidden="true"></span>
         <div>
@@ -148,28 +171,28 @@
   </section>
 
   <!-- ── 知識 ── -->
-  <section class="facts" data-fade="7" aria-label="背後的原理">
+  <section class="pk-beat" aria-label="背後的原理">
     <h2>它跟 GPT 的距離，比你以為的近</h2>
-    <div class="fact-grid">
-      <article class="fact">
+    <div class="pk-cols">
+      <article>
         <div class="fact-no">1948</div>
         <h3>Shannon 早就玩過這個</h3>
         <p>夏農在〈通訊的數學理論〉裡，就用 n-gram <strong>手工生成</strong>過近似英文：他真的是翻著一本書，隨機挑字、往前翻頁找下一個接續，一路做出零階、一階、二階、三階近似——階數越高，越像英文。</p>
         <p class="fact-foot">他同時算出：不考慮八個字母以外的結構，<strong>英文大約有 50% 的冗餘</strong>——你寫下的每一個字，有一半是被語言的規則決定的，只有另一半是你自己選的。</p>
       </article>
-      <article class="fact">
+      <article>
         <div class="fact-no">預訓練</div>
         <h3>GPT 的預訓練，也只是在猜下一個 token</h3>
         <p><strong>自迴歸語言模型的預訓練</strong>目標，就是 <strong>next-token prediction</strong>：給前文，最大化下一個 token 的機率。這頁的 n-gram 用「<strong>數次數</strong>」估它，Transformer 用<strong>神經網路</strong>估——目標函數一樣，差的只是怎麼記住上下文。</p>
         <p class="fact-foot">但這只是 ChatGPT 的<strong>底座</strong>。預訓練＝猜下一個字，是<em>統計</em>；ChatGPT 還要再經過 <strong>RLHF（人類回饋強化學習）</strong>——用人類偏好訓練一個獎勵模型，再用<em>強化學習</em>去優化——目標從「照語料猜字」換成「討人喜歡」，那是另一套原理。生成時它照樣一個 token 接一個，但它學到的，早就不只是統計。</p>
       </article>
-      <article class="fact">
+      <article>
         <div class="fact-no">n → 5</div>
         <h3>為什麼 n-gram 撐不到 GPT</h3>
         <p>n 每加一，可能的上下文就乘上一個字表大小。很快地，<strong>幾乎每個上下文在語料裡都只出現過一次</strong>——這時候「機率」只剩一個候選，模型別無選擇，只好把原文一字不差地背出來。</p>
         <p class="fact-foot">這就是<strong>資料稀疏</strong>：n-gram 沒有「相似上下文」的概念。而 Transformer 把字變成向量，語意相近的上下文自然靠在一起——它才能在沒見過的句子上還說得出話。</p>
       </article>
-      <article class="fact">
+      <article>
         <div class="fact-no">2^H</div>
         <h3>困惑度：它在幾個字之間猶豫</h3>
         <p>把分布的熵 H 取 2 的次方，就得到「<strong>有效候選數</strong>」。它等於 1，代表模型已經確定；等於 40，代表它心裡有 40 個差不多好的選項。這個數字就是<strong>困惑度（perplexity）</strong>，也是評比語言模型最常用的指標——越低，代表它越不迷惘。</p>
@@ -178,13 +201,12 @@
     </div>
   </section>
 
-  <footer class="foot">
-    <p class="src">參考：Shannon（1948、1951）。語料：唐詩八首、《論語・學而》為公共領域，示範散文為本頁自寫。</p>
-  </footer>
 </main>
 
+<footer class="pk-foot">參考：Shannon（1948、1951）。語料：唐詩八首、《論語・學而》為公共領域，示範散文為本頁自寫。</footer>
+
 <div class="card-pop" id="pop" role="status" aria-live="polite" hidden>
-  <div class="card-inner">
+  <div>
     <button class="card-x" id="popX" aria-label="關閉">✕</button>
     <p class="card-tag" id="popTag"></p>
     <h3 id="popTitle"></h3>
@@ -192,6 +214,521 @@
   </div>
 </div>
 
-<script src="app.js"></script>
+<script>
+/* 下一個字 — 在瀏覽器裡當場訓練一個 n-gram 語言模型
+   純靜態、零外部資源。localStorage 前綴：ngram.
+   核心演算法寫成純函式，並在檔尾 export 給 node 測試。
+   ------------------------------------------------------------------ */
+(function (root) {
+  'use strict';
+
+  // ================= 語料 =================
+  const TANG = [
+    '床前明月光，疑是地上霜。舉頭望明月，低頭思故鄉。',
+    '春眠不覺曉，處處聞啼鳥。夜來風雨聲，花落知多少。',
+    '白日依山盡，黃河入海流。欲窮千里目，更上一層樓。',
+    '千山鳥飛絕，萬徑人蹤滅。孤舟蓑笠翁，獨釣寒江雪。',
+    '紅豆生南國，春來發幾枝。願君多采擷，此物最相思。',
+    '空山不見人，但聞人語響。返景入深林，復照青苔上。',
+    '松下問童子，言師採藥去。只在此山中，雲深不知處。',
+    '向晚意不適，驅車登古原。夕陽無限好，只是近黃昏。'
+  ].join('');
+
+  const LUNYU = [
+    '子曰：學而時習之，不亦說乎？有朋自遠方來，不亦樂乎？人不知而不慍，不亦君子乎？',
+    '有子曰：其為人也孝弟，而好犯上者，鮮矣；不好犯上，而好作亂者，未之有也。君子務本，本立而道生。孝弟也者，其為仁之本與！',
+    '子曰：巧言令色，鮮矣仁！',
+    '曾子曰：吾日三省吾身：為人謀而不忠乎？與朋友交而不信乎？傳不習乎？',
+    '子曰：君子食無求飽，居無求安，敏於事而慎於言，就有道而正焉，可謂好學也已。',
+    '子曰：不患人之不己知，患不知人也。',
+    '子曰：溫故而知新，可以為師矣。',
+    '子曰：學而不思則罔，思而不學則殆。',
+    '子曰：知之為知之，不知為不知，是知也。',
+    '子曰：三人行，必有我師焉：擇其善者而從之，其不善者而改之。'
+  ].join('');
+
+  const PROSE = [
+    '語言模型從來沒有理解過任何一句話。它做的事情簡單到近乎無聊：讀進前面的字，然後猜下一個字。',
+    '猜對了就繼續，猜錯了就調整。整個訓練過程，就是把這件事重複幾兆次。',
+    '這件事聽起來太笨了，笨到不像能長出智慧。可是當語料夠多、模型夠大，猜字這件事就開始需要別的東西來支撐。',
+    '要猜對一個推理題的下一個字，它得先學會推理；要猜對一段程式碼的下一個字，它得先學會那個語言的規則；',
+    '要猜對一句反諷的下一個字，它得先學會反諷。於是能力是被逼出來的，不是被寫進去的。',
+    '這一頁裡的模型沒有那麼幸運。它只會數次數：在你餵給它的文字裡，某個上下文後面出現過哪些字、各出現幾次。',
+    '它把這些次數變成機率，然後擲一次骰子。沒有向量，沒有注意力，沒有反向傳播，也沒有語意。',
+    '但它和真正語言模型的預訓練，共用同一個目標：讓下一個字的機率盡可能高。',
+    '你會看見它復讀，會看見它胡言亂語，也會看見它開始一字不差地背出你給它的文字。',
+    '這三種失敗方式，大型語言模型至今都還在對付。差別只在於，它們把失敗藏得比較深。',
+    '把溫度調低，它變得保守、囉嗦、開始重複自己；把溫度調高，它變得大膽、失控、開始說出沒有人說過的句子。',
+    '創造力與胡說八道之間，隔著一條很細的線，而那條線就是你手上的那根滑桿。',
+    '所以下次有人問你，這些模型是怎麼學會語言的，你可以誠實地回答：靠猜下一個字。',
+    '然後你可以補一句：問題是，要把下一個字猜得夠準，你得先懂得很多很多事情——至於它後來為什麼那麼會聊、那麼順著你，那是又用強化學習調過的，另一個故事了。'
+  ].join('');
+
+  const CORPORA = [
+    { id: 'tang', name: '唐詩八首', note: '公共領域', text: TANG },
+    { id: 'lunyu', name: '論語・學而', note: '公共領域', text: LUNYU },
+    { id: 'prose', name: '一段散文', note: '本頁自寫', text: PROSE },
+    { id: 'mix', name: '全部混在一起', note: '語料越雜越有趣', text: PROSE + TANG + LUNYU }
+  ];
+
+  // ================= 核心演算法（純函式） =================
+  const MAX_N = 5;
+
+  /** 訓練：統計 0～MAX_N-1 階的上下文 → 下一個字的次數 */
+  function train(text, maxN) {
+    maxN = maxN || MAX_N;
+    const orders = [];
+    for (let o = 0; o < maxN; o++) orders.push(new Map());
+    const vocab = new Set();
+    const chars = Array.from(text);
+
+    for (let i = 0; i < chars.length; i++) {
+      vocab.add(chars[i]);
+      for (let o = 0; o < maxN; o++) {
+        if (i - o < 0) continue;
+        const ctx = chars.slice(i - o, i).join('');   // 長度 o 的上下文
+        let m = orders[o].get(ctx);
+        if (!m) { m = new Map(); orders[o].set(ctx, m); }
+        m.set(chars[i], (m.get(chars[i]) || 0) + 1);
+      }
+    }
+    let grams = 0;
+    orders.forEach(o => o.forEach(m => { grams += m.size; }));
+    return { orders, vocab, text, chars, grams, maxN };
+  }
+
+  /** 取分布：從 n-1 字的上下文開始，沒見過就一路回退（stupid backoff） */
+  function distribution(model, context, n) {
+    const want = Math.max(0, Math.min(n - 1, model.maxN - 1));
+    const ctxChars = Array.from(context);
+    for (let len = want; len >= 0; len--) {
+      const key = ctxChars.slice(ctxChars.length - len).join('');
+      const m = model.orders[len] && model.orders[len].get(key);
+      if (m && m.size > 0) {
+        let total = 0;
+        m.forEach(c => { total += c; });
+        const items = [];
+        m.forEach((c, ch) => items.push({ ch, count: c, p: c / total }));
+        items.sort((a, b) => b.p - a.p || (a.ch < b.ch ? -1 : 1));
+        return { items, used: len, backoff: want - len, total };
+      }
+    }
+    return { items: [], used: 0, backoff: want, total: 0 };
+  }
+
+  /** 溫度：p' ∝ p^(1/T)。T→0 等於 argmax（greedy） */
+  function applyTemperature(items, T) {
+    if (!items.length) return [];
+    if (T <= 0.02) {
+      const best = items.reduce((a, b) => (b.p > a.p ? b : a), items[0]);
+      return items.map(it => ({ ch: it.ch, count: it.count, p: it.ch === best.ch ? 1 : 0 }))
+        .filter(it => it.p > 0);
+    }
+    const logits = items.map(it => Math.log(it.p) / T);
+    const mx = Math.max.apply(null, logits);
+    const exps = logits.map(l => Math.exp(l - mx));
+    const sum = exps.reduce((a, b) => a + b, 0);
+    return items.map((it, i) => ({ ch: it.ch, count: it.count, p: exps[i] / sum }));
+  }
+
+  /** top-k：只留機率最高的 k 個，再重新歸一化 */
+  function applyTopK(items, k) {
+    if (!items.length || k <= 0 || k >= items.length) return items.slice();
+    const kept = items.slice().sort((a, b) => b.p - a.p).slice(0, k);
+    const sum = kept.reduce((a, b) => a + b.p, 0) || 1;
+    return kept.map(it => ({ ch: it.ch, count: it.count, p: it.p / sum }));
+  }
+
+  /** 擲骰子 */
+  function sample(items, rnd) {
+    const r = (rnd || Math.random)();
+    let acc = 0;
+    for (let i = 0; i < items.length; i++) {
+      acc += items[i].p;
+      if (r < acc) return { pick: items[i], index: i, r };
+    }
+    return { pick: items[items.length - 1], index: items.length - 1, r };
+  }
+
+  /** 有效候選數 ＝ 2^熵（這個分布的困惑度） */
+  function branching(items) {
+    let h = 0;
+    for (const it of items) if (it.p > 0) h -= it.p * Math.log2(it.p);
+    return Math.pow(2, h);
+  }
+
+  /** 偵測復讀：末段是否由某個短單元重複三次以上構成 */
+  function findLoop(s, minRepeat) {
+    const rep = minRepeat || 3;
+    const arr = Array.from(s);
+    const tail = arr.slice(-40);
+    for (let len = 1; len <= 10; len++) {
+      if (tail.length < len * rep) continue;
+      const unit = tail.slice(tail.length - len).join('');
+      let ok = true;
+      for (let r = 2; r <= rep; r++) {
+        const seg = tail.slice(tail.length - len * r, tail.length - len * (r - 1)).join('');
+        if (seg !== unit) { ok = false; break; }
+      }
+      if (ok) return unit;
+    }
+    return null;
+  }
+
+  /** 偵測背書：生成文字的尾巴有多長是「一字不差」抄自語料 */
+  function verbatimTail(gen, corpus, minLen) {
+    const arr = Array.from(gen);
+    const min = minLen || 12;
+    const max = Math.min(80, arr.length);
+    for (let L = max; L >= min; L--) {
+      const tail = arr.slice(arr.length - L).join('');
+      if (corpus.indexOf(tail) !== -1) return { len: L, text: tail };
+    }
+    return null;
+  }
+
+  const CORE = {
+    CORPORA, MAX_N, train, distribution, applyTemperature, applyTopK,
+    sample, branching, findLoop, verbatimTail
+  };
+
+  if (typeof module !== 'undefined' && module.exports) module.exports = CORE;
+  root.NGRAM = CORE;
+
+  // ================= 介面 =================
+  if (typeof document === 'undefined') return;
+
+  const KEY = 'ngram.';
+  const $ = PK.$;
+
+  const els = {
+    chips: $('chips'), corpus: $('corpus'), trainBtn: $('trainBtn'),
+    stChars: $('stChars'), stVocab: $('stVocab'), stGrams: $('stGrams'), stTime: $('stTime'),
+    ctx: $('ctx'), output: $('output'), dist: $('dist'), distEmpty: $('distEmpty'), dice: $('dice'),
+    mBranch: $('mBranch'), mBackoff: $('mBackoff'),
+    nRange: $('nRange'), tRange: $('tRange'), kRange: $('kRange'),
+    nOut: $('nOut'), tOut: $('tOut'), kOut: $('kOut'), nCtx: $('nCtx'), tNote: $('tNote'),
+    stepBtn: $('stepBtn'), autoBtn: $('autoBtn'), autoText: $('autoText'), resetBtn: $('resetBtn'),
+    lenOut: $('lenOut'), discList: $('discList'),
+    pop: $('pop'), popTag: $('popTag'), popTitle: $('popTitle'), popBody: $('popBody'), popX: $('popX')
+  };
+
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem(KEY + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem(KEY + k, JSON.stringify(v)); } catch (e) { /* 隱私模式 */ } }
+  };
+
+  let model = null;
+  let seed = '';        // 起頭
+  let gen = '';         // 生成出來的字（不含起頭）
+  let auto = false;
+    let lastGen = 0;
+  let found = store.get('found', []);
+  let corpusId = store.get('corpusId', 'prose');
+
+  const N = () => parseInt(els.nRange.value, 10);
+  const T = () => parseFloat(els.tRange.value);
+  const K = () => parseInt(els.kRange.value, 10);
+  const full = () => seed + gen;
+
+  // ---- 語料籤 ----
+  CORPORA.forEach(c => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'chip';
+    b.dataset.id = c.id;
+    b.setAttribute('aria-pressed', 'false');
+    b.innerHTML = c.name + ' <span style="font-weight:400">· ' + c.note + '</span>';
+    b.addEventListener('click', () => {
+      els.corpus.value = c.text;
+      corpusId = c.id;
+      store.set('corpusId', c.id);
+      markChips();
+      doTrain();
+    });
+    els.chips.appendChild(b);
+  });
+  function markChips() {
+    els.chips.querySelectorAll('.chip').forEach(b => {
+      b.setAttribute('aria-pressed', String(b.dataset.id === corpusId));
+    });
+  }
+  els.corpus.addEventListener('input', () => {
+    corpusId = 'custom';
+    markChips();
+    store.set('custom', els.corpus.value.slice(0, 20000));
+  });
+
+  // ---- 訓練 ----
+  function doTrain() {
+    const text = els.corpus.value.trim();
+    if (text.length < 20) {
+      els.distEmpty.textContent = '語料太短了，至少給它二十個字。';
+      return;
+    }
+    const t0 = performance.now();
+    model = train(text, MAX_N);
+    const ms = performance.now() - t0;
+
+    els.stChars.textContent = model.chars.length.toLocaleString('zh-TW');
+    els.stVocab.textContent = model.vocab.size.toLocaleString('zh-TW');
+    els.stGrams.textContent = model.grams.toLocaleString('zh-TW');
+    els.stTime.textContent = (ms < 1 ? '<1' : Math.round(ms)) + ' ms';
+
+    els.stepBtn.disabled = false;
+    els.autoBtn.disabled = false;
+    els.resetBtn.disabled = false;
+    els.distEmpty.hidden = true;
+
+    newSeed();
+  }
+
+  function newSeed() {
+    stopAuto();
+    const chars = model.chars;
+    const want = Math.max(1, N() - 1);
+    const start = Math.floor(Math.random() * Math.max(1, chars.length - want - 1));
+    seed = chars.slice(start, start + want).join('');
+    gen = '';
+    render();
+  }
+
+  // ---- 生成一步 ----
+  function step() {
+    if (!model) return;
+    const dist = distribution(model, full(), N());
+    if (!dist.items.length) { newSeed(); return; }
+    let items = applyTemperature(dist.items, T());
+    items = applyTopK(items, K());
+    const { pick } = sample(items);
+    gen += pick.ch;
+    if (Array.from(full()).length > 600) gen = gen.slice(-500);
+    render(pick.ch);
+    check();
+  }
+
+  // ---- 畫面 ----
+  function render(justPicked) {
+    if (!model) return;
+    const ctxWant = Math.max(0, N() - 1);
+    const fullArr = Array.from(full());
+    const ctxStr = fullArr.slice(fullArr.length - ctxWant).join('');
+
+    els.ctx.innerHTML = '';
+    if (!ctxWant) {
+      const s = document.createElement('span');
+      s.className = 'ctx-empty';
+      s.textContent = '（n＝1：它連前一個字都不看）';
+      els.ctx.appendChild(s);
+    } else {
+      Array.from(ctxStr).forEach(ch => {
+        const s = document.createElement('span');
+        s.className = 'c';
+        s.textContent = ch;
+        els.ctx.appendChild(s);
+      });
+    }
+
+    // 輸出
+    els.output.innerHTML = '';
+    const seedSpan = document.createElement('span');
+    seedSpan.className = 'seed';
+    seedSpan.textContent = seed;
+    els.output.appendChild(seedSpan);
+    const body = document.createTextNode(justPicked ? gen.slice(0, -1) : gen);
+    els.output.appendChild(body);
+    if (justPicked) {
+      const nw = document.createElement('span');
+      nw.className = 'new';
+      nw.textContent = justPicked;
+      els.output.appendChild(nw);
+    }
+    els.output.scrollTop = els.output.scrollHeight;
+    els.lenOut.textContent = gen.length ? '已生成 ' + Array.from(gen).length + ' 個字' : '';
+
+    // 分布
+    const dist = distribution(model, full(), N());
+    let items = applyTemperature(dist.items, T());
+    items = applyTopK(items, K());
+    const top = items.slice().sort((a, b) => b.p - a.p).slice(0, 10);
+
+    els.dist.innerHTML = '';
+    top.forEach(it => {
+      const li = document.createElement('li');
+      if (justPicked && it.ch === justPicked) li.className = 'hit';
+      const bar = document.createElement('span');
+      bar.className = 'bar';
+      const ch = document.createElement('span');
+      ch.className = 'ch';
+      ch.textContent = it.ch === '\n' ? '↵' : it.ch;
+      const pct = document.createElement('span');
+      pct.className = 'pct';
+      pct.textContent = (it.p * 100).toFixed(1) + '%';
+      const cnt = document.createElement('span');
+      cnt.className = 'cnt';
+      cnt.textContent = '語料裡出現 ' + it.count + ' 次';
+      li.appendChild(bar); li.appendChild(ch); li.appendChild(pct); li.appendChild(cnt);
+      els.dist.appendChild(li);
+      const w = Math.max(0.02, it.p);
+      if (PK.reduced()) bar.style.transform = 'scaleX(' + w + ')';
+      else setTimeout(() => { bar.style.transform = 'scaleX(' + w + ')'; }, 16);
+    });
+    if (!top.length) {
+      els.distEmpty.hidden = false;
+      els.distEmpty.textContent = '這個上下文後面沒有任何字——換個開頭吧。';
+    } else {
+      els.distEmpty.hidden = true;
+    }
+
+    els.mBranch.textContent = items.length ? branching(items).toFixed(2) : '—';
+    els.mBackoff.textContent = dist.items.length
+      ? (dist.backoff === 0 ? '沒有回退' : '退了 ' + dist.backoff + ' 階（只看 ' + dist.used + ' 字）')
+      : '—';
+
+    if (justPicked && !PK.reduced()) {
+      els.dice.classList.add('roll');
+      setTimeout(() => els.dice.classList.remove('roll'), 200);
+    }
+  }
+
+  // ---- 三個現象 ----
+  const POPS = {
+    loop: {
+      tag: '現象一 · 復讀機',
+      title: '它卡住了',
+      body: '溫度趨近 0，模型每次都挑機率最高的那個字——沒有隨機性，就沒有出路：一旦走進一個迴圈，它會永遠繞下去。這就是 greedy decoding 的老毛病，真正的語言模型也會犯，所以實務上幾乎沒有人把溫度設成 0 來寫長文。'
+    },
+    chaos: {
+      tag: '現象二 · 胡言亂語',
+      title: '分布被攤平了',
+      body: '溫度很高時，機率分布被壓成接近均勻——本來只有 1% 機會的字，現在跟最佳答案幾乎一樣可能被抽中。創造力與胡說八道之間那條線，就是這根滑桿。'
+    },
+    memo: {
+      tag: '現象三 · 它在背書',
+      title: '這不是生成，是回憶',
+      body: 'n 一大，幾乎每個上下文在語料裡都只出現過一次——模型別無選擇，只能把原文一字不差地吐出來。這就是資料稀疏，也是「模型記住訓練資料」爭議的極簡版本：它不是在理解，它只是在背。'
+    }
+  };
+
+  function unlock(key, extra) {
+    if (found.indexOf(key) === -1) {
+      found.push(key);
+      store.set('found', found);
+    }
+    markFound();
+    const p = POPS[key];
+    els.popTag.textContent = p.tag;
+    els.popTitle.textContent = p.title;
+    els.popBody.textContent = extra ? extra + p.body : p.body;
+    els.pop.hidden = false;
+  }
+  function markFound() {
+    els.discList.querySelectorAll('li').forEach(li => {
+      const on = found.indexOf(li.dataset.key) !== -1;
+      li.classList.toggle('found', on);
+      li.classList.toggle('locked', !on);
+    });
+  }
+  els.popX.addEventListener('click', () => { els.pop.hidden = true; });
+
+  let popCool = 0;
+  function check() {
+    const now = Date.now();
+    if (now - popCool < 4000) return;
+    const g = Array.from(gen);
+    if (g.length < 16) return;
+
+    if (T() <= 0.05) {
+      const unit = findLoop(gen, 3);
+      if (unit) { popCool = now; unlock('loop', '它剛剛把「' + unit + '」連寫了三次以上。'); return; }
+    }
+    if (T() >= 1.55 && g.length >= 24) {
+      popCool = now;
+      unlock('chaos', '溫度 ' + T().toFixed(2) + '：現在連語料裡只出現過一次的字，都跟最佳解差不多可能被抽中。');
+      return;
+    }
+    if (N() >= 4 && g.length >= 20) {
+      const v = verbatimTail(full(), model.text, 18);
+      if (v) {
+        popCool = now;
+        unlock('memo', '它剛剛寫的最後 ' + v.len + ' 個字（「' + v.text.slice(0, 14) + '…」）一字不差地出現在語料裡。');
+      }
+    }
+  }
+
+  // ---- 自動生成 ----
+  function tick(dt, ts) {
+    if (ts - lastGen >= (PK.reduced() ? 260 : 110)) {
+      lastGen = ts;
+      step();
+      if (Array.from(gen).length >= 400) { stopAuto(); }
+    }
+  }
+  function startAuto() {
+    if (!model || auto) return;
+    auto = true;
+    els.autoBtn.setAttribute('aria-pressed', 'true');
+    els.autoText.textContent = '停下來';
+    lastGen = 0;
+    PK.tick(tick);
+  }
+  function stopAuto() {
+    auto = false;
+    els.autoBtn.setAttribute('aria-pressed', 'false');
+    els.autoText.textContent = '連續生成';
+    PK.untick(tick);
+  }
+
+  // ---- 事件 ----
+  els.trainBtn.addEventListener('click', doTrain);
+  els.stepBtn.addEventListener('click', () => { stopAuto(); step(); });
+  els.autoBtn.addEventListener('click', () => (auto ? stopAuto() : startAuto()));
+  els.resetBtn.addEventListener('click', newSeed);
+
+  function syncLabels() {
+    els.nOut.textContent = N();
+    els.nCtx.textContent = Math.max(0, N() - 1);
+    els.kOut.textContent = K();
+    const t = T();
+    els.tOut.textContent = t.toFixed(2);
+    els.tNote.textContent = t <= 0.05 ? '幾乎不擲骰子（greedy）'
+      : t < 0.7 ? '保守' : t <= 1.2 ? '正常' : t < 1.55 ? '大膽' : '失控';
+    store.set('settings', { n: N(), t: T(), k: K() });
+  }
+  ['nRange', 'tRange', 'kRange'].forEach(id => {
+    els[id].addEventListener('input', () => { syncLabels(); if (model) render(); });
+  });
+
+  document.addEventListener('visibilitychange', () => { if (document.hidden) stopAuto(); });
+  PK.seen(els.dist, v => { if (!v) stopAuto(); }, '0px');
+  document.addEventListener('keydown', e => {
+    const tag = (e.target && e.target.tagName || '').toLowerCase();
+    if (tag === 'textarea' || tag === 'input' || tag === 'button') return;
+    if (e.key === 'Enter') { e.preventDefault(); step(); }
+    if (e.key === ' ') { e.preventDefault(); auto ? stopAuto() : startAuto(); }
+  });
+
+  // ---- 開機 ----
+  (function boot() {
+    const st = store.get('settings', null);
+    if (st) {
+      els.nRange.value = st.n != null ? st.n : 3;
+      els.tRange.value = st.t != null ? st.t : 0.8;
+      els.kRange.value = st.k != null ? st.k : 10;
+      ['nRange', 'tRange', 'kRange'].forEach(id => PK.range.paint(els[id]));
+    }
+    syncLabels();
+
+    const custom = store.get('custom', '');
+    const c = CORPORA.filter(x => x.id === corpusId)[0];
+    els.corpus.value = c ? c.text : (custom || CORPORA[2].text);
+    if (!c && !custom) corpusId = 'prose';
+    markChips();
+    markFound();
+    doTrain();
+  })();
+
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script>
 </body>
 </html>

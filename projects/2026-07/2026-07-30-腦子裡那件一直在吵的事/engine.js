@@ -116,10 +116,10 @@
   ];
 
   var DOT_COLORS = [
-    { key: 'blue', name: '藍色', hex: '#7fb2e0' },
-    { key: 'amber', name: '琥珀色', hex: '#e9a33f' },
-    { key: 'green', name: '青綠色', hex: '#6fb79a' },
-    { key: 'violet', name: '紫色', hex: '#a291d6' }
+    { key: 'blue', name: '藍色', hex: '#024470' },
+    { key: 'amber', name: '琥珀色', hex: PK.color('accent') },
+    { key: 'green', name: '青綠色', hex: '#00553a' },
+    { key: 'violet', name: '紫色', hex: '#513c81' }
   ];
 
   var ODD_SETS = [

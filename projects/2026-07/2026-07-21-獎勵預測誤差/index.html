@@ -1,104 +1,63 @@
 <!DOCTYPE html>
-<html lang="zh-Hant-TW">
+<html lang="zh-Hant-TW" data-skin="toy">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>訓練一隻狗 · 多巴胺與獎勵預測誤差</title>
+<script src="../../../assets/kit/kit.js" data-use="stage"></script>
 <style>
-:root{
-  --bg:#0a0910; --panel:#16121d; --ink:#efeafa; --dim:#b3a8c8; --faint:#685d80;
-  --burst:#ffce54; --dip:#5b8bff; --bell:#5ee0b0; --treat:#ff7ab0; --gold:#ffce54; --line:rgba(185,160,240,.12);
-  --serif:"Iowan Old Style","Noto Serif TC",Georgia,serif;
-  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans TC","PingFang TC",sans-serif;
-  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
-}
-*{box-sizing:border-box}
-html{scroll-behavior:smooth}@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.dog,.mood,.reveal{transition:none}.reveal{opacity:1;transform:none}}
-body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);line-height:1.8;-webkit-font-smoothing:antialiased;overflow-x:hidden}
-body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;background:radial-gradient(680px 380px at 50% -6%,rgba(255,206,84,.07),transparent 70%)}
-main{position:relative;z-index:1}
-.home{position:fixed;top:20px;left:22px;z-index:30;font-size:.78rem;letter-spacing:.05em;color:var(--faint);text-decoration:none;padding:6px 11px;border-radius:8px;background:rgba(10,9,16,.5);backdrop-filter:blur(6px);transition:color .25s,transform .25s}
-.home:hover{color:var(--ink);transform:translateX(-3px)}
-.home:focus-visible{outline:2px solid var(--burst);outline-offset:3px;color:var(--ink)}
-
-.wrap{max-width:660px;margin:0 auto;padding:88px 22px 10px;text-align:center}
-.tag{font-family:var(--mono);font-size:.72rem;letter-spacing:.22em;text-transform:uppercase;color:var(--gold);margin-bottom:12px}
-h1{font-family:var(--serif);font-size:clamp(2rem,6vw,3.1rem);margin:0 0 12px;line-height:1.14}
-.stand{font-size:1.06rem;color:var(--dim);margin:0 auto;max-width:26em}
-.stand em{color:var(--ink);font-style:normal}
-
-.pen{background:linear-gradient(180deg,var(--panel),#0d0a16);border:1px solid var(--line);border-radius:18px;padding:20px;margin-top:22px}
-.dog{font-size:3.2rem;line-height:1;transition:transform .18s,filter .2s;display:inline-block}
-.dog.happy{transform:scale(1.15) translateY(-6px);filter:drop-shadow(0 0 18px rgba(255,206,84,.7))}
-.dog.sad{transform:scale(.94);filter:grayscale(.4) brightness(.8)}
-.mood{min-height:2.4em;font-size:1.06rem;color:var(--dim);margin:6px 0 2px;transition:color .2s}
-.mood b{color:var(--ink)} .mood.happy b{color:var(--burst)} .mood.sad b{color:var(--dip)}
-.cnt{font-family:var(--mono);font-size:.78rem;color:var(--faint)}
-
-.scene{display:flex;justify-content:space-between;font-size:.76rem;color:var(--faint);margin:16px 4px 4px}
-.scene .bell{color:var(--bell)} .scene .treat{color:var(--treat)}
-.canvas-wrap{position:relative;width:100%;aspect-ratio:16/6;max-height:150px}
-.canvas-wrap canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
-@media (max-width:560px){.canvas-wrap{aspect-ratio:2/1}}
-#trace{position:absolute;inset:0;width:100%;height:100%;display:block}
-.caplabel{font-size:.72rem;color:var(--faint);text-align:center;margin-top:4px}
-
-.acts{display:flex;gap:9px;flex-wrap:wrap;justify-content:center;margin-top:16px}
-.btn{font-family:inherit;font-size:.92rem;font-weight:700;color:#0a0910;background:linear-gradient(135deg,#ffe08a,var(--burst));border:none;border-radius:12px;padding:12px 18px;cursor:pointer;transition:transform .18s,filter .2s;box-shadow:0 6px 18px rgba(255,206,84,.2)}
-.btn:hover{transform:translateY(-2px);filter:brightness(1.05)}.btn:active{transform:translateY(0) scale(.99)}
-.btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
-.btn.ghost{color:var(--ink);background:rgba(255,255,255,.04);border:1px solid var(--line);box-shadow:none;font-weight:600}
-
-.reveal{max-width:600px;margin:56px auto 0;padding:0 22px;opacity:0;transform:translateY(24px);transition:opacity .8s,transform .8s}
-.reveal.in{opacity:1;transform:none}
-.reveal p{font-size:1.04rem;color:var(--dim);margin:0 0 16px}.reveal p em{color:var(--ink);font-style:normal}
-.reveal .big{font-family:var(--serif);font-size:clamp(1.5rem,4.2vw,2.1rem);color:var(--ink);margin:0 0 16px;text-align:center}
-.coda{font-family:var(--serif);font-size:1.1rem;line-height:1.9;color:var(--dim);text-align:center;border-top:1px solid var(--line);padding-top:24px;margin-top:8px}.coda b{color:var(--ink)}
-footer{text-align:center;padding:36px 22px 60px;color:var(--faint);font-size:.78rem}footer .src{opacity:.8;margin-top:4px}
-.sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+:root{ --pk-bg:#ffcf8f; --pk-ink:#321a08; --pk-accent:#1f5a7a; --dip:#214cca; --bell:#005329; --treat:#8d004b; --pk-h1:clamp(48px,9vw,118px); }
+.pk-hero h1{ line-height:1.1; margin-bottom:.3em; }
+.pen{ text-align:center; margin:0; }
+.dog{ display:inline-block; font-size:clamp(84px,11vw,150px); line-height:1.15; transition:transform .18s,filter .2s; }
+.dog.happy{ transform:scale(1.12) translateY(-8px); }
+.dog.sad{ transform:scale(.92); filter:grayscale(.5) brightness(.85); }
+#mood{ min-height:3.6em; margin:0; } .mood.happy b{ color:var(--pk-accent); } .mood.sad b{ color:var(--dip); }
+.scene{ display:flex; justify-content:space-between; font-size:14px; margin:8px 0 4px; }
+#trace{ display:block; width:100%; height:150px; }
+.acts{ justify-content:center; margin-top:10px; }
 </style>
 </head>
 <body>
 
-<a class="home" href="../../../index.html">← 回首頁</a>
+<a class="pk-home" href="../../../index.html">← 回首頁</a>
 
 <main>
-<div class="wrap">
-  <div class="tag">神經科學 × 強化學習</div>
-  <h1>訓練一隻狗</h1>
-  <p class="stand">這是你的狗。搖鈴、給零食，看牠腦中那股「<em>驚喜</em>」——多巴胺——怎麼從零食，一路倒退，跑到那個預告零食的鈴聲上。多巴胺不是「快樂」，是「比預期更好」。</p>
-</div>
-
-<div class="wrap" style="padding-top:0">
-  <div class="pen">
-    <div class="dog" id="dog" aria-hidden="true">🐕</div>
-    <p class="mood" id="mood" aria-live="polite"><b>牠還不懂鈴聲的意思。</b>搖個鈴、給牠零食試試。</p>
-    <div class="cnt">已訓練 <span id="n">0</span> 次</div>
-
-    <div class="scene"><span class="bell">🔔 鈴響</span><span>時間 →</span><span class="treat" id="treatLab">🦴 零食</span></div>
-    <div class="canvas-wrap"><canvas id="trace" role="img" aria-label="狗的多巴胺放電：基準線之上是興奮、之下是失望。橫軸為一次試驗的時間，標出鈴響與零食時刻。"></canvas></div>
-    <p class="caplabel">牠腦中的多巴胺：<span style="color:var(--burst)">向上＝興奮（比預期更好）</span>　<span style="color:var(--dip)">向下＝失望（比預期更差）</span></p>
-
-    <div class="acts">
-      <button type="button" class="btn" id="one">🔔 搖鈴＋給零食</button>
-      <button type="button" class="btn ghost" id="ten">⏩ 一路訓練到牠學會</button>
-      <button type="button" class="btn ghost" id="omit">🔔 搖鈴…但不給</button>
-      <button type="button" class="btn ghost" id="reset">↺ 重新養一隻</button>
+<header class="pk-hero is-split">
+  <div class="pk-wrap">
+    <div>
+      <p class="pk-kicker">神經科學 × 強化學習</p>
+      <h1>訓練<br>一隻狗</h1>
+      <p class="pk-lede">這是你的狗。搖鈴、給零食，看牠腦中那股「<em>驚喜</em>」——多巴胺——怎麼從零食，一路倒退，跑到那個預告零食的鈴聲上。多巴胺不是「快樂」，是「比預期更好」。</p>
+    </div>
+    <div class="pk-panel pen">
+      <div class="dog" id="dog" aria-hidden="true">🐕</div>
+      <p class="mood" id="mood" aria-live="polite"><b>牠還不懂鈴聲的意思。</b>搖個鈴、給牠零食試試。</p>
+      <p class="pk-note">已訓練 <span class="pk-num" id="n">0</span> 次</p>
+      <div class="scene"><span style="color:var(--bell)">🔔 鈴響</span><span>時間 →</span><span style="color:var(--treat)">🦴 零食</span></div>
+      <canvas id="trace" role="img" aria-label="狗的多巴胺放電：基準線之上是興奮、之下是失望。橫軸為一次試驗的時間，標出鈴響與零食時刻。"></canvas>
+      <p class="pk-note">牠腦中的多巴胺：<span style="color:var(--pk-accent)">向上＝興奮（比預期更好）</span>　<span style="color:var(--dip)">向下＝失望（比預期更差）</span></p>
+      <div class="pk-row acts">
+        <button type="button" class="pk-btn" id="one">🔔 搖鈴＋給零食</button>
+        <button type="button" class="pk-btn is-ghost is-small" id="ten">⏩ 一路訓練到牠學會</button>
+        <button type="button" class="pk-btn is-ghost is-small" id="omit">🔔 搖鈴…但不給</button>
+        <button type="button" class="pk-btn is-ghost is-small" id="reset">↺ 重新養一隻</button>
+      </div>
     </div>
   </div>
-</div>
+</header>
 
-<section class="reveal" id="rev">
-  <p class="big">牠報告的，是「意外」</p>
+<section class="pk-wrap pk-beat rv" id="rev">
+  <h2>牠報告的，是「意外」</h2>
   <p>還沒學會時，零食是驚喜，多巴胺在<em>零食那一刻</em>大爆發。訓練幾次後，鈴聲能可靠預告零食，爆發就<em>一格格倒退到鈴聲上</em>；零食本身變得理所當然，反而沒反應了。而你剛剛搖鈴卻不給時，牠在該有零食的時刻<em>掉到基準線以下</em>——那是「比預期更差」的失望。</p>
   <p>Wolfram Schultz 記錄猴子的多巴胺神經元，看到的正是這三件事。更妙的是：這個訊號和電腦科學裡的<em>時序差分（TD）誤差</em>幾乎一模一樣——驅動 AlphaGo 學會下棋的那條數學，很可能也正在你的狗（和你）腦中，教牠什麼值得期待。</p>
-  <p class="coda">不是快樂，是「比想的更好」。<b>期待落空的那一下失望，也一樣寫在同一條訊號裡。</b></p>
+  <p class="pk-pull">不是快樂，是「比想的更好」。<b>期待落空的那一下失望，也一樣寫在同一條訊號裡。</b></p>
 </section>
 </main>
 
-<footer>
-  <p>牠愛的不是零食，是「有零食」這個驚喜。</p>
-  <p class="src">資料來源：Schultz, Dayan &amp; Montague《Science》(1997)、TD 學習</p>
+<footer class="pk-foot">
+  牠愛的不是零食，是「有零食」這個驚喜。<br>
+  資料來源：Schultz, Dayan &amp; Montague《Science》(1997)、TD 學習
 </footer>
 
 <script>
@@ -119,29 +78,25 @@ if(typeof module==='object'&&module.exports){ module.exports={tdTrial,train,argm
 
 /* ===== 瀏覽器端：養狗 ===== */
 if(typeof document!=='undefined')(function(){
-  var mR=window.matchMedia('(prefers-reduced-motion:reduce)'),reduced=mR.matches;
-  var cv=document.getElementById('trace'), ctx=cv.getContext('2d');
+  var $=PK.$;
   var P={ gamma:0.92, alpha:0.28, tCue:5, tReward:15, R:1, T:22 };
   var V=new Array(P.T).fill(0), delta=new Array(P.T).fill(0), trials=0, lastOmit=false;
-  var moodEl=document.getElementById('mood'), dogEl=document.getElementById('dog');
+  var moodEl=$('mood'), dogEl=$('dog');
 
-  var dpr=1,W=0,H=0;
-  function size(){ dpr=Math.min(2,window.devicePixelRatio||1); var w=Math.max(1,Math.round(cv.clientWidth*dpr)),h=Math.max(1,Math.round(cv.clientHeight*dpr)); if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h;} W=cv.width;H=cv.height; }
-  function xOf(t){ return W*0.06+(W*0.88)*(t/(P.T-1)); }
-  var baseY;
-  function draw(){
-    size(); ctx.clearRect(0,0,W,H); baseY=H*0.6;
-    ctx.strokeStyle='rgba(190,180,215,.3)';ctx.lineWidth=1*dpr;ctx.beginPath();ctx.moveTo(W*0.03,baseY);ctx.lineTo(W*0.97,baseY);ctx.stroke();
-    [[P.tCue,'🔔','#5ee0b0'],[P.tReward,lastOmit?'∅':'🦴',lastOmit?'#8a93a6':'#ff7ab0']].forEach(function(g){
-      var x=xOf(g[0]); ctx.strokeStyle=g[2]+'55';ctx.setLineDash([3,5]);ctx.beginPath();ctx.moveTo(x,H*0.08);ctx.lineTo(x,H*0.92);ctx.stroke();ctx.setLineDash([]);
-      ctx.fillStyle=g[2];ctx.font=(12*dpr)+'px sans-serif';ctx.textAlign='center';ctx.fillText(g[1],x,H*0.99); });
+  var view=PK.stage('trace',function(g,W,H){
+    function xOf(t){ return W*0.06+(W*0.88)*(t/(P.T-1)); }
+    var baseY=H*0.6, C=PK.color;
+    g.strokeStyle=C('ink',.35); g.beginPath(); g.moveTo(W*0.03,baseY); g.lineTo(W*0.97,baseY); g.stroke();
+    [[P.tCue,'🔔','bell'],[P.tReward,lastOmit?'∅':'🦴',lastOmit?'dim':'treat']].forEach(function(m){
+      var x=xOf(m[0]); g.strokeStyle=C(m[2],.4); g.setLineDash([3,5]); g.beginPath(); g.moveTo(x,H*0.08); g.lineTo(x,H*0.86); g.stroke(); g.setLineDash([]);
+      g.fillStyle=C(m[2]); g.font='14px sans-serif'; g.textAlign='center'; g.fillText(m[1],x,H-4); });
     var maxA=Math.max(0.3,P.R);
     for(var t=0;t<P.T;t++){ var d=delta[t]; if(Math.abs(d)<0.008)continue; var x=xOf(t),bw=Math.max(3,W*0.02),hgt=(d/maxA)*(H*0.42);
-      ctx.fillStyle= d>0?'rgba(255,206,84,0.92)':'rgba(91,139,255,0.9)'; if(d>0){ctx.shadowColor='rgba(255,206,84,.6)';ctx.shadowBlur=8*dpr;}
-      ctx.fillRect(x-bw/2,baseY-Math.max(0,hgt),bw,Math.abs(hgt)); ctx.shadowBlur=0; } }
+      g.fillStyle=C(d>0?'accent':'dip'); g.fillRect(x-bw/2,baseY-Math.max(0,hgt),bw,Math.abs(hgt)); }
+  });
 
   function react(omit){
-    lastOmit=omit;
+    lastOmit=omit; view.dirty(); $('n').textContent=trials;
     var atCue=delta[P.tCue], atRew=delta[P.tReward];
     var learned=atCue>0.15&&Math.abs(atRew)<0.15;
     dogEl.className='dog';
@@ -149,24 +104,18 @@ if(typeof document!=='undefined')(function(){
     else if(learned){ dogEl.className='dog happy'; moodEl.className='mood happy'; moodEl.innerHTML='<b>牠學會了！</b>鈴聲一響牠就興奮起來——零食反而變得理所當然、沒反應了。'; }
     else if(trials===0){ moodEl.className='mood'; moodEl.innerHTML='<b>牠還不懂鈴聲的意思。</b>搖個鈴、給牠零食試試。'; }
     else { dogEl.className='dog happy'; moodEl.className='mood happy'; moodEl.innerHTML='第 '+trials+' 次：牠的興奮正一格格從零食<b>倒退</b>往鈴聲靠近……再多練幾次。'; }
-    setTimeout(function(){ if(!moodEl.classList.contains('sad')) dogEl.classList.remove('happy'); }, reduced?0:700);
+    setTimeout(function(){ if(!moodEl.classList.contains('sad')) dogEl.classList.remove('happy'); }, PK.reduced()?0:700);
   }
-  function one(){ var omit=false; var r=tdTrial(V,P,omit); delta=r.delta; V=r.V; trials++; document.getElementById('n').textContent=trials; draw(); react(false); }
-  function batch(){ for(var i=0;i<80;i++){ var r=tdTrial(V,P,false); V=r.V; delta=r.delta; trials++; if(delta[P.tCue]>0.25&&Math.abs(delta[P.tReward])<0.05)break; } document.getElementById('n').textContent=trials; draw(); react(false); }
-  function omit(){ var r=tdTrial(V,P,true); delta=r.delta; /* 不更新 V（沒給就不學新的） */ trials++; document.getElementById('n').textContent=trials; draw(); react(true); }
-  function reset(){ V=new Array(P.T).fill(0); delta=new Array(P.T).fill(0); trials=0; lastOmit=false; document.getElementById('n').textContent=0; dogEl.className='dog'; draw(); react(false); }
+  function one(){ var r=tdTrial(V,P,false); delta=r.delta; V=r.V; trials++; react(false); }
+  function batch(){ for(var i=0;i<80;i++){ var r=tdTrial(V,P,false); V=r.V; delta=r.delta; trials++; if(delta[P.tCue]>0.25&&Math.abs(delta[P.tReward])<0.05)break; } react(false); }
+  function omit(){ var r=tdTrial(V,P,true); delta=r.delta; /* 不更新 V（沒給就不學新的） */ trials++; react(true); }
+  function reset(){ V=new Array(P.T).fill(0); delta=new Array(P.T).fill(0); trials=0; dogEl.className='dog'; react(false); }
 
-  document.getElementById('one').addEventListener('click',one);
-  document.getElementById('ten').addEventListener('click',batch);
-  document.getElementById('omit').addEventListener('click',omit);
-  document.getElementById('reset').addEventListener('click',reset);
-  window.addEventListener('resize',draw);
-  var onRM=function(e){reduced=e.matches;}; if(mR.addEventListener) mR.addEventListener('change',onRM); else if(mR.addListener) mR.addListener(onRM); /* 舊 Safari */
-  document.addEventListener('visibilitychange',function(){ if(!document.hidden) draw(); });
-  if(!('IntersectionObserver' in window)||reduced){ document.getElementById('rev').classList.add('in'); }
-  else { var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting)e.target.classList.add('in');});},{rootMargin:'0px 0px -12% 0px'});
-  io.observe(document.getElementById('rev')); }
-  (function(){ var r=tdTrial(V,P,false); delta=r.delta; draw(); })();
+  $('one').addEventListener('click',one);
+  $('ten').addEventListener('click',batch);
+  $('omit').addEventListener('click',omit);
+  $('reset').addEventListener('click',reset);
+  delta=tdTrial(V,P,false).delta;
 })();
 </script>
 </body>

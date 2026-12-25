@@ -4,242 +4,320 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>戳它一下 · 神經元的全有全無</title>
+<script src="../../../assets/kit/kit.js" data-use="hold plot range seg stage toast"></script>
 <style>
-:root{
-  --bg:#06080b; --ink:#eaf6f0; --dim:#8fa9a0; --faint:#54685f;
-  --volt:#54e6a0; --na:#ff8a6b; --k:#6bb8ff; --gold:#ffd166; --line:rgba(140,220,180,.13);
-  --serif:"Iowan Old Style","Noto Serif TC",Georgia,serif;
-  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans TC","PingFang TC",sans-serif;
-  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
-}
-*{box-sizing:border-box}
-html{scroll-behavior:smooth}@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
-body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);line-height:1.8;-webkit-font-smoothing:antialiased;overflow-x:hidden}
-.home{position:fixed;top:20px;left:22px;z-index:30;font-size:.78rem;letter-spacing:.05em;color:var(--faint);text-decoration:none;padding:6px 11px;border-radius:8px;background:rgba(8,12,14,.5);backdrop-filter:blur(6px);transition:color .25s,transform .25s}
-.home:hover{color:var(--ink);transform:translateX(-3px)}
-.home:focus-visible{outline:2px solid var(--volt);outline-offset:3px;color:var(--ink)}
+:root{ --pk-bg:#ffc78f; --pk-ink:#341506; --pk-accent:#8c1c4c; --spark:#fff4d2; --na:#a82412; --k:#1d4f93; --pk-h1:clamp(80px,8.4vw,124px); }
+main p{ font-size:clamp(17px,1.6vw,20px); } h2{ font-size:clamp(32px,5.4vw,66px); line-height:1.3; }
+em{ font-style:normal; font-weight:700; color:var(--pk-accent); }
 
-/* 舞台：滿版暗場，神經元在中央 */
-.scene{position:relative;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:80px 22px 40px;overflow:hidden}
-#field{position:absolute;inset:0;width:100%;height:100%;z-index:0}
-.scene>*{position:relative;z-index:1}
-.tag{font-family:var(--mono);font-size:.72rem;letter-spacing:.22em;text-transform:uppercase;color:var(--gold);margin-bottom:14px}
-h1{font-family:var(--serif);font-size:clamp(2.2rem,7vw,3.6rem);margin:0 0 12px;line-height:1.1}
-.narr{font-size:1.14rem;color:var(--dim);max-width:22em;min-height:2.6em;margin:0 auto;transition:color .2s}
-.narr b{color:var(--ink);font-weight:600}
-.narr.na b{color:var(--na)} .narr.hit b{color:var(--gold)}
-.vread{font-family:var(--mono);font-variant-numeric:tabular-nums;font-size:2.4rem;margin:14px 0 4px;color:var(--ink);letter-spacing:-.01em}
-.vread small{font-size:.9rem;color:var(--faint)}
+/* 第一屏：神經元鋪滿，字壓在左邊；手機上它在上、控制在下 */
+.pk-hero.is-full{ align-items:flex-start; padding-top:352px; } #field{ cursor:pointer; }
+.pk-hero > .pk-wrap{ pointer-events:none; } .pk-hero > .pk-wrap > *{ pointer-events:auto; max-width:27rem; }
+.pk-hero > .pk-wrap > h1{ max-width:none; line-height:1.1; margin-bottom:.14em; } .pk-kicker{ margin-bottom:.4em; }
+#narr{ font-size:clamp(18px,1.9vw,23px); line-height:1.7; min-height:3.4em; margin:0; } #narr b{ color:var(--pk-accent); }
+#more{ visibility:hidden; margin-top:22px; } #more.on{ visibility:visible; } #more .pk-cue{ display:block; margin-top:.6em; }
 
-.controls{margin-top:22px;display:flex;flex-direction:column;align-items:center;gap:14px;width:100%;max-width:420px}
-.dial{width:100%;display:flex;align-items:center;gap:12px}
-.dial label{font-size:.82rem;color:var(--dim);white-space:nowrap}
-input[type=range]{-webkit-appearance:none;appearance:none;flex:1;height:6px;border-radius:99px;background:linear-gradient(90deg,#22302a,var(--volt));outline:none}
-input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:var(--volt);cursor:pointer;box-shadow:0 0 0 4px rgba(84,230,160,.18)}
-input[type=range]::-moz-range-thumb{width:22px;height:22px;border:none;border-radius:50%;background:var(--volt);cursor:pointer}
-.dial b{font-family:var(--mono);color:var(--ink);min-width:2.6em;text-align:right}
-.thr{font-size:.78rem;color:var(--faint)}
-.thr b{color:var(--gold)}
-.poke{font-family:inherit;font-size:1.05rem;font-weight:800;letter-spacing:.06em;color:#06120c;background:linear-gradient(135deg,#8ff0c2,var(--volt));border:none;border-radius:14px;padding:16px 40px;cursor:pointer;transition:transform .15s,filter .2s,box-shadow .2s;box-shadow:0 8px 26px rgba(84,230,160,.28)}
-.poke:hover{transform:translateY(-2px);filter:brightness(1.06)}.poke:active{transform:translateY(0) scale(.97)}
-.poke:focus-visible{outline:2px solid #fff;outline-offset:3px}
-.more{display:none;flex-direction:column;align-items:center;gap:10px;margin-top:8px}
-.more.show{display:flex;animation:fade .5s ease}
-@keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
-.tglbtn{font-family:inherit;font-size:.9rem;font-weight:600;color:var(--ink);background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:12px;padding:11px 18px;cursor:pointer;transition:border-color .2s,color .2s}
-.tglbtn[aria-pressed="true"]{color:#06120c;background:var(--gold);border-color:transparent}
-.tglbtn:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
-.rate{font-size:.82rem;color:var(--dim)}.rate b{font-family:var(--mono);color:var(--volt)}
+/* 一個尖峰攤開：三段斜線對齊下面三欄 */
+#wave{ display:block; width:100%; height:clamp(170px,24vw,290px); margin-top:2.4em; overflow:visible; }
+#wave path{ fill:none; stroke-width:11; stroke-linecap:round; vector-effect:non-scaling-stroke; stroke:var(--c); } .pk-cols > *{ border-color:var(--c,var(--pk-ink)); } .pk-cols h3{ color:var(--c); }
 
-.scroll-cue{margin-top:26px;font-size:.74rem;letter-spacing:.14em;color:var(--faint);opacity:0;transition:opacity .5s}
-.scroll-cue.show{opacity:.8}
+/* 第二幕：示波器 */
+.real{ --pk-bg:#33101f; --pk-ink:#ffe9d2; --pk-accent:#ffc78f; --pk-bd:color-mix(in oklab,#ffe9d2 40%,#33101f); }
+.scope{ position:sticky; top:0; z-index:5; background:var(--pk-bg); margin-inline:calc(var(--pk-gut)*-1); padding:12px var(--pk-gut) 10px; } #scope{ display:block; width:100%; height:clamp(230px,24vw,320px); }
+.reads{ display:flex; flex-wrap:wrap; justify-content:space-between; gap:0 22px; font-size:14px; font-variant-numeric:tabular-nums; } .reads b{ font-size:clamp(19px,2.6vw,32px); margin:0 .1em; }
+.pick label{ display:block; } .pick input{ width:18px; height:18px; margin-right:8px; vertical-align:-3px; accent-color:var(--pk-accent); }
+.chan{ display:block; margin-top:14px; font-size:15px; } .chan i{ transition:none; }
+#finds > *{ border-color:var(--pk-bd); } #finds > .on{ border-color:var(--pk-accent); } #finds h3{ color:inherit; margin-bottom:.2em; } #finds .on h3{ color:var(--pk-accent); } #finds p{ font-size:16px; line-height:1.75; }
+.eq{ font:600 clamp(15px,2vw,24px)/1.8 var(--pk-mono); overflow-x:auto; white-space:nowrap; margin:2.4em 0 .8em; }
+#fi canvas{ display:block; width:100%; height:clamp(260px,34vw,420px); }
 
-/* 揭曉：全有全無 */
-.reveal{max-width:560px;margin:0 auto;padding:60px 22px 0;opacity:0;transform:translateY(24px);transition:opacity .8s,transform .8s}
-.reveal.in{opacity:1;transform:none}
-.reveal h2{font-family:var(--serif);font-size:clamp(1.6rem,4.6vw,2.4rem);margin:0 0 14px;text-align:center}
-.reveal p{color:var(--dim);font-size:1.02rem;margin:0 0 14px}
-.reveal p em{color:var(--ink);font-style:normal}
-.phases{display:flex;gap:8px;margin:20px 0;flex-wrap:wrap;justify-content:center}
-.ph{flex:1;min-width:130px;border:1px solid var(--line);border-radius:12px;padding:14px;background:rgba(255,255,255,.02)}
-.ph .h{font-family:var(--mono);font-size:.7rem;letter-spacing:.06em;margin-bottom:6px}
-.ph.na .h{color:var(--na)} .ph.k .h{color:var(--k)} .ph.ref .h{color:var(--faint)}
-.ph p{font-size:.86rem;color:var(--dim);margin:0;line-height:1.7}
-.coda{font-family:var(--serif);font-size:1.1rem;line-height:1.9;color:var(--dim);text-align:center;border-top:1px solid var(--line);padding-top:24px;margin-top:12px}
-.coda b{color:var(--ink)}
-footer{text-align:center;padding:36px 22px 60px;color:var(--faint);font-size:.78rem}
-footer .src{opacity:.8;margin-top:4px}
-.sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+@media (min-width:860px){ .pk-hero.is-full{ align-items:center; padding-top:64px; } .pk-hero > .pk-wrap > *{ max-width:min(27rem,40vw); } .scope{ position:static; } }
 </style>
 </head>
 <body>
+<a class="pk-home" href="../../../index.html">← 回首頁</a>
 
-<a class="home" href="../../../index.html">← 回首頁</a>
-
-<section class="scene">
-  <canvas id="field" aria-hidden="true"></canvas>
-  <div class="tag">神經科學 · 全有全無</div>
-  <h1>戳它一下</h1>
-  <p class="narr" id="narr" aria-live="polite">這裡有一個神經元。它睡著了，靜靜停在 −70 毫伏。<b>戳戳看。</b></p>
-  <div class="vread"><span id="vnow">−70</span><small> mV</small></div>
-
-  <div class="controls">
-    <div class="dial">
-      <label for="amp">戳的力道</label>
-      <input id="amp" type="range" min="8" max="80" value="34" aria-label="刺激強度" aria-describedby="thr">
-      <b id="ampv">34</b>
-    </div>
-    <p class="thr" id="thr">閾值大約在 <b>30</b>。低於它，它只會抖一下。</p>
-    <button type="button" class="poke" id="poke">⚡ 戳它</button>
-
-    <div class="more" id="more">
-      <button type="button" class="tglbtn" id="train" aria-pressed="false">按住猛戳・看它連發</button>
-      <p class="rate">發放頻率 <b id="rate">0</b> Hz</p>
+<header class="pk-hero is-full">
+  <canvas class="pk-art" id="field" aria-hidden="true"></canvas>
+  <div class="pk-wrap">
+    <p class="pk-kicker">神經科學 · 全有全無</p>
+    <h1>戳它一下</h1>
+    <p id="narr" aria-live="polite">這裡有一個神經元。它睡著了，靜靜停在 −70 毫伏。<b>戳戳看。</b></p>
+    <label class="pk-range">戳的力道 <output></output><input id="amp" type="range" min="8" max="80" value="34" aria-describedby="thr"></label>
+    <p class="pk-note" id="thr">閾值大約在 <b>30</b>。低於它，它只會抖一下。</p>
+    <button class="pk-btn" type="button" id="poke">⚡ 戳它</button>
+    <div id="more">
+      <div class="pk-row"><button class="pk-btn pk-hold" type="button" id="train">按住猛戳・看它連發</button><span>發放頻率 <b class="pk-num" id="rate">0</b> Hz</span></div>
+      <button class="pk-hold-alt" type="button" id="alt">改成按一下切換</button>
+      <a class="pk-cue" href="#why">↓ 它到底發生了什麼事</a>
     </div>
   </div>
-  <div class="scroll-cue" id="cue">↓ 它到底發生了什麼事</div>
-</section>
+</header>
 
-<section class="reveal" id="rev">
-  <h2>它只有兩種答案：沒有，或全部</h2>
-  <p>你大概試過了：戳得不夠，什麼都不發生；一旦跨過那條線，尖峰<em>整個</em>引爆到約 +40 mV。而且——你<em>推得再用力，那一下也不會更大</em>。這就是「全有全無律」。強度的資訊不藏在尖峰多高，而藏在它<em>發得多密</em>。</p>
-  <div class="phases">
-    <div class="ph na"><div class="h">上衝</div><p>跨過閾值，鈉閘門大開、Na⁺ 灌入，電位飆到 +40。</p></div>
-    <div class="ph k"><div class="h">下墜</div><p>鉀閘門接手、K⁺ 外流，把電位拉回、還過衝到 −80。</p></div>
-    <div class="ph ref"><div class="h">喘一下</div><p>剛放完電的不反應期，讓它沒法無限快連發。</p></div>
+<main>
+<section class="pk-wrap is-wide pk-beat" id="why">
+  <h2 class="rv">它只有兩種答案：沒有，或全部</h2>
+  <p class="rv">你大概試過了：戳得不夠，什麼都不發生；一旦跨過那條線，尖峰<em>整個</em>引爆到約 +40 mV。而且——你<em>推得再用力，那一下也不會更大</em>。這就是「全有全無律」。強度的資訊不藏在尖峰多高，而藏在它<em>發得多密</em>。</p>
+  <svg id="wave" viewBox="0 0 600 260" preserveAspectRatio="none" aria-hidden="true"><path style="--c:var(--pk-dim)" d="M400 250L600 230"/><path style="--c:var(--k)" d="M200 10L400 250"/><path style="--c:var(--na)" d="M0 200L200 10"/></svg>
+  <div class="pk-cols">
+    <div style="--c:var(--na)"><h3>上衝</h3><p>跨過閾值，鈉閘門大開、Na⁺ 灌入，電位飆到 +40。</p></div>
+    <div style="--c:var(--k)"><h3>下墜</h3><p>鉀閘門接手、K⁺ 外流，把電位拉回、還過衝到 −80。</p></div>
+    <div style="--c:var(--pk-dim)"><h3>喘一下</h3><p>剛放完電的不反應期，讓它沒法無限快連發。</p></div>
   </div>
-  <p class="coda">你腦中每一個念頭、每一次心跳的指令，都由這種一毫秒的「砰」大量拼成。而你剛剛親手做的，正是 Hodgkin 與 Huxley 在 <b>1952 年</b>做、後來拿下諾貝爾獎的那個實驗。</p>
+  <button class="pk-btn" type="button" id="swap" disabled>先回去戳到它放電</button>
 </section>
 
-<footer>
-  <p>要嘛不放電，要嘛全力放。</p>
-  <p class="src">資料來源：Hodgkin &amp; Huxley 1952、NobelPrize.org</p>
+<section class="pk-band pk-theme real" id="real" hidden>
+  <div class="pk-wrap is-wide">
+    <h2>換成真的</h2>
+    <p>這一顆不是動畫，是<em>方程式</em>。畫面上的每一條線，都由 1952 年 Hodgkin 與 Huxley 寫下的四條微分方程，在你的瀏覽器裡以 0.01 毫秒為步長即時積分出來。一樣，戳它。</p>
+    <div>
+      <div class="scope">
+        <canvas id="scope" role="img" aria-label="膜電位隨時間變化的示波器畫面；數值同步顯示在下方"></canvas>
+        <div class="reads"><span>膜電位 <b id="rV">-65.0</b> mV</span><span>電流 <b id="rI">0.0</b> µA/cm²</span><span>放電 <b id="rHz">0</b> Hz</span><span>尖峰 <b id="rN">0</b></span></div>
+      </div>
+      <div class="pk-cols">
+        <div>
+          <h3>電極</h3>
+          <label class="pk-range">刺激強度 <output data-unit=" µA/cm²"></output><input type="range" id="zapA" min="1" max="40" value="10"></label>
+          <button class="pk-btn" type="button" id="zap">⚡ 電它一下（1 ms 脈衝）</button>
+          <label class="pk-range">雙脈衝間隔 <output data-unit=" ms"></output><input type="range" id="gap" min="2" max="30" value="6"></label>
+          <button class="pk-btn is-ghost" type="button" id="double">雙脈衝（測不反應期）</button>
+        </div>
+        <div>
+          <h3>持續注入電流</h3>
+          <label class="pk-range">強度 <output data-unit=" µA/cm²"></output><input type="range" id="hold" min="0" max="25" step="0.5" value="0"></label>
+          <p>把電流慢慢調大——在某一點之前，什麼都不會發生；越過那一點，它會<em>停不下來</em>。</p>
+          <div class="pk-row"><button class="pk-btn" type="button" id="sweep">掃出 f–I 曲線</button><button class="pk-btn is-ghost" type="button" id="reset">重置</button></div>
+        </div>
+        <div class="pick">
+          <h3>顯示</h3>
+          <div class="pk-seg" role="group" aria-label="時間倍率" id="speed"><button type="button" value="0" aria-pressed="false">0.25×</button><button type="button" value="1" aria-pressed="true">1×</button><button type="button" value="2" aria-pressed="false">2×</button><button type="button" value="3" aria-pressed="false">4×</button></div>
+          <span class="chan">Na⁺ 通道（m³h）<span class="pk-meter"><i id="mNa" style="--c:#ff8a6b"></i></span></span>
+          <span class="chan">K⁺ 通道（n⁴）<span class="pk-meter"><i id="mK" style="--c:#8fbcff"></i></span></span>
+          <label class="chan"><input type="checkbox" id="showCur" checked>顯示離子電流（Na⁺／K⁺）</label>
+          <label><input type="checkbox" id="showGate">顯示閘門變數 m、h、n</label>
+        </div>
+      </div>
+    </div>
+    <h2 class="pk-beat">你發現了什麼</h2>
+    <p>下面四個現象都藏在同一組方程裡。動手玩，它們會自己跳出來。</p>
+    <div class="pk-cols" id="finds"></div>
+    <p class="eq">C dV/dt = I − g<sub>Na</sub>·m³h·(V−E<sub>Na</sub>) − g<sub>K</sub>·n⁴·(V−E<sub>K</sub>) − g<sub>L</sub>·(V−E<sub>L</sub>)</p>
+    <p>Na⁺ 通道有兩道閘門：<b>m 開得快、h 關得慢</b>。爆衝是 m 衝開的，剎車是 h 關掉＋K⁺（n）打開的——不反應期就是 h 還沒回復的那段空窗。他們的實驗對象是魷魚的巨大軸突，直徑約 0.5 mm，粗到可以把電極直接插進去；這組參數的靜止電位約 −65 mV。</p>
+  </div>
+</section>
+
+<section class="pk-wrap is-wide pk-beat" id="fi" hidden>
+  <h2>f–I 曲線：神經元怎麼「說」強度</h2>
+  <canvas id="fiChart" role="img" aria-label="放電頻率隨注入電流變化的曲線"></canvas>
+  <div class="pk-cols">
+    <p>尖峰的高度不會因為刺激變強而變高。那神經元怎麼告訴大腦「這很痛」和「這有點痛」的差別？——<em>用頻率</em>。這就是頻率編碼（rate coding）。</p>
+    <p>注意曲線的左端：頻率<em>不是從 0 慢慢爬上來</em>，而是在某個電流值突然從「不放電」跳到「每秒約 50 次」。它沒有「很慢地放電」這個檔位。</p>
+  </div>
+</section>
+
+<section class="pk-wrap is-wide pk-beat">
+  <p class="pk-pull rv">你腦中每一個念頭、每一次心跳的指令，都由這種一毫秒的「砰」大量拼成。而你剛剛親手做的，正是 Hodgkin 與 Huxley 在 <em class="pk-nb">1952 年</em>做、後來拿下諾貝爾獎的那個實驗。</p>
+</section>
+</main>
+
+<footer class="pk-foot">
+  要嘛不放電，要嘛全力放。<br>
+  資料來源：Hodgkin &amp; Huxley 1952、NobelPrize.org
 </footer>
 
 <script>
-"use strict";
-/* ===== 模型（純函式，供 node 斷言） ===== */
-var VREST=-70, VTH=-55, VPEAK=40, VHYPER=-80, R=0.5, TAU=8;
-var ITH=(VTH-VREST)/R;
-var SPIKE_DUR=4.2;
-function steadyV(I){ return VREST + R*I; }
-function willFire(I){ return I >= ITH; }
-function spikeV(u){
-  if(u<=0) return VTH;
-  if(u<0.35) return VTH + (VPEAK-VTH)*(u/0.35);
-  if(u<1.3)  return VPEAK + (VHYPER-VPEAK)*((u-0.35)/0.95);
-  if(u<SPIKE_DUR) return VHYPER + (VREST-VHYPER)*((u-1.3)/(SPIKE_DUR-1.3));
-  return VREST;
+'use strict';
+const $ = PK.$, el = PK.el;
+
+/* ══ 第一幕：簡化模型。閾下是漏電的電容，跨過閾值就播一段固定波形 ══ */
+const VREST = -70, VTH = -55, VPEAK = 40, VHYPER = -80, RES = .5, TAU = 8, SPIKE = 4.2, ITH = (VTH - VREST) / RES;
+function spikeV(u) {
+  return u < .35 ? VTH + (VPEAK - VTH) * u / .35 : u < 1.3 ? VPEAK + (VHYPER - VPEAK) * (u - .35) / .95 : VHYPER + (VREST - VHYPER) * (u - 1.3) / (SPIKE - 1.3);
 }
-function spikePeak(){ return VPEAK; }
-function firingRate(I){
-  if(I<=ITH) return 0;
-  var steady=steadyV(I);
-  if(steady<=VTH) return 0;
-  var climb=-TAU*Math.log((steady-VTH)/(steady-VREST));
-  var period=climb+SPIKE_DUR;
-  return 1000/period;
+function firingRate(I) {                          /* 週期＝爬到閾值的時間＋一個尖峰 */
+  const top = VREST + RES * I;
+  return top <= VTH ? 0 : 1000 / (SPIKE - TAU * Math.log((top - VTH) / (top - VREST)));
 }
-if(typeof module==='object'&&module.exports){
-  module.exports={VREST,VTH,VPEAK,VHYPER,ITH,SPIKE_DUR,steadyV,willFire,spikeV,spikePeak,firingRate};
+/* 長一顆神經元：從胞體往外分岔；d＝離胞體多遠，訊號照這個順序傳出去 */
+const limbs = [], rnd = PK.rng(5);
+function grow(x, y, a, d, left, thin) {
+  if (left <= 0) return;
+  const L = .1, b = a + (rnd() - .5) * .5, X = x + Math.cos(b) * L, Y = y + Math.sin(b) * L;
+  limbs.push([x, y, X, Y, (.4 * Math.exp(-d * 2.6) + .075) * thin * Math.min(1, .35 + left * 1.6), d]);
+  const fork = d > .3 && rnd() < .17;
+  if (fork) grow(X, Y, b + (rnd() < .5 ? -1 : 1) * (.5 + rnd() * .4), d + L, left * (.6 + rnd() * .3), thin * .8);
+  grow(X, Y, b, d + L, left - L, thin * (fork ? .9 : 1));
 }
+for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283 + rnd() * .3; grow(Math.cos(a) * .8, Math.sin(a) * .8, a, 0, 1.15 + .7 * Math.max(0, Math.cos(a)), 1); }
 
-/* ===== 瀏覽器端：暗場 + 神經元反應 + 反應式旁白 ===== */
-if(typeof document!=='undefined')(function(){
-  var mR=window.matchMedia('(prefers-reduced-motion:reduce)'),reduced=mR.matches;
-  var cv=document.getElementById('field'), ctx=cv.getContext('2d');
-  var ampEl=document.getElementById('amp'), ampv=document.getElementById('ampv');
-  var narr=document.getElementById('narr'), vnow=document.getElementById('vnow'), rateEl=document.getElementById('rate');
-
-  var V=VREST, spiking=false, spikeT=0, tSince=999, dt=0.05;
-  var injectI=0, injLeft=0, oneShot=false, training=false, firedOnce=false, flareT=0;
-  var raf=0, last=0;
-
-  /* 保養 2026-10-13：旁白只在內容改變時才寫入，避免 aria-live 每幀重播 */
-  function setNarr(cls,html){ if(narr.className===cls && narr.innerHTML===html) return; narr.className=cls; narr.innerHTML=html; }
-
-  var dpr=1,W=0,H=0;
-  function size(){ dpr=Math.min(2,window.devicePixelRatio||1);
-    var w=Math.max(1,Math.round(cv.clientWidth*dpr)),h=Math.max(1,Math.round(cv.clientHeight*dpr));
-    if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h;} W=cv.width;H=cv.height; }
-
-  function step(){
-    var I=(training?+ampEl.value:0)+(injLeft>0?injectI:0);
-    if(injLeft>0) injLeft-=dt;
-    if(spiking){ spikeT+=dt; V=spikeV(spikeT); if(spikeT>=SPIKE_DUR){ spiking=false; V=VREST; tSince=0; } }
-    else { V += dt*(-(V-VREST)+R*I)/TAU; tSince+=dt;
-      if(V>=VTH && tSince>=SPIKE_DUR){ spiking=true; spikeT=0; flareT=1; if(oneShot){injLeft=0;oneShot=false;} onFire(); } }
+let V = VREST, spiking = false, u = 0, tired = 999, inject = 0, left = 0, train = false, since = 9;
+const narr = (html) => { if (narr.now !== html) $('narr').innerHTML = narr.now = html; };
+const field = PK.stage('field', (g, w, h, t) => {
+  const wide = w > 859, R = wide ? Math.min(w * .15, h * .24, 230) : 84, calm = PK.reduced();
+  const up = spiking ? 0 : PK.clamp((V - VREST) / (VTH - VREST), 0, 1), lit = PK.clamp(1 - since / .45, 0, 1), body = R * (1 + up * .07 + lit * .2 + (calm ? 0 : Math.sin(t * 1.5) * .014));
+  const jolt = calm ? 0 : up * R * .03, C = PK.color;
+  g.translate((wide ? w * .735 : w / 2) + Math.sin(t * 61) * jolt, (wide ? Math.min(h, innerHeight) / 2 : 190) + Math.cos(t * 73) * jolt);
+  g.lineCap = 'round';
+  if (lit && !calm) { g.strokeStyle = C('spark'); g.lineWidth = R * .16 * lit; g.beginPath(); g.arc(0, 0, R * (1.1 + (1 - lit) * 2.6), 0, 7); g.stroke(); }
+  for (const [x, y, X, Y, wd, d] of limbs) {
+    const hot = !calm && Math.abs(d - since * 4) < .28;
+    g.strokeStyle = C(hot ? 'spark' : 'accent'); g.lineWidth = wd * R * (hot ? 1.7 : 1);
+    g.beginPath(); g.moveTo(x * R, y * R); g.lineTo(X * R, Y * R); g.stroke();
   }
-  function onFire(){
-    if(!firedOnce){ firedOnce=true; document.getElementById('more').classList.add('show'); document.getElementById('cue').classList.add('show'); }
-    setNarr('narr hit','<b>砰！</b>看到沒有——它整個炸上去。你再用力，那一下也不會更大。');
-  }
+  g.fillStyle = C(lit > .15 ? 'spark' : 'accent'); g.beginPath(); g.arc(0, 0, body, 0, 7); g.fill();
+  if (up) { g.globalAlpha = up * .4; g.fillStyle = C('na'); g.beginPath(); g.arc(0, 0, body, 0, 7); g.fill(); g.globalAlpha = 1; }
+  g.fillStyle = C(lit > .15 ? 'accent' : 'spark'); g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = `700 ${R * .66}px ${getComputedStyle(document.body).getPropertyValue('--pk-serif')}`; g.fillText((V < 0 ? '−' : '+') + Math.abs(Math.round(V)), 0, -R * .04);
+  g.font = `600 ${R * .17}px sans-serif`; g.fillText('mV', 0, R * .46);
+}, { animate: true });
 
-  var cx,cy,pulse=0;
-  function draw(){
-    size(); ctx.clearRect(0,0,W,H); cx=W/2; cy=H*0.42; pulse+=0.04;
-    var excite=Math.max(0,Math.min(1,(V-VREST)/(VTH-VREST)));  /* 0..1 接近閾值 */
-    var fire=spiking?Math.max(0,1-spikeT/1.4):0;
-    flareT*=0.9;
-    /* 樹突（幾條線） */
-    var arms=7, baseR=Math.min(W,H)*0.09;
-    ctx.lineCap='round';
-    for(var a=0;a<arms;a++){
-      var ang=a/arms*Math.PI*2 + Math.sin(pulse*0.3+a)*0.06;
-      var len=baseR*(2.1+0.5*Math.sin(pulse+a));
-      ctx.strokeStyle='rgba('+Math.round(90+excite*120+fire*120)+','+Math.round(180+fire*60)+','+Math.round(150-excite*30)+','+(0.10+excite*0.25+fire*0.5).toFixed(3)+')';
-      ctx.lineWidth=(1.4+fire*2)*dpr;
-      ctx.beginPath(); ctx.moveTo(cx,cy);
-      ctx.lineTo(cx+Math.cos(ang)*len, cy+Math.sin(ang)*len); ctx.stroke();
+const DT0 = .05;
+function step() {
+  if (left > 0) left -= DT0;
+  if (spiking) { u += DT0; V = spikeV(u); if (u >= SPIKE) { spiking = false; V = VREST; tired = 0; } return; }
+  V += DT0 * (VREST - V + RES * (train ? amp : left > 0 ? inject : 0)) / TAU; tired += DT0;
+  if (V < VTH || tired < SPIKE) return;
+  spiking = true; u = left = since = 0;           /* 戳一下只換一個尖峰 */
+  $('more').classList.add('on'); $('swap').disabled = false; $('swap').textContent = '換成真的 ↓';
+  narr(train ? '一發接一發——電流越強<b>發得越密</b>，但它得喘（不反應期）。' : '<b>砰！</b>看到沒有——它整個炸上去。你再用力，那一下也不會更大。');
+}
+function live(dt) {                               /* 一秒走 30 毫秒，看得到它爬；單發的尖峰再放慢 */
+  since += dt;
+  for (let i = Math.ceil(dt * (spiking && !train ? 8 : 30) / DT0); i > 0; i--) step();
+  if (!spiking && V > VREST + 2 && !train) narr(left > 0 ? '它在<b>抖</b>……電位在爬，但還沒到那條線。' : since > 1 ? '只是<b>抖了一下</b>——不夠。把力道往上推，越過那條線。' : narr.now);
+  if (!train && !spiking && left <= 0 && V < VREST + .4 && since > .6) { V = VREST; PK.untick(live); }
+  field.dirty();
+}
+let amp = 34;
+PK.range('amp', v => { amp = v; if (train) $('rate').textContent = Math.round(firingRate(v)); });
+const poke = () => { inject = amp; left = 24; PK.tick(live); };
+$('poke').onclick = $('field').onclick = poke;
+PK.hold($('train'), on => {
+  train = on; $('train').textContent = on ? '放開・讓它休息' : '按住猛戳・看它連發';
+  $('rate').textContent = on ? Math.round(firingRate(amp)) : 0;
+  PK.tick(live);
+}, { alt: $('alt') });
+$('swap').onclick = () => { PK.open('real'); if (PK.reduced()) leap(); };
+
+/* ══ 第二幕：Hodgkin–Huxley，1952 年原始參數 ══ */
+const LS = 'neuron.', store = PK.store(LS);
+const C = 1, gNa = 120, gK = 36, gL = .3, ENa = 50, EK = -77, EL = -54.387, DT = .01;
+const safe = (num, den) => Math.abs(den) < 1e-7 ? num / 1e-7 : num / den;
+const aM = V => safe(.1 * (V + 40), 1 - Math.exp(-(V + 40) / 10)), bM = V => 4 * Math.exp(-(V + 65) / 18);
+const aH = V => .07 * Math.exp(-(V + 65) / 20), bH = V => 1 / (1 + Math.exp(-(V + 35) / 10));
+const aN = V => safe(.01 * (V + 55), 1 - Math.exp(-(V + 55) / 10)), bN = V => .125 * Math.exp(-(V + 65) / 80);
+const inf = (a, b) => a / (a + b), rest = () => ({ V: -65, m: inf(aM(-65), bM(-65)), h: inf(aH(-65), bH(-65)), n: inf(aN(-65), bN(-65)) });
+function euler(st, I) {
+  const { V, m, h, n } = st, iNa = gNa * m * m * m * h * (V - ENa), iK = gK * n * n * n * n * (V - EK);
+  st.V = V + DT * (I - iNa - iK - gL * (V - EL)) / C;
+  st.m = m + DT * (aM(V) * (1 - m) - bM(V) * m);
+  st.h = h + DT * (aH(V) * (1 - h) - bH(V) * h);
+  st.n = n + DT * (aN(V) * (1 - n) - bN(V) * n);
+  return { iNa, iK };
+}
+
+const FINDS = [
+  ['sub', '閾下什麼都沒有', '弱刺激只讓膜電位鼓一下就回去——世界上沒有「一點點的動作電位」。'],
+  ['allornone', '全有全無', '刺激加倍，尖峰高度幾乎不變（約 +37 mV vs +42 mV）。它不是類比訊號，是數位的 1。'],
+  ['refract', '不反應期', '第二個脈衝來得太快，神經元完全不理你——h 閘門還沒回復。'],
+  ['rate', '頻率編碼', '電流越大，放電越快。強度不寫在高度裡，寫在頻率裡。']
+];
+const found = store.get('found', {});
+const list = () => $('finds').replaceChildren(...FINDS.map(([id, t, d]) => el('div' + (found[id] ? '.on' : ''), null, el('h3', null, t), el('p', null, found[id] ? d : '尚未發現'))));
+function unlock(id) {
+  if (found[id]) return;
+  found[id] = true; store.set('found', found); list();
+  PK.toast('你發現了：' + FINDS.find(f => f[0] === id)[1]);
+}
+
+const WIN = 60, SPEEDS = [.25, 1, 2, 4], P = Object.assign({ amp: 10, hold: 0, gap: 6, speed: 1, cur: true, gate: false }, store.get('prefs', {}));
+let s, t, acc, buf, pulses, spikes, total, above, peak, peaks, checks, lastAmp = 0;
+const rates = {}, save = () => store.set('prefs', P);
+function reset() { s = rest(); t = acc = total = 0; buf = []; pulses = []; spikes = []; peaks = []; checks = []; above = false; peak = null; }
+const pulseAt = x => pulses.reduce((a, p) => a + (x >= p.t0 && x < p.t0 + 1 ? p.a : 0), 0);
+const later = (at, run) => { checks.push({ at, run }); checks.sort((a, b) => a.at - b.at); };
+
+function advance(ms) {
+  for (let i = Math.max(1, Math.round(ms / DT)); i > 0; i--) {
+    const I = P.hold + pulseAt(t), { iNa, iK } = euler(s, I), up = s.V > -20;
+    t += DT; acc += DT;
+    if (up && !above) { total++; spikes.push(t); peak = { a: lastAmp, v: s.V }; }
+    if (peak) peak.v = Math.max(peak.v, s.V);
+    if (peak && !up) {                            /* 兩次刺激差 1.8 倍以上、尖峰高度卻差不到 6 mV → 全有全無 */
+      if (peak.a && peaks.some(p => Math.max(p.a, peak.a) >= 1.8 * Math.min(p.a, peak.a) && Math.abs(p.v - peak.v) < 6)) unlock('allornone');
+      if (peak.a) peaks.push(peak);
+      peak = null;
     }
-    /* 放電衝擊波 */
-    if(flareT>0.02){ ctx.strokeStyle='rgba(255,209,102,'+(flareT*0.5).toFixed(3)+')'; ctx.lineWidth=2*dpr;
-      ctx.beginPath(); ctx.arc(cx,cy,baseR*(1.5+(1-flareT)*5),0,7); ctx.stroke(); }
-    /* 胞體 */
-    var r=baseR*(1+excite*0.12+fire*0.5);
-    var glow=ctx.createRadialGradient(cx,cy,0,cx,cy,r*2.4);
-    var gc = fire>0.05? '255,209,102' : (excite>0.05? '255,150,120' : '84,230,160');
-    glow.addColorStop(0,'rgba('+gc+','+(0.5+fire*0.4).toFixed(3)+')');
-    glow.addColorStop(1,'rgba('+gc+',0)');
-    ctx.fillStyle=glow; ctx.beginPath(); ctx.arc(cx,cy,r*2.4,0,7); ctx.fill();
-    ctx.fillStyle='rgba(10,18,15,.9)'; ctx.beginPath(); ctx.arc(cx,cy,r,0,7); ctx.fill();
-    ctx.strokeStyle='rgba('+gc+','+(0.6+fire*0.4).toFixed(3)+')'; ctx.lineWidth=(1.6+fire*2.5)*dpr; ctx.stroke();
+    above = up;
+    if (acc >= .1) { acc = 0; buf.push({ t, V: s.V, iNa, iK, m: s.m, h: s.h, n: s.n, I }); if (buf.length > WIN * 10) buf.shift(); }
+    while (checks.length && t >= checks[0].at) checks.shift().run();
   }
+  spikes = spikes.filter(x => x > t - 70); pulses = pulses.filter(p => p.t0 > t - 70);
+  const hz = spikes.length > 1 ? Math.round(1000 * (spikes.length - 1) / (spikes[spikes.length - 1] - spikes[0])) : 0;
+  $('rV').textContent = s.V.toFixed(1); $('rI').textContent = (P.hold + pulseAt(t)).toFixed(1); $('rHz').textContent = hz; $('rN').textContent = total;
+  $('mNa').style.setProperty('--v', s.m ** 3 * s.h); $('mK').style.setProperty('--v', s.n ** 4);
+  if (hz && P.hold) { rates[P.hold] = hz; const r = Object.values(rates); if (Math.max(...r) - Math.min(...r) >= 8) unlock('rate'); }
+}
+/* 深底上的畫布：顏色直接給，不走頁面主題 */
+const INK = '#ffe9d2', NA = '#ff8a6b', KA = '#8fbcff', H = '#ffd35e';
+const scope = PK.stage('scope', (g, w, h, _, dt) => {
+  if (dt) advance(dt * 60 * SPEEDS[P.speed]);     /* 1×：每秒推進 60 毫秒 */
+  const L = 38, B = h - 26, X = ms => L + ms / WIN * (w - L - 4), Y = v => 8 + (55 - v) / 150 * (B - 8), ink = a => PK.color(INK, a);
+  const t0 = buf.length ? buf[0].t : 0, line = (y, c, lw) => { g.strokeStyle = c; g.lineWidth = lw; g.beginPath(); buf.forEach(p => g.lineTo(X(p.t - t0), PK.clamp(y(p), 8, B))); g.stroke(); };
+  const text = (s, x, y, c) => { g.fillStyle = c; g.fillText(s, x, y); };
+  g.font = '600 12px sans-serif'; g.lineWidth = 1; g.strokeStyle = ink(.14);
+  for (let v = -80; v <= 40; v += 40) { g.strokeRect(L, Y(v), w - L - 4, 0); g.textAlign = 'right'; text(v, L - 7, Y(v) + 4, ink(.75)); }
+  g.textAlign = 'center';
+  for (let ms = 0; ms <= WIN; ms += w < 600 ? 20 : 10) { g.strokeRect(X(ms), 8, 0, B - 8); text(ms, X(ms) - (ms === WIN ? 8 : 0), h - 8, ink(.75)); }
+  g.textAlign = 'right'; text('毫秒', X(WIN) - 22, h - 8, ink(.75));
+  g.setLineDash([5, 6]); g.strokeStyle = ink(.5); g.strokeRect(L, Y(-55), w - L - 4, 0); g.setLineDash([]);
+  text('約略閾值 −55 mV', w - 8, Y(-55) - 6, ink(.85));
+  if (buf.length < 2) return;
+  buf.forEach(p => { if (p.I > .01) { g.fillStyle = PK.color(H); g.fillRect(X(p.t - t0), 8, 2, 9); } });
+  g.lineJoin = 'round'; g.textAlign = 'left';
+  if (P.cur) { line(p => Y(-78) + p.iNa / 34, NA, 1.8); line(p => Y(-78) + p.iK / 34, KA, 1.8); text(w < 600 ? '離子電流：Na⁺ 紅、K⁺ 藍' : '離子電流：Na⁺（紅，往上＝內流）／K⁺（藍，往下＝外流）', L + 8, B - 6, ink(.85)); }
+  if (P.gate) { [['m', NA], ['h', H], ['n', KA]].forEach(([k, c]) => line(p => 14 + (1 - p[k]) * 46, c, 1.8)); text('閘門：m 紅・h 黃・n 藍', L + 8, 76, ink(.85)); }
+  line(p => Y(p.V), PK.color('spark'), 3.5);
+}, { animate: true });
+const leap = () => { if (PK.reduced()) { advance(WIN); scope.dirty(); } };        /* 減少動態：不捲動，一次算完 60 毫秒畫一張 */
 
-  function frame(ts){
-    raf=0; var steps=reduced?1:Math.min(24,Math.max(1,Math.round((ts-last)/dt))||8); if(!last)steps=8; last=ts;
-    for(var s=0;s<steps;s++) step();
-    vnow.textContent=Math.round(V);
-    if(!spiking){
-      if(training) { }
-      else if(V>VREST+2){ setNarr('narr na','它在<b>抖</b>……電位在爬，但還沒到那條線。'); }
+const bind = (id, key) => PK.range(id, v => { P[key] = v; save(); if (key === 'hold') leap(); }).set(P[key], true);
+bind('zapA', 'amp'); bind('gap', 'gap'); bind('hold', 'hold');
+PK.seg('speed', v => { P.speed = +v; save(); }).set(P.speed, true);
+[['showCur', 'cur'], ['showGate', 'gate']].forEach(([id, k]) => { $(id).checked = P[k]; $(id).onchange = e => { P[k] = e.target.checked; save(); scope.dirty(); }; });
+$('zap').onclick = () => {
+  const was = total;
+  lastAmp = P.amp; pulses.push({ t0: t + 1, a: P.amp });
+  later(t + 9, () => { if (total === was) unlock('sub'); }); leap();
+};
+$('double').onclick = () => {
+  const a = Math.max(P.amp, 15), was = total;     /* 至少 15：保證單發一定會點火 */
+  lastAmp = a; pulses.push({ t0: t + 1, a }, { t0: t + 1 + P.gap, a });
+  later(t + P.gap + 11, () => { if (total - was === 1) unlock('refract'); }); leap();
+};
+$('reset').onclick = () => { reset(); P.hold = 0; bind('hold', 'hold'); save(); advance(DT); scope.dirty(); };
+reset(); list();
+
+/* f–I：41 個電流值各跑 400 毫秒，丟掉前 100 毫秒暫態 */
+let chart;
+$('sweep').onclick = e => {
+  const b = e.target; b.textContent = '計算中…'; b.disabled = true;
+  setTimeout(() => {
+    const pts = [];
+    for (let I = 0; I <= 20; I += .5) {
+      const st = rest(), hits = []; let was = false;
+      for (let i = 0; i < 4e4; i++) { euler(st, I); const up = st.V > -20; if (up && !was && i > 1e4) hits.push(i * DT); was = up; }
+      pts.push([I, hits.length > 2 ? 1000 * (hits.length - 1) / (hits[hits.length - 1] - hits[0]) : 0]);
     }
-    if(training){ var rr=firingRate(+ampEl.value); rateEl.textContent=Math.round(rr);
-      setNarr('narr hit','一發接一發——電流越強<b>發得越密</b>，但它得喘（不反應期）。'); }
-    draw();
-    if(training||spiking||injLeft>0||V>VREST+0.4||flareT>0.02) schedule();
-  }
-  function schedule(){ if(!raf) raf=requestAnimationFrame(frame); }
-
-  ampEl.addEventListener('input',function(){ ampv.textContent=ampEl.value; });
-  document.getElementById('poke').addEventListener('click',function(){
-    var I=+ampEl.value; injectI=I; injLeft=24; oneShot=true; last=0;
-    if(I<ITH){ setNarr('narr na','只是<b>抖了一下</b>——不夠。把力道往上推，越過那條線。'); }
-    schedule();
-  });
-  var trainBtn=document.getElementById('train');
-  trainBtn.addEventListener('click',function(){ training=!training; this.setAttribute('aria-pressed',training?'true':'false');
-    this.textContent=(training?'放開・讓它休息':'按住猛戳・看它連發'); last=0; if(!training){ rateEl.textContent='0'; } schedule(); });
-
-  /* 揭曉區進場 */
-  var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting)e.target.classList.add('in');});},{rootMargin:'0px 0px -12% 0px'});
-  io.observe(document.getElementById('rev'));
-
-  document.addEventListener('visibilitychange',function(){ if(document.hidden){ if(raf){cancelAnimationFrame(raf);raf=0;} } else { last=0; schedule(); } });
-  mR.addEventListener('change',function(e){ reduced=e.matches; });
-  window.addEventListener('resize',draw);
-  draw();
-})();
+    const [x, y] = pts.find(p => p[1] > 0);
+    PK.open('fi'); unlock('rate');
+    chart = chart || PK.plot($('fiChart'), { x: [0, 20], y: [0, 100], yt: 4, unit: 'Hz', xt: [[0, 0], [10, 10], [20, '20 µA/cm²']], lines: [{ pts, color: 'accent', width: 5 }],
+      after(g, X, Y) { g.fillStyle = PK.color('accent'); g.beginPath(); g.arc(X(x), Y(y), 9, 0, 7); g.fill(); g.textAlign = 'left'; g.fillStyle = PK.color('ink'); g.font = '700 16px sans-serif'; g.fillText(`突然起跳：I ≈ ${x} → ${Math.round(y)} Hz`, X(x) + 18, Y(y) + 26); } });
+    b.textContent = '重新掃描 f–I 曲線'; b.disabled = false;
+  }, 30);
+};
 </script>
 </body>
 </html>

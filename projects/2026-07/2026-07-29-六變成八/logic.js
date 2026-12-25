@@ -7,25 +7,9 @@
 'use strict';
 
 /* ---------- 種子亂數：mulberry32（同種子必得同結果） ---------- */
-function makeRng(seed) {
-  var a = seed >>> 0;
-  return function () {
-    a = (a + 0x6D2B79F5) >>> 0;
-    var t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
+function makeRng(seed) { return PK.rng(seed); }
 
-function shuffle(arr, rng) {
-  var a = arr.slice();
-  for (var i = a.length - 1; i > 0; i--) {
-    var j = Math.floor(rng() * (i + 1));
-    var t = a[i]; a[i] = a[j]; a[j] = t;
-  }
-  return a;
-}
+function shuffle(arr, rng) { return PK.shuffle(arr.slice(), rng); }
 
 /* ---------- 比對寬鬆度 → 哪些字形被判定成「同一個符號」 ----------
  * at：滑桿門檻；member 被 rep 蓋掉。

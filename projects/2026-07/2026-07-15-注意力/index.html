@@ -1,188 +1,634 @@
 <!DOCTYPE html>
-<html lang="zh-Hant">
+<html data-look="corner" lang="zh-Hant-TW" data-skin="lab">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>注意力 · Transformer 的心臟</title>
 <meta name="description" content="把一個真的自注意力頭攤開來算給你看：softmax(QKᵀ/√d)V、熱力圖、注意力連線，再揭露 induction head——Transformer 用來『在上下文裡複製』的電路，被認為是 in-context learning 的來源。純靜態、離線可用。">
-<link rel="stylesheet" href="style.css">
+<script src="../../../assets/kit/kit.js" data-use="seg bars field"></script>
+<style>
+:root{ --pk-bg:#e6d5b8; --pk-ink:#251b10; --pk-accent:#1f4fa0; --k:#572ea4; --hot:#8d0038; --pk-h1:clamp(88px,19vw,250px); }
+.pk-hero{ align-items:flex-start; padding:62px 0 20px; min-height:0; }
+.top{ display:flex; flex-wrap:wrap; align-items:flex-end; gap:6px 48px; }
+.pk-hero h1{ margin:0; line-height:1.02; letter-spacing:-.04em; white-space:nowrap; color:var(--pk-accent); }
+.top > div{ flex:1 1 340px; } .top .pk-lede{ font-size:16.5px; margin:0 0 .6em; }
+h2 span{ color:var(--pk-accent); margin-right:.4em; }
+.pick{ display:flex; flex-wrap:wrap; gap:10px 18px; align-items:center; margin:10px 0; }
+.pick .pk-field{ flex:1 1 260px; }
+code{ font-family:var(--pk-mono); font-size:.9em; }
+.q{ color:var(--pk-accent); } .kk{ color:var(--k); } .v{ color:var(--hot); }
+.formula{ font:600 clamp(17px,2.4vw,26px)/2 var(--pk-serif); text-align:center; margin:14px 0; }
+.frac{ display:inline-flex; flex-direction:column; vertical-align:middle; line-height:1.4; margin:0 .2em; }
+.frac .den{ border-top:2px solid; } .den.off{ color:var(--hot); text-decoration:line-through; }
+#head-desc{ min-height:5.4em; }
+.arcs{ position:relative; padding-top:96px; }
+.arcs > svg{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; overflow:visible; }
+.arcs > svg.fade{ animation:arcfade .45s both; } @keyframes arcfade{ from{ opacity:0; } }
+.strip{ display:flex; justify-content:center; flex-wrap:wrap; gap:8px; }
+.qtok{ font:700 clamp(28px,5.4vw,56px)/1 var(--pk-serif); cursor:pointer; min-width:1.5em; height:1.5em; padding:0 .25em; color:var(--pk-ink); background:var(--pk-panel); border:2px solid var(--pk-bd); border-radius:var(--pk-r); }
+.qtok[aria-selected=true]{ background:var(--pk-accent); border-color:var(--pk-accent); color:var(--pk-bg); }
+.lab{ display:grid; gap:24px 48px; align-items:start; }
+#heat{ overflow-x:auto; }
+#heat table{ border-collapse:separate; border-spacing:3px; margin:0 auto; }
+#heat th{ font:700 17px var(--pk-serif); white-space:nowrap; }
+#heat th button{ font:inherit; width:34px; height:34px; cursor:pointer; background:none; border:1px solid var(--pk-bd); }
+#heat tr.sel th button{ background:var(--pk-ink); color:var(--pk-bg); }
+#heat td{ width:34px; height:34px; text-align:center; font-size:13px; cursor:pointer; background:color-mix(in oklab, var(--pk-accent) var(--w), var(--pk-bg)); }
+#heat td.hi{ color:#fff; }
+#heat td.colsel{ outline:3px solid var(--hot); }
+#heat tr.hover td{ filter:brightness(.92); }
+.calc{ grid-template-columns:repeat(2,1fr); margin:1em 0; } .calc b{ font-size:28px; }
+.pk-band{ --pk-bg:#1c2c52; --pk-ink:#f6ead2; --pk-accent:#ffc45e; --hot:#ff9fb4; --k:#c4b0ff; }
+.seqtok{ display:flex; flex-direction:column; align-items:center; padding:8px 8px 6px; min-width:58px; border:2px solid var(--pk-line); border-radius:var(--pk-r); }
+.seqtok b{ font:700 26px/1.3 var(--pk-serif); } .seqtok span{ font-size:13px; }
+.seqtok.occ{ border-color:var(--k); } .seqtok.succ{ border-color:var(--pk-accent); color:var(--pk-accent); }
+.seqtok.now{ background:var(--hot); border-color:var(--hot); color:var(--pk-bg); }
+#ind-explain{ font-size:19px; text-align:center; margin:18px 0; }
+@media (min-width:860px){ .lab{ grid-template-columns:1.1fr 1fr; } }
+@media (max-width:560px){ .qtok{ min-width:1.3em; padding:0 .15em; } #heat td,#heat th button{ width:28px; height:28px; } .arcs{ padding-top:84px; } }
+</style>
 </head>
 <body>
-<a class="back" href="../../../index.html" aria-label="回到每日小專案首頁">← 回首頁</a>
+<a class="pk-home" href="../../../index.html">← 回首頁</a>
 
-<main class="page">
-
-  <header class="hero">
-    <p class="eyebrow" data-fade="1">學習新知 · Transformer 的心臟</p>
-    <h1 data-fade="2">注意力</h1>
-    <p class="lede" data-fade="3">
-      現在所有大型語言模型，都建立在 2017 年的一個機制上——<strong>self-attention（自注意力）</strong>。
-      它讓每個字在理解自己時「回頭看」句子裡的其他字、決定該關注誰。
-      這頁把一個<strong>真的自注意力頭</strong>攤開來算給你看，
-      再揭露一個隱藏寶藏：<strong>induction head（歸納頭）</strong>——模型用來「在上下文裡複製」的電路。
-    </p>
-  </header>
-
-  <!-- ── 面板 1：選句子 ── -->
-  <section class="panel" data-fade="4" aria-labelledby="h-sent">
-    <div class="panel-head">
-      <h2 id="h-sent"><span class="step">1</span>選一個句子</h2>
-      <p>每個字（中文以「字」為 token、英文以「詞」為 token）都會被指派一個<strong>可解釋的小向量</strong>。</p>
-    </div>
-    <div class="ex-chips" id="ex-chips" role="group" aria-label="選擇例句"></div>
-    <label class="sr-only" for="sent-input">自訂句子</label>
-    <input class="text-input" id="sent-input" type="text" autocomplete="off" spellcheck="false"
-      placeholder="也可以自己打一句：例如「小狗 咬 了 皮球」或英文 the cat sat …" aria-describedby="sent-hint">
-    <p class="hint" id="sent-hint">自訂句子用的是簡化的自動詞性標記，只是拿來把玩；內建例句的向量是手工設計的，語法／語意關係最清楚。</p>
-  </section>
-
-  <!-- ── 面板 2：自注意力頭 ── -->
-  <section class="panel" data-fade="5" aria-labelledby="h-head">
-    <div class="panel-head">
-      <h2 id="h-head"><span class="step">2</span>一個自注意力頭，攤開來算</h2>
-      <p>把每個字投影成 <b class="k-q">Q</b>（查詢）、<b class="k-k">K</b>（鍵）、<b class="k-v">V</b>（值），
-        算 <b class="k-q">Q</b>·<b class="k-k">K</b>ᵀ 當「相合度」，softmax 成注意力權重，再用它去加權 <b class="k-v">V</b>。</p>
-    </div>
-
-    <div class="formula" aria-hidden="true">
-      Attention(Q,K,V) = softmax<span class="paren">(</span>
-      <span class="frac"><span class="num">Q K<sup>ᵀ</sup></span><span class="den" id="formula-scale">√d<sub>k</sub></span></span>
-      <span class="paren">)</span> V
-    </div>
-
-    <div class="head-bar">
-      <div class="tabs" id="head-tabs" role="tablist" aria-label="選擇注意力頭">
-        <button class="tab" role="tab" data-head="A" aria-selected="true">語法頭<em>動詞↔論元</em></button>
-        <button class="tab" role="tab" data-head="B" aria-selected="false" tabindex="-1">語意頭<em>同類相吸</em></button>
-        <button class="tab" role="tab" data-head="C" aria-selected="false" tabindex="-1">位置頭<em>看前一個字</em></button>
-      </div>
-      <label class="switch" for="scale-toggle">
-        <input type="checkbox" id="scale-toggle" checked>
-        <span class="switch-track" aria-hidden="true"><span class="switch-knob"></span></span>
-        <span class="switch-text">除以 √d<sub>k</sub><em id="scale-note">開：分數除以 √dₖ，注意力較平滑</em></span>
-      </label>
-    </div>
-
-    <p class="head-desc" id="head-desc"></p>
-
-    <div class="strip-wrap" id="strip-wrap">
-      <svg class="arc-svg" id="arc-svg" aria-hidden="true"></svg>
-      <div class="tok-strip" id="tok-strip" role="listbox" aria-label="用方向鍵選一個查詢字，看它把注意力分給誰"></div>
-    </div>
-    <p class="strip-hint">↑ 選一個<strong>查詢字</strong>（可用滑鼠或方向鍵），弧線就是它把注意力分給哪些字——線越粗、權重越大。</p>
-
-    <div class="lab2">
-      <div class="heat-side">
-        <div class="heat" id="heat" role="figure" aria-label="自注意力權重矩陣熱力圖"></div>
-        <p class="heat-cap">列＝查詢字，行＝被關注的字，數字為百分比；每列相加為 100%。深色＝權重高。</p>
-      </div>
-      <aside class="side2">
-        <div class="breakdown">
-          <h3 id="bd-title">注意力去向</h3>
-          <ol class="bd-list" id="bd-list"></ol>
-        </div>
-        <dl class="calc" aria-label="這一列的計算數據">
-          <div><dt>d<sub>k</sub>（鍵維度）</dt><dd id="calc-dk">—</dd></div>
-          <div><dt>縮放</dt><dd id="calc-scale">—</dd></div>
-          <div><dt>這列的熵</dt><dd><span id="calc-ent">0.00</span> bits</dd></div>
-          <div><dt>最大注意力</dt><dd><span id="calc-max">0</span>%</dd></div>
-        </dl>
-        <p class="calc-note">熵越低＝注意力越集中（尖）。把「除以 √d」關掉，看熵怎麼掉、softmax 怎麼變尖。</p>
-      </aside>
-    </div>
-    <p class="sr-only" id="live" role="status" aria-live="polite"></p>
-  </section>
-
-  <!-- ── 面板 3：induction head ── -->
-  <section class="panel treasure" data-fade="6" aria-labelledby="h-ind">
-    <div class="panel-head">
-      <span class="treasure-tag">隱藏寶藏</span>
-      <h2 id="h-ind"><span class="step">3</span>induction head：在上下文裡「複製」</h2>
-      <p>2022 年 Anthropic 發現一種<strong>兩層注意力電路</strong>：它會找出「上一次出現當前這個字之後，接了什麼」，
-        然後預測它會<strong>再次出現</strong>——模式 <code>[A][B]…[A]→[B]</code>。被認為是<strong>少樣本學習（in-context learning）</strong>的來源。</p>
-    </div>
-
-    <div class="seq-chips" id="seq-chips" role="group" aria-label="選擇重複序列"></div>
-    <label class="sr-only" for="seq-input">自訂重複序列</label>
-    <input class="text-input" id="seq-input" type="text" autocomplete="off" spellcheck="false"
-      placeholder="打一段有重複的序列，例如「甲 乙 丙 甲 乙」或 a b a b a">
-
-    <div class="ind-seq-wrap" id="ind-seq-wrap">
-      <svg class="arc-svg pink" id="ind-svg" aria-hidden="true"></svg>
-      <div class="ind-seq" id="ind-seq" aria-hidden="true"></div>
-    </div>
-
-    <p class="ind-explain" id="ind-explain"></p>
-
-    <div class="ind-grid">
-      <div class="ind-circuit">
-        <h3>電路怎麼運作</h3>
-        <ol class="circuit-steps">
-          <li><span class="cnum">L1</span><b>前一字頭</b>：每個位置回頭看前一格，把「前一個字」抄進自己（上面每個字下方的「前字·」就是它抄到的）。</li>
-          <li><span class="cnum">L2</span><b>歸納頭</b>：拿「當前字」去比對各位置抄到的前字——找出「上一次也是接在我後面的位置」，把那個位置的字複製成預測。</li>
-        </ol>
-      </div>
-      <div class="ind-predbox">
-        <h3>下一個字的預測</h3>
-        <ol class="pred-list" id="ind-pred"></ol>
+<header class="pk-hero">
+  <div class="pk-wrap is-wide">
+    <div class="top">
+      <h1>注意力</h1>
+      <div>
+        <p class="pk-kicker">學習新知 · Transformer 的心臟</p>
+        <p class="pk-lede">現在所有大型語言模型，都建立在 2017 年的一個機制上——<strong>self-attention（自注意力）</strong>。它讓每個字在理解自己時「回頭看」句子裡的其他字、決定該關注誰。這頁把一個<strong>真的自注意力頭</strong>攤開來算給你看，再揭露一個隱藏寶藏：<strong>induction head（歸納頭）</strong>——模型用來「在上下文裡複製」的電路。</p>
       </div>
     </div>
-
-    <div class="icl-note">
-      <b>這為什麼＝ in-context learning？</b>
-      你在 prompt 裡給幾組「範例 → 答案」，模型不必重新訓練，就用<strong>同一個電路</strong>：看到新題目，
-      回上文找「類似情境後面接了什麼」再照做。<strong>你給的幾個例子，就是它當場學會照做的依據。</strong>
+    <h2><span>1</span>選一個句子</h2>
+    <div class="pick">
+      <div class="pk-seg" id="ex-chips" role="group" aria-label="選擇例句"></div>
+      <label class="pk-field"><span class="pk-sr">自訂句子</span><input id="sent-input" type="text" autocomplete="off" spellcheck="false" placeholder="也可以自己打一句：例如「小狗 咬 了 皮球」或英文 the cat sat …" aria-describedby="sent-hint"></label>
     </div>
-    <p class="sr-only" id="ind-status" role="status" aria-live="polite"></p>
-  </section>
+    <div class="arcs" id="strip-wrap">
+      <svg id="arc-svg" aria-hidden="true"></svg>
+      <div class="strip" id="tok-strip" role="listbox" aria-label="用方向鍵選一個查詢字，看它把注意力分給誰"></div>
+    </div>
+    <p class="pk-note">↑ 選一個<strong>查詢字</strong>（可用滑鼠或方向鍵），弧線就是它把注意力分給哪些字——線越粗、權重越大。</p>
+    <p class="pk-note" id="sent-hint">自訂句子用的是簡化的自動詞性標記，只是拿來把玩；內建例句的向量是手工設計的，語法／語意關係最清楚。</p>
+  </div>
+</header>
 
-  <!-- ── 重點 ── -->
-  <section class="facts" data-fade="7" aria-labelledby="h-facts">
-    <h2 id="h-facts">帶走這幾個重點</h2>
-    <div class="fact-grid">
-      <article class="fact">
-        <div class="fact-no">Q / K / V</div>
-        <h3>三個角色</h3>
-        <p>同一個字投影成三種身分：<strong>查詢 Q</strong>（我在找什麼）、<strong>鍵 K</strong>（我能被誰找到）、<strong>值 V</strong>（找到我會拿走什麼）。<code>Q·Kᵀ</code> 是相合度，softmax 成權重去加權 V。</p>
-      </article>
-      <article class="fact">
-        <div class="fact-no">÷ √d<sub>k</sub></div>
-        <h3>為什麼要縮放</h3>
-        <p>維度一大，點積數值就變大，softmax 會被推進<strong>梯度趨近於零</strong>的死角、難以訓練。除以 <code>√dₖ</code> 讓分數維持單位變異數——這頁的開關讓你親眼看它變平還是變尖。</p>
-      </article>
-      <article class="fact">
-        <div class="fact-no">多頭 · 平行</div>
-        <h3>取代了 RNN</h3>
-        <p>多個頭<strong>平行</strong>看不同關係（語法／語意／位置），一舉丟掉 RNN 逐字遞迴的限制、能一次算完整句。任何兩個字都能在一層內直接連上。</p>
-      </article>
-      <article class="fact">
-        <div class="fact-no">歸納頭</div>
-        <h3>複製 = 學習</h3>
-        <p>induction head 這個兩層電路，在訓練中<strong>某個相變點</strong>突然形成，同時 in-context learning 能力也陡升——多條證據指向：它就是少樣本學習的機制來源。</p>
-      </article>
-      <article class="fact">
-        <div class="fact-no">O(n²)</div>
-        <h3>長上下文為何貴</h3>
-        <p>每個字都要和所有字算相合度，成本隨長度<strong>平方成長</strong>：長度翻倍、計算與記憶體變四倍。這就是「長上下文很貴」的根源，也是一堆高效注意力變體想解決的事。</p>
-      </article>
-      <article class="fact honest">
-        <div class="fact-no">誠實聲明</div>
-        <h3>這是教學版</h3>
-        <p>維度很小、嵌入是為了<strong>可解釋</strong>而手工設計/簡化的，權重矩陣也是手挑而非訓練。但 <code>softmax(QKᵀ/√d)V</code> 的計算<strong>與真實 Transformer 完全相同</strong>，induction head 是真實被發現的電路的示意。</p>
-      </article>
+<main>
+  <section class="pk-wrap is-wide pk-beat">
+    <h2><span>2</span>一個自注意力頭，攤開來算</h2>
+    <p>每個字（中文以「字」為 token、英文以「詞」為 token）都會被指派一個<strong>可解釋的小向量</strong>。把每個字投影成 <b class="q">Q</b>（查詢）、<b class="kk">K</b>（鍵）、<b class="v">V</b>（值），算 <b class="q">Q</b>·<b class="kk">K</b>ᵀ 當「相合度」，softmax 成注意力權重，再用它去加權 <b class="v">V</b>。</p>
+    <p class="formula" aria-hidden="true">Attention(Q,K,V) = softmax( <span class="frac"><span>Q K<sup>ᵀ</sup></span><span class="den" id="formula-scale">√d<sub>k</sub></span></span> ) V</p>
+    <div class="pick">
+      <div class="pk-seg" id="head-tabs" role="group" aria-label="選擇注意力頭">
+        <button type="button" value="A">語法頭 · 動詞↔論元</button>
+        <button type="button" value="B">語意頭 · 同類相吸</button>
+        <button type="button" value="C">位置頭 · 看前一個字</button>
+      </div>
+      <label class="pk-check"><input type="checkbox" id="scale-toggle" checked><span>除以 √d<sub>k</sub>　<small id="scale-note"></small></span></label>
+    </div>
+    <p id="head-desc"></p>
+    <div class="lab">
+      <div>
+        <div id="heat" role="figure" aria-label="自注意力權重矩陣熱力圖"></div>
+        <p class="pk-note">列＝查詢字，行＝被關注的字，數字為百分比；每列相加為 100%。深色＝權重高。</p>
+      </div>
+      <div>
+        <h3 id="bd-title">注意力去向</h3>
+        <div id="bd-list"></div>
+        <ul class="pk-facts calc" aria-label="這一列的計算數據">
+          <li><b id="calc-dk">—</b>d<sub>k</sub>（鍵維度）</li>
+          <li><b id="calc-scale">—</b>縮放</li>
+          <li><b><span id="calc-ent">0.00</span> bits</b>這列的熵</li>
+          <li><b><span id="calc-max">0</span>%</b>最大注意力</li>
+        </ul>
+        <p class="pk-note">熵越低＝注意力越集中（尖）。把「除以 √d」關掉，看熵怎麼掉、softmax 怎麼變尖。</p>
+      </div>
     </div>
   </section>
 
-  <footer class="foot">
-    <p>把 <code>softmax(QKᵀ/√d)V</code> 算給你看，並示範 induction head。</p>
-    <p class="src">
-      資料來源：
-      <a href="https://arxiv.org/abs/1706.03762" target="_blank" rel="noopener">Vaswani et al. (2017)《Attention Is All You Need》(NeurIPS)</a> ·
-      <a href="https://transformer-circuits.pub/2022/in-context-learning-and-induction-heads/index.html" target="_blank" rel="noopener">Olsson et al. (2022)《In-context Learning and Induction Heads》(Anthropic)</a>
-    </p>
-  </footer>
+  <section class="pk-band pk-theme">
+    <div class="pk-wrap is-wide">
+      <span class="pk-ch">隱藏寶藏</span>
+      <h2><span>3</span>induction head：在上下文裡「複製」</h2>
+      <p>2022 年 Anthropic 發現一種<strong>兩層注意力電路</strong>：它會找出「上一次出現當前這個字之後，接了什麼」，然後預測它會<strong>再次出現</strong>——模式 <code>[A][B]…[A]→[B]</code>。被認為是<strong>少樣本學習（in-context learning）</strong>的來源。</p>
+      <div class="pick">
+        <div class="pk-seg" id="seq-chips" role="group" aria-label="選擇重複序列"></div>
+        <label class="pk-field"><span class="pk-sr">自訂重複序列</span><input id="seq-input" type="text" autocomplete="off" spellcheck="false" placeholder="打一段有重複的序列，例如「甲 乙 丙 甲 乙」或 a b a b a"></label>
+      </div>
+      <div class="arcs" id="ind-seq-wrap">
+        <svg id="ind-svg" aria-hidden="true"></svg>
+        <div class="strip" id="ind-seq" aria-hidden="true"></div>
+      </div>
+      <p id="ind-explain"></p>
+      <div class="pk-cols">
+        <div><h3>電路怎麼運作</h3>
+          <p><b>L1　前一字頭</b>：每個位置回頭看前一格，把「前一個字」抄進自己（上面每個字下方的「前字·」就是它抄到的）。</p>
+          <p><b>L2　歸納頭</b>：拿「當前字」去比對各位置抄到的前字——找出「上一次也是接在我後面的位置」，把那個位置的字複製成預測。</p></div>
+        <div><h3>下一個字的預測</h3><div id="ind-pred"></div></div>
+      </div>
+      <p><b>這為什麼＝ in-context learning？</b>你在 prompt 裡給幾組「範例 → 答案」，模型不必重新訓練，就用<strong>同一個電路</strong>：看到新題目，回上文找「類似情境後面接了什麼」再照做。<strong>你給的幾個例子，就是它當場學會照做的依據。</strong></p>
+      <p class="pk-sr" id="ind-status" role="status" aria-live="polite"></p>
+    </div>
+  </section>
+
+  <section class="pk-wrap is-wide pk-beat">
+    <h2>帶走這幾個重點</h2>
+    <div class="pk-cols">
+      <div><span class="pk-ch">Q / K / V</span><h3>三個角色</h3><p>同一個字投影成三種身分：<strong>查詢 Q</strong>（我在找什麼）、<strong>鍵 K</strong>（我能被誰找到）、<strong>值 V</strong>（找到我會拿走什麼）。<code>Q·Kᵀ</code> 是相合度，softmax 成權重去加權 V。</p></div>
+      <div><span class="pk-ch">÷ √d<sub>k</sub></span><h3>為什麼要縮放</h3><p>維度一大，點積數值就變大，softmax 會被推進<strong>梯度趨近於零</strong>的死角、難以訓練。除以 <code>√dₖ</code> 讓分數維持單位變異數——這頁的開關讓你親眼看它變平還是變尖。</p></div>
+      <div><span class="pk-ch">多頭 · 平行</span><h3>取代了 RNN</h3><p>多個頭<strong>平行</strong>看不同關係（語法／語意／位置），一舉丟掉 RNN 逐字遞迴的限制、能一次算完整句。任何兩個字都能在一層內直接連上。</p></div>
+      <div><span class="pk-ch">歸納頭</span><h3>複製 = 學習</h3><p>induction head 這個兩層電路，在訓練中<strong>某個相變點</strong>突然形成，同時 in-context learning 能力也陡升——多條證據指向：它就是少樣本學習的機制來源。</p></div>
+      <div><span class="pk-ch">O(n²)</span><h3>長上下文為何貴</h3><p>每個字都要和所有字算相合度，成本隨長度<strong>平方成長</strong>：長度翻倍、計算與記憶體變四倍。這就是「長上下文很貴」的根源，也是一堆高效注意力變體想解決的事。</p></div>
+      <div><span class="pk-ch">誠實聲明</span><h3>這是教學版</h3><p>維度很小、嵌入是為了<strong>可解釋</strong>而手工設計/簡化的，權重矩陣也是手挑而非訓練。但 <code>softmax(QKᵀ/√d)V</code> 的計算<strong>與真實 Transformer 完全相同</strong>，induction head 是真實被發現的電路的示意。</p></div>
+    </div>
+  </section>
 </main>
 
-<script src="app.js"></script>
+<footer class="pk-foot">
+  <p>把 <code>softmax(QKᵀ/√d)V</code> 算給你看，並示範 induction head。</p>
+  <p>資料來源：<a href="https://arxiv.org/abs/1706.03762" target="_blank" rel="noopener">Vaswani et al. (2017)《Attention Is All You Need》(NeurIPS)</a> · <a href="https://transformer-circuits.pub/2022/in-context-learning-and-induction-heads/index.html" target="_blank" rel="noopener">Olsson et al. (2022)《In-context Learning and Induction Heads》(Anthropic)</a></p>
+</footer>
+<script>
+/* 注意力 · Transformer 的心臟
+   真的算一個自注意力頭：softmax(QKᵀ/√d)V，並忠實示範 induction head（歸納頭）。
+   純靜態、零外部資源、雙擊離線可用、不連網、不呼叫任何 AI API。
+   localStorage 前綴：attn.
+   數學核心寫成純函式，檔尾 export 給 node 測試；所有 DOM 操作用 typeof document 保護。
+   中文一律以 code point 處理（Array.from）。
+   ------------------------------------------------------------------ */
+(function (root) {
+  'use strict';
+
+  /* ============================================================
+     一、純數學核心（可被 node 直接 require 測試，不碰 DOM）
+     ============================================================ */
+
+  // 數值穩定的 softmax：減去最大值再取指數，回傳「和為 1」的機率向量
+  function softmax(scores) {
+    var m = -Infinity, i;
+    for (i = 0; i < scores.length; i++) if (scores[i] > m) m = scores[i];
+    if (m === -Infinity) return scores.map(function () { return 1 / scores.length; });
+    var ex = new Array(scores.length), s = 0;
+    for (i = 0; i < scores.length; i++) { ex[i] = Math.exp(scores[i] - m); s += ex[i]; }
+    for (i = 0; i < ex.length; i++) ex[i] /= s;
+    return ex;
+  }
+
+  function dot(a, b) { var s = 0; for (var i = 0; i < a.length; i++) s += a[i] * b[i]; return s; }
+
+  // 以稀疏項 [{out,in,w}] 定義一個 (outDim×inDim) 線性投影矩陣（W_Q / W_K / W_V）
+  function makeW(outDim, inDim, entries) {
+    var M = [], r;
+    for (r = 0; r < outDim; r++) M.push(new Array(inDim).fill(0));
+    entries.forEach(function (e) { M[e.out][e['in']] = e.w; });
+    return M;
+  }
+  // X: n×inDim，W: outDim×inDim → 回傳 n×outDim
+  function project(X, W) {
+    return X.map(function (x) { return W.map(function (row) { return dot(row, x); }); });
+  }
+
+  // 香農熵（bits）：衡量一列注意力分布的尖銳程度，越低越尖、越高越平
+  function entropy(p) {
+    var h = 0, i, q;
+    for (i = 0; i < p.length; i++) { q = p[i]; if (q > 1e-12) h -= q * Math.log2(q); }
+    return h;
+  }
+
+  // 注意力核心：給 Q、K、V，算 scaled dot-product attention
+  // opts: { scale: 是否除以 √dk, beta: 額外倍率, mask: (i,j)->bool 是否允許 }
+  // 回傳 scores（QKᵀ/√d）、weights（每列 softmax，和為 1）、out（weights·V）
+  function attentionQKV(Q, K, V, opts) {
+    opts = opts || {};
+    var n = Q.length, m = K.length, dk = Q[0].length, dv = V[0].length;
+    var denom = opts.scale ? Math.sqrt(dk) : 1;
+    var beta = (opts.beta == null) ? 1 : opts.beta;
+    var scores = [], weights = [], out = [], i, j, d;
+    for (i = 0; i < n; i++) {
+      var row = new Array(m);
+      for (j = 0; j < m; j++) {
+        var allow = opts.mask ? opts.mask(i, j) : true;
+        row[j] = allow ? (beta * dot(Q[i], K[j]) / denom) : -Infinity;
+      }
+      scores.push(row);
+      var w = softmax(row);
+      weights.push(w);
+      var o = new Array(dv).fill(0);
+      for (j = 0; j < m; j++) for (d = 0; d < dv; d++) o[d] += w[j] * V[j][d];
+      out.push(o);
+    }
+    return { scores: scores, weights: weights, out: out, dk: dk };
+  }
+
+  // 正弦位置編碼，與〈Attention Is All You Need〉相同形式：
+  // PE(pos,2k)=sin(pos/10000^(2k/dp))、PE(pos,2k+1)=cos(...)
+  function posEnc(pos, dp) {
+    var pe = new Array(dp), k, w;
+    for (k = 0; k < dp / 2; k++) {
+      w = 1 / Math.pow(10000, (2 * k) / dp);
+      pe[2 * k] = Math.sin(pos * w);
+      pe[2 * k + 1] = Math.cos(pos * w);
+    }
+    return pe;
+  }
+
+  /* ---- 主展示：一個可解釋的自注意力頭 ----
+     每個 token 的輸入向量 x = [內容特徵(4) ; 位置編碼(DP)]
+     內容特徵維度：0=名詞性 1=動詞性 2=修飾性 3=有生命
+     三個「頭」共用同一套 x，只是 W_Q / W_K 不同（真實模型裡這些矩陣是訓練出來的，
+     這裡手工挑選，好讓你看清不同的頭學到不同關係；一旦固定，計算方式一模一樣）。      */
+  var DP = 8;                 // 位置編碼維度
+  var CDIM = 4;               // 內容特徵維度
+  var IN = CDIM + DP;         // 輸入向量總維度 = 12
+  var POS0 = CDIM;            // 位置編碼在 x 裡的起始索引
+
+  // 頭的超參數（倍率越大 → 分數越大 → 未除以 √d 時 softmax 越尖）
+  var HP = { sA: 4.0, sB: 2.3, betaC: 1.6, beta1: 6.0, beta2: 9.0 };
+
+  // Head A「語法：動詞↔論元」——動詞去找名詞、名詞去找動詞
+  var WqA = makeW(2, IN, [{ out: 0, 'in': 1, w: HP.sA }, { out: 1, 'in': 0, w: HP.sA }]);
+  var WkA = makeW(2, IN, [{ out: 0, 'in': 0, w: 1 }, { out: 1, 'in': 1, w: 1 }]);
+  // Head B「語意：同類相吸」——有生命的去找有生命的、名詞去找名詞
+  var WqB = makeW(2, IN, [{ out: 0, 'in': 3, w: HP.sB }, { out: 1, 'in': 0, w: HP.sB }]);
+  var WkB = makeW(2, IN, [{ out: 0, 'in': 3, w: 1 }, { out: 1, 'in': 0, w: 1 }]);
+
+  function buildX(feats) {
+    return feats.map(function (f, i) { return f.concat(posEnc(i, DP)); });
+  }
+  function range(n) { var a = []; for (var i = 0; i < n; i++) a.push(i); return a; }
+
+  // 計算某個頭在某句子上的注意力
+  // headId: 'A' | 'B' | 'C'；scale: 是否除以 √dk
+  function computeHead(feats, headId, scale) {
+    var X = buildX(feats), n = feats.length, Q, K, V = X, res;
+    if (headId === 'A') { Q = project(X, WqA); K = project(X, WkA); res = attentionQKV(Q, K, V, { scale: scale }); }
+    else if (headId === 'B') { Q = project(X, WqB); K = project(X, WkB); res = attentionQKV(Q, K, V, { scale: scale }); }
+    else { // Head C「位置：看前一個字」——查詢 = 位置編碼往前移一格（PE(i-1)），鍵 = PE(j)
+      Q = range(n).map(function (i) { return posEnc(i - 1, DP); });
+      K = range(n).map(function (j) { return posEnc(j, DP); });
+      res = attentionQKV(Q, K, V, { scale: scale, beta: HP.betaC });
+    }
+    return res; // { scores, weights, out, dk }
+  }
+
+  /* ---- 隱藏寶藏：忠實的 induction head（歸納頭）兩層電路 ----
+     第一層＝前一字頭：用位置編碼讓每個位置「回頭看前一格」，把前一個 token 的身分
+       抄進自己的殘差流（prev-slot）。
+     第二層＝歸納頭：用「當前 token 的內容」當查詢，去比對每個位置 prev-slot 裡寫的
+       token——也就是找「哪些位置的前一個字，正好等於我」。命中的位置 j，其本身的
+       token（上次那個後繼）就被複製成預測。這正是「在上下文裡複製」＝ [A][B]…[A]→[B]。
+     token 用 one-hot 表示，內容比對是精確的，因此預測乾淨；兩層都是真的 softmax 注意力。 */
+  function inductionRun(tokens) {
+    var n = tokens.length, i;
+    var vocab = [], idx = {};
+    for (i = 0; i < n; i++) if (!(tokens[i] in idx)) { idx[tokens[i]] = vocab.length; vocab.push(tokens[i]); }
+    var V = vocab.length;
+    var oh = tokens.map(function (t) { var v = new Array(V).fill(0); v[idx[t]] = 1; return v; });
+
+    // 第一層：前一字頭
+    var Q1 = range(n).map(function (i) { return posEnc(i - 1, DP); });
+    var K1 = range(n).map(function (j) { return posEnc(j, DP); });
+    var r1 = attentionQKV(Q1, K1, oh, { beta: HP.beta1 }); // V=oh → out=抄過來的前一字
+    var prevSlot = r1.out;               // prevSlot[i] ≈ token[i-1] 的 one-hot
+    var prevTok = r1.weights.map(function (w) {
+      var best = 0; for (var j = 1; j < n; j++) if (w[j] > w[best]) best = j; return tokens[best];
+    });
+
+    // 第二層：歸納頭。查詢=當前 token 內容；鍵=各位置 prev-slot；遮蔽 j=0（無前一字）
+    var r2 = attentionQKV(oh, prevSlot, oh, { beta: HP.beta2, mask: function (i, j) { return j >= 1; } });
+    var t = n - 1;                       // 由最後一個 token 發動預測
+    var predDist = r2.out[t];            // 對 vocab 的機率分布（複製過來的後繼）
+    var predIdx = 0; for (i = 1; i < V; i++) if (predDist[i] > predDist[predIdx]) predIdx = i;
+
+    // 上一次出現當前 token 的位置、以及它的後繼位置（給視覺用）
+    var cur = tokens[t], prevOcc = -1, succPos = -1;
+    for (i = t - 1; i >= 0; i--) if (tokens[i] === cur) { prevOcc = i; break; }
+    if (prevOcc >= 0 && prevOcc + 1 < n) succPos = prevOcc + 1;
+
+    return {
+      tokens: tokens, vocab: vocab, n: n,
+      A1: r1.weights, prevTok: prevTok, prevSlot: prevSlot,
+      A2: r2.weights, scores2: r2.scores,
+      predDist: predDist, predIdx: predIdx, predTok: vocab[predIdx],
+      queryPos: t, prevOcc: prevOcc, succPos: succPos,
+      confidence: predDist[predIdx]
+    };
+  }
+
+  /* ============================================================
+     二、資料：內建例句（含手工可解釋特徵）與 induction 序列
+     ============================================================ */
+  // 內容特徵 [名詞性, 動詞性, 修飾性, 有生命]
+  var EXAMPLES = [
+    {
+      id: 'cat', lang: 'zh', label: '小貓追老鼠',
+      tokens: ['小', '貓', '追', '老', '鼠'],
+      feats: [[0, 0, 1, 0], [1, 0, 0, 1], [0, 1, 0, 0], [0, 0, 1, 0], [1, 0, 0, 1]],
+      note: '主詞—動詞—受詞，加上兩個修飾字'
+    },
+    {
+      id: 'buy', lang: 'zh', label: '小明買了新書',
+      tokens: ['小', '明', '買', '了', '新', '書'],
+      feats: [[0, 0, 1, 0], [1, 0, 0, 1], [0, 1, 0, 0], [0, 0, 0.4, 0], [0, 0, 1, 0], [1, 0, 0, 0]],
+      note: '「了」是時貌助詞、幾乎沒有內容'
+    },
+    {
+      id: 'dog', lang: 'en', label: 'the dog chased the cat',
+      tokens: ['the', 'dog', 'chased', 'the', 'cat'],
+      feats: [[0, 0, 1, 0], [1, 0, 0, 1], [0, 1, 0, 0], [0, 0, 1, 0], [1, 0, 0, 1]],
+      note: '英文以「詞」為 token；兩個 the 是重複的功能詞'
+    }
+  ];
+
+  var SEQUENCES = [
+    { id: 'abcd', label: 'A B C D · 重複', tokens: ['A', 'B', 'C', 'D', 'A', 'B', 'C', 'D', 'A'] },
+    { id: 'color', label: '藍 綠 紅 · 重複', tokens: ['藍', '綠', '紅', '藍', '綠', '紅', '藍', '綠'] },
+    { id: 'fewshot', label: '貓→喵 狗→汪 …', tokens: ['貓', '喵', '狗', '汪', '貓', '喵', '狗', '汪', '貓'] }
+  ];
+
+  // 常用字的粗略詞性字典（給自訂句子用；只是簡化的自動標記）
+  var LEXICON = {};
+  (function () {
+    var noun = '貓鼠明書狗人山水花草天空雲月日星海魚鳥樹木石心手眼車門窗火風雨雪茶飯水果王后男女媽爸子女朋友師生';
+    var verb = '追買賣吃喝看想跑走飛游讀寫說唱來去給拿放做學教愛恨笑哭問答開關';
+    var mod = '小老新舊大高低長短紅綠藍白黑很最太更好美快慢';
+    var func = '的了嗎呢吧把被和與也都就還又這那是在有';
+    Array.from(noun).forEach(function (c) { LEXICON[c] = [1, 0, 0, 0]; });
+    Array.from('貓鼠人狗魚鳥王后男女媽爸子女朋友師生明').forEach(function (c) { LEXICON[c] = [1, 0, 0, 1]; });
+    Array.from(verb).forEach(function (c) { LEXICON[c] = [0, 1, 0, 0]; });
+    Array.from(mod).forEach(function (c) { LEXICON[c] = [0, 0, 1, 0]; });
+    Array.from(func).forEach(function (c) { LEXICON[c] = [0, 0, 0.4, 0]; });
+  })();
+
+  // 自訂輸入 → tokens + feats（英文按空白切詞、中文按字切）
+  function tokenizeCustom(text) {
+    text = (text || '').trim();
+    var tokens;
+    if (/[A-Za-z]/.test(text) && /\s/.test(text)) tokens = text.split(/\s+/).filter(Boolean);
+    else tokens = Array.from(text).filter(function (c) { return c.trim() !== ''; });
+    tokens = tokens.slice(0, 12);
+    var feats = tokens.map(function (tk) {
+      if (LEXICON[tk]) return LEXICON[tk].slice();
+      // 未知：預設弱名詞，並用 code point 給一點可分辨的抖動（好讓語意頭有東西可分）
+      var cp = Array.from(tk)[0] ? Array.from(tk)[0].codePointAt(0) : 0;
+      var j = (cp % 7) / 20;
+      return [0.6, 0, 0, j];
+    });
+    return { tokens: tokens, feats: feats };
+  }
+
+  var CORE = {
+    softmax: softmax, dot: dot, entropy: entropy, attentionQKV: attentionQKV,
+    posEnc: posEnc, project: project, makeW: makeW,
+    computeHead: computeHead, inductionRun: inductionRun,
+    buildX: buildX, tokenizeCustom: tokenizeCustom,
+    EXAMPLES: EXAMPLES, SEQUENCES: SEQUENCES, HP: HP, DP: DP, IN: IN
+  };
+  if (typeof module !== 'undefined' && module.exports) module.exports = CORE;
+  root.AttnCore = CORE;
+
+  /* ============================================================
+     三、UI（僅在瀏覽器執行；node require 時整段跳過）
+     ============================================================ */
+  if (typeof document === 'undefined' || typeof window === 'undefined') return;
+  const $ = PK.$, elt = PK.el;
+  const LS = 'attn.';
+  var store = PK.store(LS);
+  function pct(x) { return Math.round(x * 100); }
+
+  // ---------- 狀態 ----------
+  var state = {
+    exampleId: store.get('exampleId', 'cat'),
+    customText: store.get('customText', ''),
+    headId: store.get('headId', 'A'),
+    scale: store.get('scale', true),
+    queryIdx: 0,
+    seqId: store.get('seqId', 'abcd'),
+    customSeq: store.get('customSeq', '')
+  };
+  if (['A', 'B', 'C'].indexOf(state.headId) < 0) state.headId = 'A';
+
+  var HEAD_INFO = {
+    A: { name: '語法頭', sub: '動詞 ↔ 論元', desc: '這個頭只在「動詞」上活躍：動詞去找它的主詞與受詞，名詞則回頭找動詞。其他字在這個頭裡沒有要找的對象，注意力就攤平——這正是真實模型「每個頭各有專長」的縮影。' },
+    B: { name: '語意頭', sub: '同類相吸', desc: '這個頭看「語意類別」：有生命的字互相關注、名詞關注名詞。同一種東西會聚在一起，跟語法位置無關。' },
+    C: { name: '位置頭', sub: '看前一個字', desc: '這個頭只看位置：每個字都把注意力投給「前一個字」，用的是正弦位置編碼。記住它——它就是等一下 induction head 的第一層零件。' }
+  };
+
+  var curSent = null, curHead = null; // 快取目前計算結果
+
+  function currentSentence() {
+    if (state.exampleId === 'custom') {
+      var t = CORE.tokenizeCustom(state.customText || '貓 追 老鼠');
+      if (!t.tokens.length) { t = CORE.tokenizeCustom('貓 追 老鼠'); }
+      return { tokens: t.tokens, feats: t.feats, note: '自訂句子（用簡化的自動詞性標記，僅供把玩）', custom: true };
+    }
+    return EXAMPLES.filter(function (e) { return e.id === state.exampleId; })[0] || EXAMPLES[0];
+  }
+  function defaultQuery(sent, headId) {
+    var f = sent.feats, i;
+    if (headId === 'A') { for (i = 0; i < f.length; i++) if (f[i][1] > 0) return i; }
+    if (headId === 'B') { for (i = 0; i < f.length; i++) if (f[i][3] > 0) return i; }
+    if (headId === 'C') return sent.tokens.length - 1;
+    return 0;
+  }
+
+  /* ============ 面板 1：選句子 ============ */
+  function chips(id, list, plus, pickFn, focusId) {
+    var box = $(id);
+    list.concat([{ id: 'custom', label: plus }]).forEach(function (x) { box.appendChild(elt('button', { type: 'button', value: x.id }, x.label)); });
+    return PK.seg(box, function (v) {
+      if (v === 'custom') { $(focusId).focus(); ex.set(state.exampleId, true); sq.set(state.seqId, true); return; }
+      pickFn(v);
+    });
+  }
+  var ex = chips('ex-chips', EXAMPLES, '＋ 自訂', function (v) { state.exampleId = v; store.set('exampleId', v); $('sent-input').value = ''; onSentenceChange(); }, 'sent-input');
+
+  /* ============ 面板 2：自注意力頭 ============ */
+  var heads = PK.seg('head-tabs', function (v) {
+    state.headId = v; store.set('headId', v);
+    state.queryIdx = PK.clamp(defaultQuery(curSent, v), 0, curSent.tokens.length - 1); renderHead();
+  });
+
+  function onSentenceChange() {
+    ex.set(state.exampleId, true);
+    curSent = currentSentence();
+    state.queryIdx = PK.clamp(defaultQuery(curSent, state.headId), 0, curSent.tokens.length - 1);
+    renderTokenStrip();
+    renderHead();
+  }
+
+  function renderTokenStrip() {
+    var strip = $('tok-strip'); strip.textContent = '';
+    curSent.tokens.forEach(function (tk, i) {
+      strip.appendChild(elt('button.qtok', { type: 'button', role: 'option', 'aria-label': '查詢字 ' + tk,
+        onclick: function () { setQuery(i, true); }, onfocus: function () { setQuery(i, false); }, onkeydown: onStripKey }, tk));
+    });
+  }
+  function onStripKey(e) {
+    var n = curSent.tokens.length, i = state.queryIdx;
+    var to = { ArrowRight: (i + 1) % n, ArrowDown: (i + 1) % n, ArrowLeft: (i - 1 + n) % n, ArrowUp: (i - 1 + n) % n, Home: 0, End: n - 1 }[e.key];
+    if (to !== undefined) { e.preventDefault(); setQuery(to, true); }
+  }
+
+  function renderHead() {
+    curHead = CORE.computeHead(curSent.feats, state.headId, state.scale);
+    renderHeatmap();
+    heads.set(state.headId, true);
+    $('head-desc').textContent = HEAD_INFO[state.headId].desc;
+    // 縮放開關 UI
+    $('scale-toggle').checked = state.scale;
+    $('scale-note').textContent = state.scale ? '開：分數除以 √dₖ，注意力較平滑' : '關：分數變大，softmax 變尖銳';
+    $('formula-scale').classList.toggle('off', !state.scale);
+    setQuery(state.queryIdx, false);
+  }
+
+  function renderHeatmap() {
+    var tokens = curSent.tokens, W = curHead.weights;
+    var table = elt('table', null,
+      elt('caption.pk-sr', null, '自注意力權重矩陣：列＝查詢字（誰在看），行＝被關注的字（在看誰），數字為百分比，每列相加為 100%。'),
+      elt('tr', null, elt('th'), tokens.map(function (tk) { return elt('th', { scope: 'col' }, tk); })),
+      tokens.map(function (tk, i) {
+        return elt('tr', null,
+          elt('th', { scope: 'row' }, elt('button', { type: 'button', 'aria-label': '選查詢字 ' + tk, onclick: function () { setQuery(i, true); } }, tk)),
+          W[i].map(function (w, j) {
+            return elt('td', { title: tk + ' → ' + tokens[j] + '：' + pct(w) + '%', style: '--w:' + (w * 100).toFixed(1) + '%', 'class': w > .5 ? 'hi' : null,
+              onmouseenter: function () { hoverRow(i); }, onclick: function () { setQuery(i, true); } }, pct(w) === 0 && w > 0 ? '·' : String(pct(w)));
+          }));
+      }));
+    $('heat').textContent = ''; $('heat').appendChild(table);
+  }
+  function hoverRow(i) { PK.$$('#heat tr').forEach(function (tr, k) { tr.classList.toggle('hover', k === i + 1); }); }
+
+  function argmaxOf(W) { return W.indexOf(Math.max.apply(null, W)); }
+
+  function setQuery(i, moveFocus) {
+    state.queryIdx = i;
+    // token strip 高亮 + roving tabindex
+    PK.$$('#tok-strip button').forEach(function (b, k) {
+      var on = k === i; b.tabIndex = on ? 0 : -1; b.setAttribute('aria-selected', String(on));
+      if (on && moveFocus) b.focus();
+    });
+    // heatmap 選定列 + 對應行
+    var am = argmaxOf(curHead.weights[i]);
+    PK.$$('#heat tr').forEach(function (tr, k) {
+      tr.classList.toggle('sel', k === i + 1);
+      PK.$$('td', tr).forEach(function (td, j) { td.classList.toggle('colsel', k === i + 1 && j === am); });
+    });
+    drawHeadArcs();
+    renderBreakdown(i);
+    renderCalc(i);
+  }
+
+  function renderBreakdown(i) {
+    var tokens = curSent.tokens, W = curHead.weights[i];
+    $('bd-title').textContent = '查詢字「' + tokens[i] + '」把注意力分給了誰';
+    var order = W.map(function (v, j) { return { v: v, j: j }; }).sort(function (a, b) { return b.v - a.v; });
+    PK.bars('bd-list', order.map(function (o) { return { label: tokens[o.j] + (o.j === i ? '（自己）' : ''), v: o.v, text: pct(o.v) + '%' }; }), { max: 1 });
+    // aria-live 摘要（前二名）
+    var top = order.slice(0, 2).map(function (o) { return tokens[o.j] + ' ' + pct(o.v) + '%'; }).join('、');
+    PK.announce('查詢字「' + tokens[i] + '」在' + HEAD_INFO[state.headId].name + '裡最關注：' + top + '。');
+  }
+
+  function renderCalc(i) {
+    var W = curHead.weights[i];
+    PK.roll($('calc-ent'), CORE.entropy(W), { ms: 420, fmt: function (v) { return v.toFixed(2); } });
+    PK.roll($('calc-max'), Math.max.apply(null, W) * 100, { ms: 420, fmt: function (v) { return v.toFixed(0); } });
+    $('calc-dk').textContent = String(curHead.dk);
+    $('calc-scale').textContent = state.scale ? '開（÷√' + curHead.dk + '）' : '關';
+  }
+
+  /* 注意力連線：從第 qi 格畫弧到各格，線越粗權重越大 */
+  function arcs(svgId, wrapId, sel, qi, W, min, grow) {
+    var svg = $(svgId), wrap = $(wrapId), els = PK.$$(sel, wrap);
+    if (!els.length) { svg.innerHTML = ''; return; }
+    var box = wrap.getBoundingClientRect();
+    function at(idx) { var r = els[idx].getBoundingClientRect(); return [r.left - box.left + r.width / 2, r.top - box.top]; }
+    var parts = [], order = W.map(function (v, j) { return { v: v, j: j }; }).sort(function (a, b) { return a.v - b.v; });
+    order.forEach(function (o) {
+      if (o.v < min) return;
+      var a = at(qi), b = at(o.j), x1 = a[0], y = a[1], x2 = b[0], d;
+      if (o.j === qi) d = 'M' + (x1 - 9) + ',' + y + ' C' + (x1 - 16) + ',' + (y - 42) + ' ' + (x1 + 16) + ',' + (y - 42) + ' ' + (x1 + 9) + ',' + y;
+      else d = 'M' + x1 + ',' + y + ' Q' + ((x1 + x2) / 2) + ',' + (Math.min(y, b[1]) - Math.min(80, 24 + Math.abs(x2 - x1) * grow)) + ' ' + x2 + ',' + b[1];
+      parts.push('<path d="' + d + '" fill="none" style="stroke:var(--pk-accent)" stroke-width="' + (1.5 + o.v * 7).toFixed(2) + '" stroke-linecap="round" opacity="' + (0.2 + o.v * 0.78).toFixed(3) + '"/>');
+      parts.push('<circle cx="' + x2 + '" cy="' + b[1] + '" r="' + (2 + o.v * 4).toFixed(2) + '" style="fill:var(--pk-accent)" opacity="' + (0.35 + o.v * 0.65).toFixed(2) + '"/>');
+    });
+    svg.innerHTML = parts.join('');
+    if (!PK.reduced()) { svg.classList.remove('fade'); void svg.getBoundingClientRect(); svg.classList.add('fade'); }
+  }
+  function drawHeadArcs() { if (curSent && curHead) arcs('arc-svg', 'strip-wrap', '.qtok', state.queryIdx, curHead.weights[state.queryIdx], 0.04, 0.34); }
+  function drawIndArcs() { if (curInd) arcs('ind-svg', 'ind-seq-wrap', '.seqtok', curInd.queryPos, curInd.A2[curInd.queryPos], 0.05, 0.3); }
+
+  /* ============ 面板 3：induction head ============ */
+  function parseSeq(text) {
+    text = (text || '').trim();
+    var toks;
+    if (/[A-Za-z0-9]/.test(text) && /\s/.test(text)) toks = text.split(/\s+/).filter(Boolean);
+    else toks = Array.from(text).filter(function (c) { return c.trim() !== ''; });
+    return toks.slice(0, 14);
+  }
+  function currentSeq() {
+    if (state.seqId === 'custom') {
+      var t = parseSeq(state.customSeq); if (t.length < 2) t = SEQUENCES[0].tokens.slice();
+      return t;
+    }
+    return (SEQUENCES.filter(function (s) { return s.id === state.seqId; })[0] || SEQUENCES[0]).tokens.slice();
+  }
+  var curInd = null;
+
+  var sq = chips('seq-chips', SEQUENCES, '＋ 自訂重複序列', function (v) { state.seqId = v; store.set('seqId', v); $('seq-input').value = ''; renderInduction(); }, 'seq-input');
+
+  function renderInduction() {
+    sq.set(state.seqId, true);
+    var toks = currentSeq();
+    curInd = CORE.inductionRun(toks);
+    var r = curInd, n = r.n;
+    var seq = $('ind-seq'); seq.textContent = '';
+    for (var i = 0; i < n; i++) {
+      var chip = elt('div.seqtok', null, elt('b', null, r.tokens[i]), elt('span', null, i >= 1 ? '前字·' + r.prevTok[i] : '—'));
+      if (i === r.queryPos) chip.classList.add('now');
+      if (i === r.prevOcc) chip.classList.add('occ');
+      if (i === r.succPos) chip.classList.add('succ');
+      seq.appendChild(chip);
+    }
+    // 預測長條
+    var order = r.predDist.map(function (v, k) { return { v: v, k: k }; }).sort(function (a, b) { return b.v - a.v; }).slice(0, 6);
+    PK.bars('ind-pred', order.map(function (o) { return { label: r.vocab[o.k], v: o.v, text: pct(o.v) + '%', color: o.k === r.predIdx ? 'var(--pk-accent)' : 'var(--k)' }; }), { max: 1 });
+    // 說明句
+    var cur = r.tokens[r.queryPos];
+    if (r.prevOcc >= 0 && r.succPos >= 0) {
+      $('ind-explain').innerHTML = '目前 token 是「<b>' + cur + '</b>」。歸納頭回頭找上一個「' + cur + '」（第 ' + (r.prevOcc + 1) + ' 格），看它後面接的是「<b>' + r.tokens[r.succPos] + '</b>」，於是預測下一個字＝「<b>' + r.predTok + '</b>」，信心 ' + pct(r.confidence) + '%。這就是在上下文裡「複製」。';
+    } else {
+      $('ind-explain').innerHTML = '目前 token 是「<b>' + cur + '</b>」，但它在前文沒有出現過，歸納頭找不到可複製的後繼——換一個「有重複」的序列才看得到電路發動。';
+    }
+    $('ind-status').textContent = '序列 ' + r.tokens.join(' ') + '，歸納頭預測下一個字是「' + r.predTok + '」，信心 ' + pct(r.confidence) + '%。';
+    drawIndArcs();
+  }
+
+  /* ============ 事件接線 ============ */
+  // 句子自訂輸入
+  var sentTimer = 0;
+  $('sent-input').addEventListener('input', function () {
+    state.customText = this.value; store.set('customText', this.value);
+    if (this.value.trim()) { state.exampleId = 'custom'; store.set('exampleId', 'custom'); }
+    clearTimeout(sentTimer); sentTimer = setTimeout(onSentenceChange, 180);
+  });
+  // 縮放開關
+  $('scale-toggle').addEventListener('change', function () { state.scale = this.checked; store.set('scale', state.scale); renderHead(); });
+  // induction 自訂
+  var seqTimer = 0;
+  $('seq-input').addEventListener('input', function () {
+    state.customSeq = this.value; store.set('customSeq', this.value);
+    if (this.value.trim()) { state.seqId = 'custom'; store.set('seqId', 'custom'); }
+    clearTimeout(seqTimer); seqTimer = setTimeout(renderInduction, 180);
+  });
+  window.addEventListener('resize', function () { drawHeadArcs(); drawIndArcs(); });
+
+  /* ============ 開機 ============ */
+  onSentenceChange();
+  renderInduction();
+  if (document.fonts) document.fonts.ready.then(function () { drawHeadArcs(); drawIndArcs(); });
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script>
 </body>
 </html>

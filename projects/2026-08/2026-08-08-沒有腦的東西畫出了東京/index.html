@@ -1,228 +1,64 @@
 <!DOCTYPE html>
-<html lang="zh-Hant-TW">
+<html data-look="mast" lang="zh-Hant-TW">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>沒有腦的東西畫出了東京</title>
 <meta name="description" content="三十個城市，中間是東京。你先畫一次鐵路網——然後看一坨黃色的黏液，用一條蠢到不行的規則，畫出差不多同一張。">
+<script src="../../../assets/kit/kit.js" data-use="table"></script>
 <style>
-  :root{
-    --bg:#070a0f; --bg2:#0b1018;
-    --dish:#111823; --dish2:#0a0f16; --rim:#1e2a37;
-    --fg:#e9eff6; --dim:#8698ab; --dim2:#5b6d7e;
-    --you:#57cfef; --slime:#f3c34c; --jr:#ff8271;
-    --line:#1a2431;
-    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang TC","Noto Sans CJK TC","Microsoft JhengHei",sans-serif;
-    --mono:"SF Mono",ui-monospace,"Cascadia Mono",Menlo,Consolas,"Noto Sans Mono CJK TC",monospace;
-  }
-  *{box-sizing:border-box}
-  [hidden]{display:none !important}
-  html{scroll-behavior:smooth; background:var(--bg)}
-  body{
-    margin:0; background:var(--bg); color:var(--fg); font-family:var(--sans);
-    font-size:17px; line-height:1.82; -webkit-font-smoothing:antialiased; overflow-x:hidden;
-  }
-  a{color:inherit}
-  :focus-visible{outline:2px solid var(--slime); outline-offset:3px; border-radius:4px}
-
-  .home{
-    position:fixed; top:12px; left:14px; z-index:80;
-    font-size:12px; letter-spacing:.09em; color:var(--dim); text-decoration:none;
-    padding:6px 11px; border-radius:999px; background:rgba(7,10,15,.7);
-    border:1px solid rgba(255,255,255,.08); backdrop-filter:blur(6px);
-    transition:color .2s, border-color .2s;
-  }
-  .home:hover,.home:focus-visible{color:var(--fg); border-color:rgba(255,255,255,.24)}
-
-  /* ─────────── 版面：左邊釘住的培養皿，右邊捲動的故事 ─────────── */
-  .layout{max-width:1420px; margin:0 auto; padding:0 20px}
-  @media(min-width:900px){
-    .layout{display:grid; grid-template-columns:minmax(0,1fr) minmax(360px,430px); gap:44px; padding:0 30px}
-    .stage{position:sticky; top:0; height:100vh; height:100svh; align-self:start;
-           display:flex; flex-direction:column; justify-content:center; gap:12px; padding:18px 0}
-  }
-  @media(max-width:899px){
-    .stage{position:sticky; top:0; z-index:20; padding:8px 0 10px;
-           background:linear-gradient(180deg,var(--bg) 92%,rgba(7,10,15,0));
-           margin:0 -20px; padding-left:20px; padding-right:20px}
-    body{font-size:16px}
-    .caption{font-size:9.5px; gap:4px 12px; margin-top:7px}
-    .hud div{padding:7px 6px 8px}
-    .hud b{font-size:17px}
-    .hudwho{margin-top:5px}
-  }
-
-  /* ─────────── 培養皿 ─────────── */
-  .dish{
-    position:relative; width:100%; border-radius:18px; overflow:hidden;
-    background:radial-gradient(120% 100% at 50% 30%, var(--dish), var(--dish2) 70%, #060a10);
-    border:1px solid var(--rim); box-shadow:0 24px 60px -30px #000, inset 0 0 60px -20px rgba(120,160,200,.09);
-    height:min(58vh,520px);
-  }
-  @media(max-width:899px){ .dish{height:40vh; height:40svh; min-height:230px} }
-  .dish.drawing{touch-action:none}
-  .dish canvas{position:absolute; inset:0; display:block; width:100%; height:100%}
-  .nodes{position:absolute; inset:0}
-  .node{
-    position:absolute; width:30px; height:30px; margin:-15px 0 0 -15px; padding:0;
-    background:transparent; border:0; border-radius:50%; cursor:pointer;
-    pointer-events:none; -webkit-tap-highlight-color:transparent;
-  }
-  .node::after{
-    content:""; position:absolute; inset:5px; border-radius:50%;
-    border:1.5px solid transparent; transition:transform .18s ease, border-color .18s ease;
-    transform:scale(.6);
-  }
-  .node:focus-visible::after{border-color:var(--slime); transform:scale(1.25)}
-  .node[aria-pressed=true]::after{border-color:var(--you); transform:scale(1.35)}
-
-  .caption{
-    display:flex; flex-wrap:wrap; align-items:center; gap:6px 16px;
-    font-family:var(--mono); font-size:10.5px; letter-spacing:.06em; color:var(--dim2); margin-top:9px;
-  }
-  .caption i{display:inline-block; width:16px; height:0; border-top:2.5px solid currentColor; vertical-align:middle; margin-right:5px}
-  .caption .k{display:inline-flex; align-items:center; white-space:nowrap}
-  .k.you{color:var(--you)} .k.sl{color:var(--slime)} .k.jr{color:var(--jr)}
-
-  /* HUD：三個數字 */
-  .hud{
-    display:grid; grid-template-columns:repeat(3,1fr); gap:1px; background:var(--line);
-    border:1px solid var(--line); border-radius:12px; overflow:hidden; margin-top:10px;
-  }
-  .hud div{background:var(--bg2); padding:9px 10px 10px; text-align:center}
-  .hud span{display:block; font-family:var(--mono); font-size:9.5px; letter-spacing:.1em; color:var(--dim2); margin-bottom:2px}
-  .hud b{font-family:var(--mono); font-size:19px; font-weight:600; letter-spacing:-.01em; font-variant-numeric:tabular-nums}
-  .hud small{font-size:.55em; color:var(--dim); font-weight:400; margin-left:2px}
-  .hudwho{
-    font-family:var(--mono); font-size:10px; letter-spacing:.16em; color:var(--dim2);
-    text-align:center; margin-top:7px; transition:color .3s;
-  }
-
-  /* ─────────── 故事欄 ─────────── */
-  .story{padding:0 0 8vh}
-  @media(min-width:900px){ .story{padding-top:14vh} }
-  @media(max-width:899px){ .story{padding-top:22px} }
-  .act{padding:0 0 12vh}
-  @media(max-width:899px){ .act{padding-bottom:15vh} }
-  .kick{
-    font-family:var(--mono); font-size:10.5px; letter-spacing:.3em; color:var(--dim2);
-    margin:0 0 1.4em; display:flex; align-items:center; gap:10px;
-  }
-  .kick::before{content:""; width:22px; height:1px; background:var(--line)}
-  h1{font-size:clamp(2rem,5.2vw,2.9rem); line-height:1.16; margin:0 0 .7em; font-weight:600; letter-spacing:-.015em}
-  h2{font-size:clamp(1.35rem,3.2vw,1.72rem); line-height:1.35; margin:0 0 .8em; font-weight:600; letter-spacing:-.01em}
-  p{margin:0 0 1.1em}
-  .dim{color:var(--dim)}
-  strong{color:#fff; font-weight:600}
-  em{font-style:normal; color:var(--slime)}
-  .you-t{color:var(--you)} .sl-t{color:var(--slime)} .jr-t{color:var(--jr)}
-
-  .rise{opacity:0; transform:translateY(14px); transition:opacity .7s ease, transform .7s cubic-bezier(.2,.7,.3,1)}
-  .rise.in{opacity:1; transform:none}
-
-  .btn{
-    font-family:var(--sans); font-size:14.5px; font-weight:600; letter-spacing:.02em; color:var(--fg);
-    background:rgba(255,255,255,.045); border:1px solid var(--rim); border-radius:11px;
-    padding:13px 20px; cursor:pointer; transition:background .18s, border-color .18s, transform .12s, color .18s;
-  }
-  .btn:hover{background:rgba(255,255,255,.09); border-color:#33465b}
-  .btn:active{transform:translateY(1px)}
-  .btn:disabled{opacity:.4; cursor:default}
-  .btn.hero{
-    border-color:rgba(243,195,76,.5); color:var(--slime); background:rgba(243,195,76,.08);
-    font-size:16px; padding:15px 24px;
-  }
-  .btn.hero:hover{background:rgba(243,195,76,.16); border-color:var(--slime)}
-
-  .hint{
-    font-family:var(--mono); font-size:12px; line-height:1.7; color:var(--dim);
-    min-height:1.7em; margin:.9em 0 0;
-  }
-  .keys{
-    font-family:var(--mono); font-size:11.5px; color:var(--dim2); line-height:2;
-    border-left:2px solid var(--line); padding-left:14px; margin:1.4em 0;
-  }
-  kbd{
-    font-family:var(--mono); font-size:10.5px; color:var(--dim); background:rgba(255,255,255,.05);
-    border:1px solid var(--line); border-radius:4px; padding:1px 5px; margin:0 1px;
-  }
-
-  .card{
-    border:1px solid var(--line); border-radius:14px; padding:16px 18px; margin:1.6em 0;
-    background:linear-gradient(180deg,rgba(255,255,255,.028),rgba(255,255,255,0));
-  }
-  .card h3{
-    font-family:var(--mono); font-size:10.5px; letter-spacing:.2em; color:var(--dim2);
-    font-weight:600; margin:0 0 12px;
-  }
-  .verdict{font-size:15px; line-height:1.75; color:var(--fg); margin:0}
-  .verdict b{color:var(--you)}
-
-  /* 三方對照 */
-  table{width:100%; border-collapse:collapse; font-family:var(--mono); margin:.4em 0 0}
-  caption{caption-side:top; text-align:left; font-family:var(--mono); font-size:10.5px;
-          letter-spacing:.2em; color:var(--dim2); padding-bottom:10px}
-  th,td{padding:9px 6px; text-align:right; font-size:13.5px; border-bottom:1px solid var(--line); font-variant-numeric:tabular-nums}
-  th:first-child,td:first-child{text-align:left; font-size:11px; color:var(--dim2); letter-spacing:.04em; font-weight:400}
-  thead th{font-size:11px; letter-spacing:.06em; font-weight:600; color:var(--dim)}
-  thead th.c-you{color:var(--you)} thead th.c-sl{color:var(--slime)} thead th.c-jr{color:var(--jr)}
-  tbody tr:last-child th,tbody tr:last-child td{border-bottom:0}
-  td.best{color:#fff; position:relative}
-  td.best::after{content:"·"; position:absolute; right:-2px; top:6px; color:var(--slime)}
-
-  .bignum{
-    font-family:var(--mono); font-size:clamp(2.6rem,11vw,4.4rem); font-weight:300; letter-spacing:-.04em;
-    color:var(--slime); line-height:1; margin:.5em 0 .1em; font-variant-numeric:tabular-nums;
-  }
-  .bignum small{display:block; font-size:.16em; letter-spacing:.28em; color:var(--dim2); margin-top:1.7em}
-
-  .rule{
-    border:1px dashed rgba(243,195,76,.35); border-radius:14px; padding:18px 20px; margin:1.8em 0;
-    background:rgba(243,195,76,.045); font-size:15.5px; line-height:1.8;
-  }
-  .rule p{margin:0 0 .5em} .rule p:last-child{margin:0}
-  .rule .n{font-family:var(--mono); color:var(--slime); margin-right:8px}
-
-  .note{font-size:14px; color:var(--dim); line-height:1.8}
-  .final{font-size:clamp(1.2rem,3.4vw,1.55rem); line-height:1.55; color:#fff; font-weight:500}
-
-  footer{
-    border-top:1px solid var(--line); margin-top:8vh; padding:22px 0 40px;
-    font-family:var(--mono); font-size:10.5px; letter-spacing:.05em; color:var(--dim2);
-    display:flex; justify-content:space-between; gap:14px; flex-wrap:wrap;
-  }
-  footer a{color:var(--dim2); text-decoration:none; border-bottom:1px solid var(--line)}
-  footer a:hover{color:var(--dim)}
-
-  .sr{position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap}
-
-  @media (prefers-reduced-motion: reduce){
-    html{scroll-behavior:auto}
-    .rise{opacity:1; transform:none; transition:none}
-    .node::after{transition:none}
-    *{animation-duration:.001ms !important; animation-iteration-count:1 !important}
-  }
+:root{ --pk-bg:#f5dc3a; --pk-ink:#1f1a05; --pk-accent:#5a2f80; --you:#00496a; --slime:#613000; --jr:#8b0000; --pk-h1:clamp(40px,7.4vw,112px); }
+.mast{ padding-top:76px; padding-bottom:18px; } .mast h1{ font-size:var(--pk-h1); line-height:1.18; margin:0; border-bottom:8px solid var(--pk-ink); padding-bottom:.25em; }
+.layout{ max-width:1248px; margin:0 auto; padding:0 var(--pk-gut); }
+@media (min-width:900px){
+  .layout{ display:grid; grid-template-columns:minmax(0,1fr) minmax(340px,430px); gap:44px; }
+  .stage{ position:sticky; top:0; height:100svh; align-self:start; display:flex; flex-direction:column; justify-content:center; }
+  .story{ padding-top:6vh; }
+}
+@media (max-width:899px){
+  .stage{ position:sticky; top:0; z-index:20; background:var(--pk-bg); padding:8px 0; border-bottom:2px solid var(--pk-ink); }
+  .dish{ height:38svh !important; min-height:220px !important; } .hud b{ font-size:18px !important; } .legend,.hudwho{ font-size:12.5px !important; } .story{ padding-top:22px; }
+}
+.dish{ position:relative; width:100%; height:min(62vh,560px); overflow:hidden; border:3px solid var(--pk-ink); border-radius:22px; background:color-mix(in oklab,#fff 45%,var(--pk-bg)); }
+.dish.drawing{ touch-action:none; } .dish canvas{ position:absolute; inset:0; width:100%; height:100%; } .nodes{ position:absolute; inset:0; }
+.node{ position:absolute; width:30px; height:30px; margin:-15px 0 0 -15px; padding:0; background:none; border:0; border-radius:50%; pointer-events:none; }
+.node::after{ content:""; position:absolute; inset:5px; border-radius:50%; border:2px solid transparent; transform:scale(.6); transition:transform .18s; }
+.node:focus-visible::after{ border-color:var(--slime); transform:scale(1.25); }
+.node[aria-pressed=true]::after{ border-color:var(--you); transform:scale(1.35); }
+.legend{ margin-top:8px; } .legend i{ height:4px; vertical-align:middle; }
+.hud{ display:flex; margin-top:8px; border-block:2px solid var(--pk-ink); } .hud div{ flex:1; padding:6px 4px; text-align:center; }
+.hud span{ display:block; font-size:13px; } .hud b{ font:900 26px/1.3 var(--pk-mono); font-variant-numeric:tabular-nums; }
+.hudwho{ text-align:center; font-weight:700; font-size:14px; margin:6px 0 0; }
+.act{ padding-bottom:12vh; } h2{ margin-top:0; }
+kbd{ font:13px var(--pk-mono); border:1.5px solid var(--pk-ink); border-radius:4px; padding:0 5px; }
+.hint{ font-weight:700; color:var(--pk-accent); min-height:1.9em; }
+.verdict{ margin:0; }
+#cmp caption{ text-align:left; font-weight:700; } #cmp td{ text-align:right; font-variant-numeric:tabular-nums; } #cmp thead th{ text-align:right; }
+.c-you{ color:var(--you); } .c-sl{ color:var(--slime); } .c-jr{ color:var(--jr); } td.best{ font-weight:900; text-decoration:underline 3px; }
+.rule{ font:900 20px/1.8 var(--pk-serif); border-block:3px solid var(--slime); padding:14px 0; margin:1.6em 0; } .rule p{ margin:.3em 0; }
+.bignum{ font:900 clamp(40px,11vw,66px)/1.2 var(--pk-mono); color:var(--slime); margin:.4em 0 0; } .bignum small{ display:block; font:700 18px var(--pk-font); }
+.final{ font:900 26px/1.8 var(--pk-serif); }
 </style>
 </head>
 <body>
 
-<a class="home" href="../../../index.html" aria-label="回到首頁：每日小專案">← 回首頁</a>
+<a class="pk-home" href="../../../index.html">← 回首頁</a>
+
+<header class="mast pk-wrap is-wide">
+      <p class="pk-kicker">關 東 · 三 十 個 城 市</p>
+      <h1 class="rv">JR 想了幾十年的那張圖，<br>你先畫畫看</h1>
+</header>
 
 <div class="layout">
 
-  <!-- ══════════ 舞台：一張地圖，從頭用到尾 ══════════ -->
-  <div class="stage">
+    <div class="stage">
     <div class="dish" id="dish">
       <canvas id="map" aria-hidden="true"></canvas>
       <div class="nodes" id="nodes" role="group" aria-label="關東三十個城市。用方向鍵移動，Enter 選取或連線"></div>
     </div>
-    <div class="caption">
-      <span class="k">●&nbsp;城市</span>
-      <span class="k you"><i></i>你畫的</span>
-      <span class="k sl"><i></i>黏菌</span>
-      <span class="k jr"><i></i>JR（示意）</span>
-      <span class="k">海／山＝過不去</span>
-    </div>
+    <p class="pk-legend legend">
+      <span>●&nbsp;城市</span><span><i style="--c:var(--you)"></i>你畫的</span><span><i style="--c:var(--slime)"></i>黏菌</span><span><i style="--c:var(--jr)"></i>JR（示意）</span><span>海／山＝過不去</span>
+    </p>
     <div class="hud">
       <div><span>總長度</span><b id="mLen">—</b></div>
       <div><span>平均繞路</span><b id="mDet">—</b></div>
@@ -231,35 +67,32 @@
     <p class="hudwho" id="hudWho">還沒有人畫任何一條線</p>
   </div>
 
-  <!-- ══════════ 故事 ══════════ -->
-  <main class="story">
+    <main class="story">
 
     <!-- 鉤子 -->
     <section class="act" id="act0">
-      <p class="kick rise">關 東 · 三 十 個 城 市</p>
-      <h1 class="rise">JR 想了幾十年的那張圖，<br>你先畫畫看</h1>
-      <p class="rise">那三十個點，是東京周邊的城市。正中間、帶著白色圈圈的那個，是<strong>東京</strong>。</p>
-      <p class="rise">深藍色那塊是東京灣，西邊那兩塊是山。<strong>都過不去。</strong></p>
-      <p class="rise">真正的路線圖，是幾十年、無數場會議、無數份預算書談出來的結果。現在那張圖不在了，桌上只剩這三十個點。</p>
-      <p class="rise dim">先別急著往下捲。往左邊看，動手。</p>
+      <p class="rv">那三十個點，是東京周邊的城市。正中間、帶著白色圈圈的那個，是<strong>東京</strong>。</p>
+      <p class="rv">深藍色那塊是東京灣，西邊那兩塊是山。<strong>都過不去。</strong></p>
+      <p class="rv">真正的路線圖，是幾十年、無數場會議、無數份預算書談出來的結果。現在那張圖不在了，桌上只剩這三十個點。</p>
+      <p class="rv pk-dim">先別急著往下捲。往左邊看，動手。</p>
     </section>
 
     <!-- 你畫 -->
     <section class="act" id="act1">
-      <p class="kick rise">第 一 位 參 賽 者 · 你</p>
-      <h2 class="rise">規則只有一條：每個城市都要連得上</h2>
-      <p class="rise">點一個城市，再點另一個，中間就多一條路。連著點下去可以一路拉成一條線。也可以直接<strong>按住拖過去</strong>。</p>
-      <p class="rise">點在同一條線的兩端，就把它拆掉。</p>
-      <p class="keys rise">
+      <p class="pk-kicker rv">第 一 位 參 賽 者 · 你</p>
+      <h2 class="rv">規則只有一條：每個城市都要連得上</h2>
+      <p class="rv">點一個城市，再點另一個，中間就多一條路。連著點下去可以一路拉成一條線。也可以直接<strong>按住拖過去</strong>。</p>
+      <p class="rv">點在同一條線的兩端，就把它拆掉。</p>
+      <p class="keys rv">
         鍵盤：<kbd>Tab</kbd> 進入地圖　<kbd>↑↓←→</kbd> 換城市<br>
         <kbd>Enter</kbd> 選取／連線　<kbd>Esc</kbd> 取消選取
       </p>
-      <p class="rise">左上那三個數字會一直跟著你動：<strong>要蓋多長</strong>、<strong>大家平均要繞多遠</strong>、<strong>斷一條會不會有城市被孤立</strong>。</p>
+      <p class="rv">左上那三個數字會一直跟著你動：<strong>要蓋多長</strong>、<strong>大家平均要繞多遠</strong>、<strong>斷一條會不會有城市被孤立</strong>。</p>
       <p class="hint" id="hint" role="status" aria-live="polite">還沒有任何一條線。</p>
-      <p class="rise" style="margin-top:1.5em">
-        <button class="btn" id="btnDone" type="button">我畫完了，看看成績</button>
+      <p class="rv">
+        <button class="pk-btn" id="btnDone" type="button">我畫完了，看看成績</button>
       </p>
-      <div class="card" id="scoreCard" hidden>
+      <div class="pk-panel" id="scoreCard" hidden>
         <h3>你 的 網 路</h3>
         <p class="verdict" id="verdict"></p>
       </div>
@@ -267,27 +100,27 @@
 
     <!-- 轉折 -->
     <section class="act" id="act2" hidden>
-      <p class="kick rise">第 二 位 參 賽 者 · ？</p>
-      <h2 class="rise">現在，換牠上場</h2>
-      <p class="rise">牠沒有規劃部門，沒有預算書，沒有開過任何一場會。</p>
-      <p class="rise">也沒有腦。沒有神經元。<strong>甚至不是多細胞生物</strong>——牠是<em>一顆</em>細胞，裡面裝著幾百萬個細胞核，攤開來像一片黃色的網。名字叫<strong>多頭絨泡黏菌</strong>（<span lang="la">Physarum polycephalum</span>）。</p>
-      <p class="rise">2010 年，北海道大學的中垣俊之團隊把牠放進一個濕的培養皿。他們按照<strong>東京周邊城市的實際地理位置</strong>，在每個位置擺上一片燕麥當食物。</p>
-      <p class="rise">黏菌討厭強光。所以研究者<em>用光線把海和山畫了進去</em>——照亮的地方，牠不會爬過去。</p>
-      <p class="rise">然後把牠放在「東京」上，關燈，等。</p>
-      <p class="rise" style="margin-top:1.6em">
-        <button class="btn hero" id="btnGo" type="button">放牠上去</button>
+      <p class="pk-kicker rv">第 二 位 參 賽 者 · ？</p>
+      <h2 class="rv">現在，換牠上場</h2>
+      <p class="rv">牠沒有規劃部門，沒有預算書，沒有開過任何一場會。</p>
+      <p class="rv">也沒有腦。沒有神經元。<strong>甚至不是多細胞生物</strong>——牠是<em>一顆</em>細胞，裡面裝著幾百萬個細胞核，攤開來像一片黃色的網。名字叫<strong>多頭絨泡黏菌</strong>（<span lang="la">Physarum polycephalum</span>）。</p>
+      <p class="rv">2010 年，北海道大學的中垣俊之團隊把牠放進一個濕的培養皿。他們按照<strong>東京周邊城市的實際地理位置</strong>，在每個位置擺上一片燕麥當食物。</p>
+      <p class="rv">黏菌討厭強光。所以研究者<em>用光線把海和山畫了進去</em>——照亮的地方，牠不會爬過去。</p>
+      <p class="rv">然後把牠放在「東京」上，關燈，等。</p>
+      <p class="rv">
+        <button class="pk-btn" id="btnGo" type="button">放牠上去</button>
       </p>
       <p class="hint" id="narrate" role="status" aria-live="polite"></p>
     </section>
 
     <!-- 對照 -->
     <section class="act" id="act3" hidden>
-      <p class="kick rise">二 十 六 小 時 後</p>
-      <h2 class="rise">把真正的 JR 路線疊上去</h2>
-      <p class="rise">珊瑚色那幾條，是實際的 JR 東京鐵路網（示意畫法）。黃色的是黏菌。</p>
-      <p class="rise" id="matchLine"></p>
-      <div class="card rise">
-        <table id="cmp">
+      <p class="pk-kicker rv">二 十 六 小 時 後</p>
+      <h2 class="rv">把真正的 JR 路線疊上去</h2>
+      <p class="rv">珊瑚色那幾條，是實際的 JR 東京鐵路網（示意畫法）。黃色的是黏菌。</p>
+      <p class="rv" id="matchLine"></p>
+      <div class="pk-scroll rv">
+        <table class="pk-table" id="cmp">
           <caption>三 方 對 照</caption>
           <thead><tr><th scope="col"></th><th scope="col" class="c-you">你</th><th scope="col" class="c-sl">黏菌</th><th scope="col" class="c-jr">JR</th></tr></thead>
           <tbody>
@@ -298,39 +131,35 @@
           </tbody>
         </table>
       </div>
-      <p class="rise">數字擺在一起就很清楚：這坨黏液蓋出來的東西，<strong>造價跟 JR 差不多、繞路多一點點、但更禁得起斷</strong>。</p>
-      <p class="rise dim">論文裡真正做的比較更嚴謹，結論是同一個方向：在成本、運輸效率、抗斷裂韌性這三項上，黏菌長出來的網路可以和人類工程師規劃的相當，某些指標上甚至更好。</p>
+      <p class="rv">數字擺在一起就很清楚：這坨黏液蓋出來的東西，<strong>造價跟 JR 差不多、繞路多一點點、但更禁得起斷</strong>。</p>
+      <p class="rv pk-dim">論文裡真正做的比較更嚴謹，結論是同一個方向：在成本、運輸效率、抗斷裂韌性這三項上，黏菌長出來的網路可以和人類工程師規劃的相當，某些指標上甚至更好。</p>
     </section>
 
     <!-- 記憶點 -->
     <section class="act" id="act4" hidden>
-      <p class="kick rise">牠 用 的 規 則</p>
-      <h2 class="rise">蠢到你會有點生氣</h2>
-      <p class="rise">黏菌身體裡是一堆管子，管子裡的原生質來回流動。牠遵守的規則整條抄在下面：</p>
-      <div class="rule rise">
+      <p class="pk-kicker rv">牠 用 的 規 則</p>
+      <h2 class="rv">蠢到你會有點生氣</h2>
+      <p class="rv">黏菌身體裡是一堆管子，管子裡的原生質來回流動。牠遵守的規則整條抄在下面：</p>
+      <div class="rule rv">
         <p><span class="n">1.</span>流過的量多的管子，變粗。</p>
         <p><span class="n">2.</span>流過的量少的管子，萎縮，最後消失。</p>
       </div>
-      <p class="rise">沒有第三條。</p>
-      <p class="rise">沒有全域地圖，沒有目標函數，沒有誰在中間協調，沒有任何一個地方存著「整張網路長什麼樣」。粗的管子阻力小，於是吸走更多流量，於是變得更粗——就這個正回饋，反覆跑一整晚。</p>
-      <p class="rise">你剛才畫線的時候在想什麼？「這裡應該接一條」「這樣太繞了」「這條備用」。你在腦子裡跑了一個模型。</p>
-      <p class="rise"><strong>牠沒有腦子可以跑。</strong></p>
-      <p class="rise note" style="margin-top:2em">研究者把這兩條規則寫成了方程式，調一個參數就能讓網路在「省錢」和「耐斷」之間滑動。他們認為這對設計真實世界的網路有用——那是他們的詮釋。至於「所以認知不需要腦嗎」，論文沒有這樣說；那是另一群人在吵的架。</p>
+      <p class="rv">沒有第三條。</p>
+      <p class="rv">沒有全域地圖，沒有目標函數，沒有誰在中間協調，沒有任何一個地方存著「整張網路長什麼樣」。粗的管子阻力小，於是吸走更多流量，於是變得更粗——就這個正回饋，反覆跑一整晚。</p>
+      <p class="rv">你剛才畫線的時候在想什麼？「這裡應該接一條」「這樣太繞了」「這條備用」。你在腦子裡跑了一個模型。</p>
+      <p class="rv"><strong>牠沒有腦子可以跑。</strong></p>
+      <p class="rv pk-note">研究者把這兩條規則寫成了方程式，調一個參數就能讓網路在「省錢」和「耐斷」之間滑動。他們認為這對設計真實世界的網路有用——那是他們的詮釋。至於「所以認知不需要腦嗎」，論文沒有這樣說；那是另一群人在吵的架。</p>
 
-      <p class="rise" style="margin-top:3em">最後拉遠一點。</p>
-      <p class="rise">三十個城市之間，有 435 條線可以畫，也就是——</p>
-      <p class="bignum" id="bignum">0<small>種 畫 法</small></p>
-      <p class="rise">比可觀測宇宙裡的原子還多十的五十次方倍。</p>
-      <p class="rise final" style="margin-top:1.6em">牠一種也沒有算過。<br>牠只是流來流去。</p>
+      <p class="rv">最後拉遠一點。</p>
+      <p class="rv">三十個城市之間，有 435 條線可以畫，也就是——</p>
+      <p class="bignum" id="bignum"><span>0</span><small>種 畫 法</small></p>
+      <p class="rv">比可觀測宇宙裡的原子還多十的五十次方倍。</p>
+      <p class="rv final">牠一種也沒有算過。<br>牠只是流來流去。</p>
     </section>
-
-    <footer>
-      <span>資料來源：Tero et al., Science (2010)</span>
-      <a href="../../../index.html">← 回首頁</a>
-    </footer>
 
   </main>
 </div>
+<footer class="pk-foot">資料來源：Tero et al., Science (2010)</footer>
 
 <script>
 (function(){
@@ -627,8 +456,7 @@ var JR      = buildJR();
 var HUBDIST = dijkstraFromHub(CANDS);
 
 /* ══════════════════════════ 環境 ══════════════════════════ */
-var mReduced = matchMedia("(prefers-reduced-motion: reduce)");
-function reduced(){ return mReduced.matches; }
+var reduced = PK.reduced, store = PK.store(LS);
 
 var dish   = document.getElementById("dish");
 var cv     = document.getElementById("map");
@@ -715,13 +543,11 @@ function youEdges(){
   return out;
 }
 function saveYou(){
-  try { localStorage.setItem(LS + "net", JSON.stringify(Object.keys(S.you))); } catch(e){}
+  store.set("net", Object.keys(S.you));
 }
 function loadYou(){
   try {
-    var raw = localStorage.getItem(LS + "net");
-    if (!raw) return;
-    var arr = JSON.parse(raw);
+    var arr = store.get("net", null);
     if (!arr || !arr.length) return;
     for (var i=0;i<arr.length;i++){
       var p = String(arr[i]).split("_"), a=+p[0], b=+p[1];
@@ -766,19 +592,13 @@ function setHud(m, who, colour){
   hudWho.textContent = who;
 }
 function rollNum(el, from, to, fmt){
-  if (reduced() || Math.abs(to-from) < 1){ el.textContent = fmt(to); return; }
-  var t0 = performance.now(), dur = 520;
-  if (el._raf) cancelAnimationFrame(el._raf);
-  (function tick(now){
-    var k = Math.max(0, Math.min(1, (now-t0)/dur)), e = 1-Math.pow(1-k,3);
-    el.textContent = fmt(from + (to-from)*e);
-    if (k<1) el._raf = requestAnimationFrame(tick);
-  })(t0);
+  PK.roll(el, to, { from: from, ms: 520, fmt: fmt });
 }
 
 function updateYouHud(){
   var e = youEdges(), m = measure(e);
   if (!e.length){
+    if (mLen._pkr){ PK.untick(mLen._pkr); mLen._pkr = null; }
     mLen.textContent="—"; mDet.textContent="—"; mRisk.textContent="—";
     lastHud.len = 0;
     hudWho.textContent = "還沒有人畫任何一條線";
@@ -792,15 +612,7 @@ function updateYouHud(){
 var dirty = true;
 function mark(){ dirty = true; }
 
-function roundRectPath(x,y,w,h,r){
-  ctx.beginPath();
-  ctx.moveTo(x+r,y);
-  ctx.arcTo(x+w,y,x+w,y+h,r);
-  ctx.arcTo(x+w,y+h,x,y+h,r);
-  ctx.arcTo(x,y+h,x,y,r);
-  ctx.arcTo(x,y,x+w,y,r);
-  ctx.closePath();
-}
+function roundRectPath(x,y,w,h,r) { ctx.beginPath(); ctx.roundRect(x,y,w,h,r); }
 function drawBlockers(){
   for (var i=0;i<BLOCK.length;i++){
     var b = BLOCK[i], pts = b.pts;
@@ -809,18 +621,18 @@ function drawBlockers(){
     for (var j=1;j<pts.length;j++) ctx.lineTo(GX(pts[j][0]), GY(pts[j][1]));
     ctx.closePath();
     if (b.kind === "sea"){
-      ctx.fillStyle = "rgba(58,104,150,.20)";
-      ctx.strokeStyle = "rgba(90,150,200,.22)";
+      ctx.fillStyle = "rgba(75,128,182,0.2)";
+      ctx.strokeStyle = "rgba(17,94,146,0.22)";
     } else {
-      ctx.fillStyle = "rgba(126,110,80,.17)";
-      ctx.strokeStyle = "rgba(170,150,110,.18)";
+      ctx.fillStyle = "rgba(130,112,78,0.17)";
+      ctx.strokeStyle = "rgba(100,80,36,0.18)";
     }
     ctx.fill();
     ctx.lineWidth = 1; ctx.stroke();
     if (S.lightAlpha > 0.01){
       ctx.save();
       ctx.globalCompositeOperation = "lighter";
-      ctx.fillStyle = "rgba(255,246,214," + (0.16*S.lightAlpha).toFixed(3) + ")";
+      ctx.fillStyle = "rgba(31,26,5," + (0.16*S.lightAlpha).toFixed(3) + ")";
       ctx.fill();
       ctx.restore();
     }
@@ -850,7 +662,7 @@ function drawSlime(){
   if (mx <= 0) return;
   ctx.save();
   ctx.lineCap = "round";
-  ctx.shadowColor = "rgba(243,195,76,.55)";
+  ctx.shadowColor = "rgba(97,48,0,0.55)";
   ctx.shadowBlur = 8;
   for (i=0;i<CANDS.length;i++){
     var e = CANDS[i], rel = S.D[i]/mx;
@@ -867,7 +679,7 @@ function drawSlime(){
     if (alpha <= 0.012) continue;
     var w = 0.7 + 8.2 * Math.pow(rel, 0.45);
     ctx.globalAlpha = alpha;
-    ctx.strokeStyle = "#f3c34c";
+    ctx.strokeStyle = "#613000";
     ctx.lineWidth = w;
     var x0 = SX(a), y0 = SY(a), x1 = SX(b), y1 = SY(b);
     ctx.beginPath();
@@ -885,15 +697,15 @@ function drawCities(){
     var sel = (S.sel===i);
     ctx.beginPath();
     ctx.arc(x, y, isHub ? 5.4 : 3.4, 0, Math.PI*2);
-    ctx.fillStyle = isHub ? "#ffffff" : "#c3d3e2";
+    ctx.fillStyle = isHub ? PK.color('ink') : "#332c0a";
     ctx.fill();
     if (isHub){
       ctx.beginPath(); ctx.arc(x, y, 9.5, 0, Math.PI*2);
-      ctx.strokeStyle = "rgba(255,255,255,.28)"; ctx.lineWidth = 1; ctx.stroke();
+      ctx.strokeStyle = PK.color('ink', 0.378); ctx.lineWidth = 1; ctx.stroke();
     }
     if (sel){
       ctx.beginPath(); ctx.arc(x, y, 11, 0, Math.PI*2);
-      ctx.strokeStyle = "#57cfef"; ctx.lineWidth = 1.6; ctx.stroke();
+      ctx.strokeStyle = "#00496a"; ctx.lineWidth = 1.6; ctx.stroke();
     }
     if (!small || CITIES[i][4] || isHub){
       var pos = CITIES[i][3], dx = 0, dy = 0, al = "center", bl = "middle";
@@ -903,7 +715,7 @@ function drawCities(){
       else { dy = 11; bl = "top"; }
       ctx.font = (isHub ? "600 12px " : "10.5px ") + '-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif';
       ctx.textAlign = al; ctx.textBaseline = bl;
-      ctx.fillStyle = isHub ? "rgba(255,255,255,.95)" : "rgba(160,180,198,.72)";
+      ctx.fillStyle = isHub ? PK.color('ink') : "rgba(74,65,16,0.72)";
       ctx.fillText(CITIES[i][0], x+dx, y+dy);
     }
   }
@@ -917,22 +729,22 @@ function draw(){
 
   /* 培養基紋理 */
   var g = ctx.createRadialGradient(W*0.5, H*0.32, 10, W*0.5, H*0.5, Math.max(W,H)*0.78);
-  g.addColorStop(0, "rgba(30,44,62,.55)");
-  g.addColorStop(1, "rgba(6,10,16,0)");
+  g.addColorStop(0, PK.color('line', 0.55));
+  g.addColorStop(1, PK.color('bg', 0));
   ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
 
   drawBlockers();
 
   /* JR 在下（當底），黏菌在上——重合的地方會看到黃管子躺在珊瑚色軌道上 */
-  strokeEdges(JR, "#ff8271", 5.5, S.jrAlpha*0.5, 0);
-  strokeEdges(JR, "#ff8271", 1.6, S.jrAlpha*0.95, 0);
+  strokeEdges(JR, "#8b0000", 5.5, S.jrAlpha*0.5, 0);
+  strokeEdges(JR, "#8b0000", 1.6, S.jrAlpha*0.95, 0);
 
-  strokeEdges(youEdges(), "#57cfef", 2.1, S.youAlpha, 0);
+  strokeEdges(youEdges(), "#00496a", 2.1, S.youAlpha, 0);
 
   /* 拖曳／選取中的預覽線 */
   if (S.sel >= 0 && S.hoverX >= 0 && S.phase === "draw"){
     ctx.save();
-    ctx.globalAlpha = .5; ctx.strokeStyle = "#57cfef"; ctx.lineWidth = 1.4;
+    ctx.globalAlpha = .5; ctx.strokeStyle = "#00496a"; ctx.lineWidth = 1.4;
     ctx.setLineDash([4,5]);
     ctx.beginPath(); ctx.moveTo(SX(S.sel), SY(S.sel)); ctx.lineTo(S.hoverX, S.hoverY); ctx.stroke();
     ctx.restore();
@@ -942,33 +754,23 @@ function draw(){
   drawCities();
 
   ctx.restore();
-  ctx.strokeStyle = "rgba(120,160,200,.10)";
+  ctx.strokeStyle = "rgba(40,83,124,0.1)";
   ctx.lineWidth = 1;
   roundRectPath(0.5, 0.5, W-1, H-1, 17);
   ctx.stroke();
 }
 
 /* ══════════════════════════ rAF 迴圈 ══════════════════════════ */
-var running = false, rafId = 0, lastT = 0, inView = true;
-function frame(now){
-  if (!running) return;
-  var dt = lastT ? Math.min(0.05, (now-lastT)/1000) : 0;
-  lastT = now;
+var running = false, inView = true;
+function frame(dt){
   if (tickAnim(dt) || dirty){ dirty = false; draw(); }
-  rafId = requestAnimationFrame(frame);
 }
 function setRunning(){
-  var want = !document.hidden && inView;
-  if (want && !running){ running = true; lastT = 0; rafId = requestAnimationFrame(frame); }
-  else if (!want && running){ running = false; cancelAnimationFrame(rafId); }
+  var want = inView;
+  if (want && !running){ running = true; PK.tick(frame); }
+  else if (!want && running){ running = false; PK.untick(frame); }
 }
-document.addEventListener("visibilitychange", setRunning);
-if (window.IntersectionObserver){
-  new IntersectionObserver(function(es){
-    es.forEach(function(e){ inView = e.isIntersecting; });
-    setRunning();
-  }, {rootMargin:"40px"}).observe(dish);
-}
+PK.seen(dish, function(v){ inView = v; setRunning(); });
 
 /* 動畫狀態機：回傳 true 表示需要重畫 */
 var GROW_SEC = 3.4, ADAPT_SEC = 6.2, FADE = 1.1;
@@ -1182,7 +984,7 @@ function verdictText(m){
   else if (m.det < 1.25 && m.risk < 0.25) tail = "又快又耐斷——代價是你鋪了很多鐵軌。";
   else if (m.len > JRM.len*1.6) tail = "很豪華。錢是別人出的嗎？";
   else tail = "在成本和繞路之間，你抓了一個折衷。";
-  return bits.join("　") + "<br><span style='color:var(--dim)'>" + tail + "</span>";
+  return bits.join("　") + "<br><span style='color:var(--pk-dim)'>" + tail + "</span>";
 }
 
 btnDone.addEventListener("click", function(){
@@ -1197,11 +999,7 @@ btnDone.addEventListener("click", function(){
 });
 
 /* 捲到「用光畫地形」那段時，禁區亮起來 */
-if (window.IntersectionObserver){
-  new IntersectionObserver(function(es){
-    es.forEach(function(e){ S.lightWant = e.isIntersecting ? 1 : 0; });
-  }, {threshold:0.35}).observe(act2);
-} else { S.lightWant = 0; }
+PK.seen(act2, function(v){ S.lightWant = v ? 1 : 0; dirty = true; }, "-30% 0px");
 
 btnGo.addEventListener("click", function(){
   if (S.phase !== "draw") return;
@@ -1222,6 +1020,7 @@ btnGo.addEventListener("click", function(){
   say(narrEl, "牠從東京開始往外爬。凡是能去的地方，牠先全部鋪過一遍。");
   hudWho.textContent = "黏 菌 · 生 長 中";
   mLen.style.color = mDet.style.color = mRisk.style.color = "var(--slime)";
+  if (mLen._pkr){ PK.untick(mLen._pkr); mLen._pkr = null; }
   mLen.textContent = "…"; mDet.textContent = "…"; mRisk.textContent = "…";
   if (reduced()){
     S.slimeAlpha = 1; S.front = S.frontMax;
@@ -1296,49 +1095,19 @@ function markBest(ids, vals){
 }
 
 /* ══════════════════════════ 捲動進場 ══════════════════════════ */
-var io = null;
-function revealAll(){
-  var els = document.querySelectorAll(".rise");
-  for (var i=0;i<els.length;i++) els[i].classList.add("in");
-}
-function revealNew(){
-  if (!io){ revealAll(); return; }
-  var els = document.querySelectorAll(".rise:not(.in)");
-  for (var i=0;i<els.length;i++) io.observe(els[i]);
-}
-if (reduced() || !window.IntersectionObserver){
-  revealAll();
-} else {
-  io = new IntersectionObserver(function(es, obs){
-    for (var i=0;i<es.length;i++) if (es[i].isIntersecting){ es[i].target.classList.add("in"); obs.unobserve(es[i].target); }
-  }, {rootMargin:"0px 0px -8% 0px"});
-  revealNew();
-}
+PK.reveal();
+function revealNew(){ PK.reveal(); }
 
 /* 收尾大數字：2^435 ≈ 8.9 × 10^130 */
 var bignum = document.getElementById("bignum");
 function rollBig(){
-  var target = 8.9;
-  function put(v){ bignum.firstChild.nodeValue = v.toFixed(1) + " × 10¹³⁰"; }
-  if (reduced()){ put(target); return; }
-  var t0 = performance.now(), dur = 1500;
-  (function tick(now){
-    var k = Math.max(0, Math.min(1,(now-t0)/dur)), e = 1-Math.pow(1-k,3);
-    put(target*e);
-    if (k<1) requestAnimationFrame(tick);
-  })(t0);
+  PK.roll(bignum.firstChild, 8.9, { from: 0, ms: 1500, fmt: function(v){ return v.toFixed(1) + " × 10¹³⁰"; } });
 }
-if (window.IntersectionObserver){
-  var bo = new IntersectionObserver(function(es){
-    es.forEach(function(e){ if (e.isIntersecting){ rollBig(); bo.unobserve(e.target); } });
-  }, {threshold:0.5});
-  bo.observe(bignum);
-} else rollBig();
+PK.once(bignum, rollBig);
 
 /* ══════════════════════════ 減少動態：動態切換 ══════════════════════════ */
-function onReducedChange(){
-  if (reduced()){
-    revealAll();
+PK.onMotionChange(function(r){
+  if (r){
     if (S.phase === "grow" || S.phase === "adapt"){
       S.front = S.frontMax; S.slimeAlpha = 1;
       while (S.iter < ITERS){ physStep(CANDS, S.D, {gamma:GAMMA, dt:DT}); S.iter++; }
@@ -1349,9 +1118,7 @@ function onReducedChange(){
     S.lightAlpha = S.lightWant || 0;
   }
   mark(); setRunning();
-}
-if (mReduced.addEventListener) mReduced.addEventListener("change", onReducedChange);
-else if (mReduced.addListener) mReduced.addListener(onReducedChange);
+});
 
 /* ══════════════════════════ 啟動 ══════════════════════════ */
 var rzT = null;

@@ -1,135 +1,383 @@
 <!DOCTYPE html>
-<html lang="zh-Hant">
+<html lang="zh-Hant-TW" data-skin="scroll" data-look="tate">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#efe6cf" />
-  <title>推敲 · 每日成語猜謎</title>
-  <link rel="stylesheet" href="static/style.css" />
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>推敲 · 每日成語猜謎</title>
+<script src="../../../assets/kit/kit.js" data-use="seg field stamp bars toast dialog"></script>
+<style>
+:root{ --pk-bg:#e8d9b8; --pk-ink:#221b12; --pk-accent:#982117; --correct:#47663c; --present:#94641a; --absent:#756d5a; }
+.pk-hero{ padding:64px 0 36px; }
+.pk-hero > .pk-wrap{ align-items:center !important; }
+.title{ grid-column:2; grid-row:1; display:flex; flex-direction:row-reverse; gap:clamp(12px,2vw,26px); align-items:flex-start; justify-content:flex-start; }
+.title h1{ writing-mode:vertical-rl; margin:0; font-size:clamp(92px,13vw,184px); line-height:1.1; letter-spacing:.06em; }
+.title p{ writing-mode:vertical-rl; margin:0; font:500 22px/1.7 var(--pk-head); letter-spacing:.24em; }
+.title p + p{ font-size:17px; color:var(--pk-dim); margin-top:2.4em; }
+.title .pk-stamp{ font-size:19px; writing-mode:vertical-rl; letter-spacing:.2em; }
+.play{ grid-column:1; grid-row:1; justify-self:center; width:min(100%,400px); text-align:center; }
+#board{ display:grid; gap:7px; margin:16px auto; width:min(100%,316px); }
+.row{ display:grid; grid-template-columns:repeat(4,1fr); gap:7px; }
+.tile{ aspect-ratio:1; display:grid; place-items:center; font:500 clamp(26px,7vw,36px)/1 var(--pk-head); border:2px solid var(--pk-line); background:#f6eed8; }
+.row.active .tile{ border-color:var(--pk-bd); }
+.tile.filled{ border-color:var(--pk-ink); }
+.tile.correct,.chip.correct{ background:var(--correct); border-color:var(--correct); color:#f7f4e8; }
+.tile.present,.chip.present{ background:var(--present); border-color:var(--present); color:#fff8ec; }
+.tile.absent,.chip.absent{ background:var(--absent); border-color:var(--absent); color:#fff; }
+.tile.reveal{ animation:flip .5s ease; }
+.row.win .tile{ animation:bounce .6s ease; } .row.win .tile:nth-child(2){ animation-delay:.08s; } .row.win .tile:nth-child(3){ animation-delay:.16s; } .row.win .tile:nth-child(4){ animation-delay:.24s; }
+.row.shake{ animation:shake .4s; }
+@keyframes flip{ 50%{ transform:rotateX(90deg); } }
+@keyframes bounce{ 40%{ transform:translateY(-12px); } }
+@keyframes shake{ 25%,75%{ transform:translateX(-8px); } 50%{ transform:translateX(8px); } }
+#guess{ width:11em; text-align:center; }
+.chip{ display:inline-grid; place-items:center; width:30px; height:30px; margin-right:8px; }
+.keys{ list-style:none; padding:0; }
+#seal{ position:fixed; left:50%; top:40%; translate:-50% -50%; z-index:50; font-size:64px; writing-mode:vertical-rl; pointer-events:none; }
+.pk-dialog{ width:min(520px,calc(100vw - 32px)); border:3px double var(--pk-bd); }
+.word{ font:500 44px/1.4 var(--pk-head); letter-spacing:.2em; }
+@media (max-width:859px){
+  .pk-hero > .pk-wrap{ display:block; }
+  .title{ justify-content:center; margin-bottom:8px; }
+  .title h1{ font-size:74px; } .title p{ font-size:17px; } .title p + p,.title .pk-stamp{ display:none; }
+}
+</style>
 </head>
 <body>
-  <div class="ink-wash wash-a" aria-hidden="true"></div>
-  <div class="ink-wash wash-b" aria-hidden="true"></div>
+<a class="pk-home" href="../../../index.html">← 回首頁</a>
 
-  <a class="back-home fx" style="--d:0ms" href="../../../index.html" aria-label="回到作品集首頁">← 回首頁</a>
-
-  <div class="wrap">
-    <header>
-      <div class="title">
-        <span class="seal fx-stamp" style="--d:60ms" aria-hidden="true">推敲<br>之謎</span>
-        <h1 class="fx" style="--d:120ms">推敲</h1>
+<main>
+<header class="pk-hero is-split">
+  <div class="pk-wrap">
+    <div class="title">
+      <h1>推敲</h1>
+      <p>鳥宿池邊樹，<br>僧敲月下門</p>
+      <p>六次機會，推敲出今日的四字成語</p>
+      <span class="pk-stamp is-seal is-on" aria-hidden="true"><span>推敲之謎</span></span>
+    </div>
+    <section class="play">
+      <div class="pk-seg" id="modes" role="group" aria-label="模式切換"><button type="button" value="daily" aria-pressed="true">今日一題</button><button type="button" value="practice" aria-pressed="false">練習模式</button></div>
+      <div id="board" aria-label="猜題棋盤：六列、每列四格"></div>
+      <div class="pk-row" style="justify-content:center">
+        <input id="guess" class="pk-field" type="text" autocomplete="off" maxlength="12" placeholder="輸入四字成語" aria-label="輸入四字成語">
+        <button id="submit-btn" class="pk-btn" type="button">送出</button>
       </div>
-      <div class="stroke-mask fx" style="--d:200ms" aria-hidden="true"><span class="stroke"></span></div>
-      <div class="couplet fx" style="--d:250ms">鳥宿池邊樹，僧敲月下門</div>
-      <div class="subtitle fx" style="--d:300ms">六次機會，推敲出今日的四字成語</div>
-    </header>
-
-    <main class="stage">
-      <aside class="scroll-strip strip-left fx" style="--d:500ms" aria-hidden="true">
-        <span>鳥宿池邊樹</span><i class="strip-seal"></i>
-      </aside>
-
-      <section class="playfield">
-        <div class="modes fx" style="--d:360ms" role="group" aria-label="模式切換">
-          <button id="mode-daily" class="mode-btn active" aria-pressed="true">今日一題</button>
-          <button id="mode-practice" class="mode-btn" aria-pressed="false">練習模式</button>
-        </div>
-
-        <div id="board" class="board" aria-label="猜題棋盤：六列、每列四格"></div>
-
-        <div class="inputbar fx" style="--d:440ms">
-          <input id="guess" type="text" inputmode="text" autocomplete="off"
-                 maxlength="12" placeholder="輸入四字成語" aria-label="輸入四字成語" />
-          <button id="submit-btn" class="btn primary">送出</button>
-        </div>
-
-        <div id="hint-box" class="hint-box" aria-live="polite"></div>
-      </section>
-
-      <aside class="scroll-strip strip-right fx" style="--d:540ms" aria-hidden="true">
-        <span>僧敲月下門</span><i class="strip-seal"></i>
-      </aside>
-
-      <aside class="side-panel fx" style="--d:580ms" aria-label="輔助資訊">
-        <section class="panel-block">
-          <h2 class="panel-title">判讀之法</h2>
-          <ul class="legend">
-            <li><span class="chip correct" aria-hidden="true">確</span>綠＝這個字、這個位置都對</li>
-            <li><span class="chip present" aria-hidden="true">移</span>黃＝有此字，但位置不對</li>
-            <li><span class="chip absent" aria-hidden="true">無</span>灰＝不在成語之中</li>
-          </ul>
-        </section>
-        <section class="panel-block">
-          <h2 class="panel-title">文房</h2>
-          <div class="tools">
-            <button id="hint-btn" class="btn ghost">給個提示</button>
-            <button id="giveup-btn" class="btn ghost">看答案</button>
-            <button id="stats-btn" class="btn ghost">統計</button>
-            <button id="about-btn" class="btn ghost">關於「推敲」</button>
-          </div>
-        </section>
-        <section class="panel-block">
-          <h2 class="panel-title">戰績一覽</h2>
-          <div id="mini-stats" class="mini-stats" aria-label="每日一題戰績摘要"></div>
-        </section>
-        <p class="day-info">
-          題庫共 <span id="total-idioms"></span> 則常見成語<br>
-          今日為 <span id="today-str"></span>（台灣時間）
-        </p>
-      </aside>
-    </main>
-
-    <footer class="fx" style="--d:620ms">
-      推之未安，敲之乃定 ・ <a class="foot-link" href="../../../index.html">回首頁</a>
-    </footer>
-  </div>
-
-  <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <div id="sr-live" class="visually-hidden" aria-live="polite"></div>
-
-  <div id="stamp-layer" class="stamp-layer" aria-hidden="true">
-    <div class="stamp">得<br>之</div>
-  </div>
-
-  <!-- 結果彈窗 -->
-  <div id="result-modal" class="overlay" role="dialog" aria-modal="true" aria-labelledby="result-title">
-    <div class="modal">
-      <button class="close-x" data-close="#result-modal" aria-label="關閉視窗">&times;</button>
-      <h2 id="result-title">結果</h2>
-      <p class="lead" id="result-lead"></p>
-      <div id="answer-card" class="answer-card"></div>
-      <div id="result-stats"></div>
-      <div class="tools modal-tools">
-        <button id="play-again" class="btn">再來一題（練習）</button>
-        <button class="btn ghost" data-close="#result-modal">關閉</button>
+      <p class="pk-out" id="hint-box" aria-live="polite"></p>
+      <div class="pk-row" style="justify-content:center">
+        <button id="hint-btn" class="pk-btn is-ghost is-small" type="button">給個提示</button>
+        <button id="giveup-btn" class="pk-btn is-ghost is-small" type="button">看答案</button>
+        <button id="stats-btn" class="pk-btn is-ghost is-small" type="button">統計</button>
+        <button id="about-btn" class="pk-btn is-ghost is-small" type="button">關於「推敲」</button>
       </div>
+    </section>
+  </div>
+</header>
+
+<section class="pk-beat pk-wrap">
+  <div class="pk-cols">
+    <div>
+      <h2>判讀之法</h2>
+      <ul class="keys">
+        <li><span class="chip correct" aria-hidden="true">確</span>綠＝這個字、這個位置都對</li>
+        <li><span class="chip present" aria-hidden="true">移</span>黃＝有此字，但位置不對</li>
+        <li><span class="chip absent" aria-hidden="true">無</span>灰＝不在成語之中</li>
+      </ul>
+    </div>
+    <div>
+      <h2>戰績一覽</h2>
+      <div id="mini-stats" aria-label="每日一題戰績摘要"></div>
+      <p class="pk-note">題庫共 <span id="total-idioms"></span> 則常見成語<br>今日為 <span id="today-str"></span>（台灣時間）</p>
     </div>
   </div>
+</section>
+</main>
 
-  <!-- 統計彈窗 -->
-  <div id="stats-modal" class="overlay" role="dialog" aria-modal="true" aria-labelledby="stats-title">
-    <div class="modal">
-      <button class="close-x" data-close="#stats-modal" aria-label="關閉視窗">&times;</button>
-      <h2 id="stats-title">戰績統計</h2>
-      <p class="lead">統計每日一題的成績</p>
-      <div id="stats-body"></div>
-    </div>
-  </div>
+<footer class="pk-foot">推之未安，敲之乃定</footer>
 
-  <!-- 關於彈窗 -->
-  <div id="about-modal" class="overlay" role="dialog" aria-modal="true" aria-labelledby="about-title">
-    <div class="modal about">
-      <button class="close-x" data-close="#about-modal" aria-label="關閉視窗">&times;</button>
-      <h2 id="about-title">關於「推敲」</h2>
-      <p class="lead">一則斟酌字句的千古佳話</p>
+<span class="pk-stamp is-seal" id="seal" aria-hidden="true"><span>得之</span></span>
+
+<dialog class="pk-dialog" id="result-modal" aria-labelledby="result-title">
+  <h2 id="result-title">結果</h2>
+  <p id="result-lead"></p>
+  <div id="answer-card"></div>
+  <div id="result-stats"></div>
+  <div class="pk-row"><button id="play-again" class="pk-btn" type="button">再來一題（練習）</button><button class="pk-btn is-ghost" type="button" data-close>關閉</button></div>
+</dialog>
+<dialog class="pk-dialog" id="stats-modal" aria-labelledby="stats-title">
+  <h2 id="stats-title">戰績統計</h2>
+  <p>統計每日一題的成績</p>
+  <div id="stats-body"></div>
+  <button class="pk-btn is-ghost" type="button" data-close>關閉</button>
+</dialog>
+<dialog class="pk-dialog" id="about-modal" aria-labelledby="about-title">
+  <h2 id="about-title">關於「推敲」</h2>
+<p class="pk-kicker">一則斟酌字句的千古佳話</p>
       <p>唐代詩人賈島赴京趕考，騎在驢背上吟得一聯：「鳥宿池邊樹，僧<b>敲</b>月下門。」他在「推」與「敲」二字之間反覆斟酌，遲遲難決，竟不覺闖入了京兆尹韓愈的儀仗隊伍。</p>
       <p>韓愈非但沒有怪罪，反而停下與他細究，認為月夜訪客，用「敲」字更顯聲響與禮數，意境也更佳。兩人並轡而行，論詩甚歡。後人便以「推敲」一詞，形容對文字反覆琢磨、精心斟酌。</p>
-      <p class="verse">推之未安，敲之乃定 —— 願你也享受推敲的樂趣</p>
-      <p class="fineprint">典出《唐詩紀事》</p>
-    </div>
-  </div>
+      <p class="pk-pull">推之未安，敲之乃定 —— 願你也享受推敲的樂趣</p>
+      <p class="pk-note">典出《唐詩紀事》</p>
 
-  <script src="static/idioms.js"></script>
-  <script src="static/app.js"></script>
+  <button class="pk-btn is-ghost" type="button" data-close>關閉</button>
+</dialog>
+
+<script src="static/idioms.js"></script>
+<script>
+(function () {
+  "use strict";
+  const WL = 4, MAX = 6;
+  const HAN = /[一-鿿]/g;
+  const HAN_RE = /^[一-鿿]{4}$/;
+  const IDIOMS = window.IDIOMS || [];
+  const LS = "tuiqiao.", store = PK.store(LS);   // 全站共用網域，一律加前綴
+  const $ = PK.$, boardEl = $("board"), inputEl = $("guess"), hintBox = $("hint-box");
+  const resultBox = PK.dialog("result-modal"), statsBox = PK.dialog("stats-modal");
+
+  let state = null;      // 當前對局
+  let composing = false; // IME 組字中
+
+  // ---------- 日期（台灣時間，固定 UTC+8，無夏令時） ----------
+  function pad2(n) { return String(n).padStart(2, "0"); }
+  function taipeiNow() { return new Date(Date.now() + 8 * 3600 * 1000); }
+  function taipeiToday() {
+    const d = taipeiNow();
+    return d.getUTCFullYear() + "-" + pad2(d.getUTCMonth() + 1) + "-" + pad2(d.getUTCDate());
+  }
+  function taipeiNowISO() {
+    const d = taipeiNow();
+    return taipeiToday() + "T" + pad2(d.getUTCHours()) + ":" +
+      pad2(d.getUTCMinutes()) + ":" + pad2(d.getUTCSeconds()) + "+08:00";
+  }
+
+  // ---------- 出題 ----------
+  function dailyPid(dateStr) {
+    // 以 YYYY-MM-DD 換算為天數，穩定地對應到題庫索引：同一天所有人同一題。
+    const parts = dateStr.split("-").map(Number);
+    const days = Math.floor(Date.UTC(parts[0], parts[1] - 1, parts[2]) / 86400000);
+    return ((days % IDIOMS.length) + IDIOMS.length) % IDIOMS.length;
+  }
+  function randomPid() {
+    // 練習模式：隨機一題，且避開今日題目
+    const todayPid = dailyPid(taipeiToday());
+    let pid = todayPid;
+    if (IDIOMS.length > 1) {
+      while (pid === todayPid) pid = Math.floor(Math.random() * IDIOMS.length);
+    }
+    return pid;
+  }
+  function validPid(pid) {
+    return Number.isInteger(pid) && pid >= 0 && pid < IDIOMS.length;
+  }
+
+  // ---------- 判定（Wordle 兩階段，正確處理重複字；與原後端演算法等價） ----------
+  function judge(answer, guess) {
+    const result = new Array(WL).fill("absent");
+    const remain = {};
+    for (const ch of answer) remain[ch] = (remain[ch] || 0) + 1;
+    // 第一階段：位置正確
+    for (let i = 0; i < WL; i++) {
+      if (guess[i] === answer[i]) {
+        result[i] = "correct";
+        remain[guess[i]] -= 1;
+      }
+    }
+    // 第二階段：字存在但位置不對
+    for (let i = 0; i < WL; i++) {
+      if (result[i] === "correct") continue;
+      const ch = guess[i];
+      if ((remain[ch] || 0) > 0) {
+        result[i] = "present";
+        remain[ch] -= 1;
+      }
+    }
+    return result;
+  }
+
+  function loadPlays() {
+    const v = store.get("plays", []);
+    return Array.isArray(v) ? v : [];
+  }
+  function recordResult(pid, mode, won, guesses) {
+    if (!validPid(pid)) return collectStats();
+    const plays = loadPlays();
+    plays.push({
+      play_date: taipeiToday(), mode: mode === "practice" ? "practice" : "daily", pid: pid,
+      won: won ? 1 : 0, guesses: PK.clamp(guesses, 1, MAX + 1), created_at: taipeiNowISO(),
+    });
+    store.set("plays", plays);
+    return collectStats();
+  }
+  function statsFor(rows) {
+    const total = rows.length;
+    let won = 0;
+    const dist = {};
+    for (let i = 1; i <= MAX; i++) dist[String(i)] = 0;
+    let streak = 0, bestStreak = 0;
+    const sorted = rows.slice().sort((a, b) =>
+      a.created_at < b.created_at ? -1 : a.created_at > b.created_at ? 1 : 0);
+    sorted.forEach((r) => {
+      if (r.won) {
+        won += 1;
+        if (String(r.guesses) in dist) dist[String(r.guesses)] += 1;
+        streak += 1;
+        if (streak > bestStreak) bestStreak = streak;
+      } else {
+        streak = 0;
+      }
+    });
+    return {
+      total: total,
+      won: won,
+      lost: total - won,
+      winRate: total ? Math.round((won / total) * 100) : 0,
+      distribution: dist,
+      currentStreak: streak,
+      bestStreak: bestStreak,
+    };
+  }
+  function collectStats() {
+    const daily = loadPlays().filter((r) => r.mode === "daily");
+    const today = taipeiToday();
+    return {
+      all: statsFor(daily),
+      today: statsFor(daily.filter((r) => r.play_date === today)),
+    };
+  }
+
+  // ---------- 對局與棋盤 ----------
+  function newState(pid, mode) { return { pid, mode, row: 0, over: false, won: false, rows: [], locked: false }; }
+  function dailyKey() { return "daily." + taipeiToday(); }
+  function rowEl(r) { return boardEl.children[r]; }
+  function buildBoard() {
+    boardEl.textContent = "";
+    for (let r = 0; r < MAX; r++) boardEl.appendChild(PK.el("div.row", null, [0, 1, 2, 3].map(() => PK.el("div.tile"))));
+    markActiveRow();
+  }
+  function markActiveRow() {
+    [...boardEl.children].forEach((el, i) => el.classList.toggle("active", !!state && !state.over && i === state.row));
+  }
+  function renderPreview() {
+    if (!state || state.over) return;
+    const chars = (inputEl.value.match(HAN) || []).slice(0, WL);
+    [...rowEl(state.row).children].forEach((t, i) => {
+      t.textContent = chars[i] || "";
+      t.classList.toggle("filled", !!chars[i]);
+    });
+  }
+  function paintRow(r, guess, feedback, won, cb) {
+    const tiles = rowEl(r).children;
+    feedback.forEach((st, i) => {
+      tiles[i].textContent = guess[i];
+      tiles[i].classList.add("filled");
+      setTimeout(() => tiles[i].classList.add("reveal"), i * 180);
+      setTimeout(() => tiles[i].classList.add(st), i * 180 + 250); // 翻牌中點上色
+    });
+    setTimeout(() => { if (won) rowEl(r).classList.add("win"); cb(); }, (WL - 1) * 180 + 560);
+  }
+  function shake(msg) {
+    const el = state && rowEl(state.row);
+    if (el) { el.classList.add("shake"); setTimeout(() => el.classList.remove("shake"), 420); }
+    PK.toast(msg, 1600);
+  }
+  function submitGuess() {
+    if (!state || state.over || state.locked) return;
+    const guess = (inputEl.value.match(HAN) || []).slice(0, WL).join("");
+    if (!HAN_RE.test(guess)) return shake("請輸入四個中文字");
+    if (!validPid(state.pid)) return shake("題目不存在");
+    state.locked = true;
+    const feedback = judge(IDIOMS[state.pid].word, guess);
+    const solved = feedback.every((s) => s === "correct");
+    const r = state.row;
+    inputEl.value = "";
+    state.rows.push({ guess, feedback });
+    PK.announce(guess + "：" + feedback.map((s) => ({ correct: "確", present: "移", absent: "無" })[s]).join(""));
+    paintRow(r, guess, feedback, solved, () => {
+      if (solved || r + 1 >= MAX) { state.over = true; state.won = solved; finishGame(); }
+      else { state.row += 1; state.locked = false; markActiveRow(); inputEl.focus(); }
+    });
+  }
+
+  // ---------- 結束與統計 ----------
+  function finishGame() {
+    markActiveRow();
+    const guesses = state.won ? state.rows.length : MAX + 1;
+    // 每日對局存檔，避免重複計分
+    if (state.mode === "daily") store.set(dailyKey(), { won: state.won, guesses, rows: state.rows });
+    const stats = recordResult(state.pid, state.mode, state.won, guesses);
+    renderMini(stats);
+    if (state.won) showSeal();
+    const item = IDIOMS[state.pid], won = state.won, n = state.rows.length;
+    setTimeout(() => {
+      $("result-title").textContent = won ? "推敲得之！" : "再接再厲";
+      $("result-lead").textContent = won ? "恭喜，第 " + n + " 次就猜中了。" : "六次未中，且看正解。";
+      $("answer-card").innerHTML = item ? '<div class="word">' + item.word + "</div><p>" + item.meaning + "</p>" : "";
+      renderStats(stats, "result-stats");
+      resultBox.open();
+    }, won ? 1400 : 500);
+  }
+  function facts(list) { return '<ul class="pk-facts">' + list.map((x) => "<li><b>" + x[0] + "</b>" + x[1] + "</li>").join("") + "</ul>"; }
+  function renderStats(stats, id) {
+    const a = stats.all;
+    $(id).innerHTML = facts([[a.total, "總對局"], [a.won, "猜中"], [a.winRate + "%", "勝率"], [a.bestStreak, "最佳連勝"]]) +
+      '<p class="pk-ch">猜中次數分佈</p><div></div>';
+    PK.bars($(id).lastChild, [1, 2, 3, 4, 5, 6].map((i) => ({ label: String(i), v: a.distribution[i] || 0 })));
+  }
+  function renderMini(stats) {
+    const a = stats.all;
+    $("mini-stats").innerHTML = a.total
+      ? facts([[a.total, "總對局"], [a.won, "猜中"], [a.winRate + "%", "勝率"], [a.currentStreak, "連勝"]])
+      : "<p>尚無每日戰績，先破今日一題</p>";
+  }
+  function showSeal() {   // 獲勝時鈐下「得之」朱印
+    const s = $("seal");
+    PK.replay(s, 'is-on');
+    clearTimeout(showSeal.t);
+    showSeal.t = setTimeout(() => s.classList.remove("is-on"), 1300);
+  }
+
+  // ---------- 模式 ----------
+  function enableInput(on) { [inputEl, $("submit-btn"), $("hint-btn"), $("giveup-btn")].forEach((e) => { e.disabled = !on; }); }
+  function start(mode) {
+    state = newState(mode === "daily" ? dailyPid(taipeiToday()) : randomPid(), mode);
+    modes.set(mode, true);
+    hintBox.textContent = "";
+    buildBoard();
+    const saved = mode === "daily" && store.get(dailyKey(), null);
+    if (saved && saved.rows) return restoreFinished(saved);   // 還原今日已完成的對局
+    enableInput(true);
+    inputEl.value = "";
+    inputEl.focus({ preventScroll: true });
+    if (mode === "practice") PK.toast("練習模式：隨機一題", 1600);
+  }
+  function restoreFinished(saved) {
+    saved.rows.forEach((g, idx) => {
+      [...rowEl(idx).children].forEach((t, i) => { t.textContent = g.guess[i]; t.classList.add("filled", g.feedback[i]); });
+    });
+    state.over = true; state.won = saved.won; state.row = saved.rows.length;
+    markActiveRow();
+    enableInput(false);
+    hintBox.textContent = saved.won ? "今日已完成 ✓ 明日再來，或切換練習模式。" : "今日已結束，明日再來，或切換練習模式。";
+  }
+
+  // ---------- 事件 ----------
+  const modes = PK.seg("modes", start);
+  inputEl.addEventListener("compositionstart", () => { composing = true; });
+  inputEl.addEventListener("compositionend", () => { composing = false; renderPreview(); });
+  inputEl.addEventListener("input", () => { if (!composing) renderPreview(); });
+  inputEl.addEventListener("keydown", (e) => { if (e.key === "Enter" && !composing) { e.preventDefault(); submitGuess(); } });
+  $("submit-btn").onclick = submitGuess;
+  $("hint-btn").onclick = () => { if (state && validPid(state.pid)) hintBox.textContent = "提示：" + IDIOMS[state.pid].hint; };
+  $("giveup-btn").onclick = () => {
+    if (!state || state.over || !confirm("確定要看答案嗎？本局將計為未猜中。")) return;
+    state.over = true; state.won = false; finishGame();
+  };
+  $("stats-btn").onclick = () => { renderStats(collectStats(), "stats-body"); statsBox.open(); };
+  $("about-btn").onclick = PK.dialog("about-modal").open;
+  $("play-again").onclick = () => { resultBox.close(); start("practice"); };
+
+  $("total-idioms").textContent = IDIOMS.length;
+  $("today-str").textContent = taipeiToday();
+  renderMini(collectStats());
+  start("daily");
+})();
+</script>
 </body>
 </html>

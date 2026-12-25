@@ -1,187 +1,411 @@
 <!DOCTYPE html>
-<html lang="zh-Hant">
+<html lang="zh-Hant-TW" data-skin="night">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>空氣裡的琴聲 · 特雷門琴</title>
 <meta name="description" content="世界第一種不用碰、就能演奏的樂器。在空氣裡揮手，讓琴聲流出來——以及它背後比科幻還離奇的真實故事。">
-<link rel="stylesheet" href="style.css">
+<script src="../../../assets/kit/kit.js" data-use="range seg stage audio field"></script>
+<style>
+:root{ --pk-bg:#541f5b; --pk-ink:#fdeefe; --pk-accent:#ffaedb; --deep:#2b0d33; --gold:#ffd27a; --pk-h1:clamp(48px,9.5vw,136px); }
+h1{ letter-spacing:.04em; }
+.pk-hero{ flex-direction:column; justify-content:center; padding:56px 0 30px; }
+.pk-hero h1{ margin:0; line-height:1.15; } .pk-hero .pk-lede{ margin-bottom:14px; }
+.pk-hero .pk-kicker{ margin:0; }
+.inst{ text-align:left; }
+.stage{ position:relative; background:var(--deep); border-radius:18px; padding:30px 20px 8px; }
+#playfield{ position:relative; height:clamp(240px,36svh,400px); overflow:hidden; cursor:crosshair; touch-action:none; }
+#field{ position:absolute; inset:0; width:100%; height:100%; }
+#scope{ display:block; width:100%; height:56px; }
+.antenna{ position:absolute; z-index:3; pointer-events:none; transition:filter .2s linear; font-size:13px; font-weight:700; }
+#antPitch{ right:22px; top:30px; bottom:66px; width:7px; }
+#antPitch::before{ content:""; position:absolute; inset:0; border-radius:9px; background:var(--gold); }
+#antVol{ left:14px; bottom:70px; width:74px; height:34px; }
+#antVol::before{ content:""; position:absolute; inset:0; border:7px solid var(--pk-accent); border-radius:99px; }
+#antPitch span{ position:absolute; top:-24px; right:-10px; white-space:nowrap; color:var(--gold); }
+#antVol span{ position:absolute; bottom:-30px; left:14px; color:var(--pk-accent); }
+.readout{ position:absolute; left:20px; top:12px; z-index:2; pointer-events:none; line-height:1.2; }
+.readout b{ display:block; font:900 clamp(48px,8vw,88px)/1.1 var(--pk-head); color:var(--pk-accent); }
+#hand{ position:absolute; left:-13px; top:-13px; width:26px; height:26px; border-radius:50%; border:4px solid var(--pk-ink); background:var(--pk-accent); opacity:0; }
+#hand.on{ opacity:1; }
+#startVeil{ position:absolute; inset:0; z-index:4; display:grid; place-content:center; justify-items:center; gap:6px; text-align:center; }
+#startVeil p{ margin:0; font-size:14.5px; }
+.ctl{ display:flex; flex-wrap:wrap; gap:10px 20px; align-items:center; margin-top:12px; }
+.ctl .pk-range{ margin:0; width:150px; }
+.tip{ margin:8px 0 0; font-size:15px; }
+.pk-timeline li{ grid-template-columns:4.6em minmax(0,1fr); }
+.pk-timeline h3{ margin-bottom:.4em; }
+.pk-timeline li.hot{ background:var(--deep); margin-inline:-18px; padding:20px 18px; border-radius:14px; }
+.pk-timeline li.hot > :first-child{ color:var(--pk-accent); }
+@media (max-width:640px){ .pk-timeline li{ grid-template-columns:1fr; } .stage{ padding-inline:12px; } .readout{ left:12px; } #antPitch{ right:8px; } #antVol{ left:8px; width:52px; } #playfield{ height:250px; } .ctl .pk-range{ width:100%; } }
+</style>
 </head>
 <body>
-<a class="home-link" href="../../../index.html" aria-label="回到每日小專案首頁">← 回首頁</a>
+<a class="pk-home" href="../../../index.html">← 回首頁</a>
 
 <main>
-  <!-- ░░░ 標題 ░░░ -->
-  <header class="hero" id="hero">
-    <div class="hero-kicker reveal" data-r="1">1920 · 一種在空氣裡演奏的樂器</div>
-    <h1 class="hero-title reveal" data-r="2">空氣裡的琴聲</h1>
-    <p class="hero-sub reveal" data-r="3">
-      這是世界上第一種<strong>不用碰</strong>、就能演奏的樂器。<br>
-      你的手在兩根天線之間的空氣裡移動，琴聲就從無到有地流出來。
-    </p>
-  </header>
+<header class="pk-hero is-center">
+  <div class="pk-wrap">
+    <p class="pk-kicker">1920 · 一種在空氣裡演奏的樂器</p>
+    <h1>空氣裡的琴聲</h1>
+    <p class="pk-lede">這是世界上第一種<strong>不用碰</strong>、就能演奏的樂器。<br>你的手在兩根天線之間的空氣裡移動，琴聲就從無到有地流出來。</p>
 
-  <!-- ░░░ 樂器 ░░░ -->
-  <section class="instrument reveal" data-r="4" aria-label="特雷門琴演奏區">
-    <div class="stage" id="stage">
-      <canvas id="field" aria-hidden="true"></canvas>
-
-      <!-- 兩根天線 -->
-      <div class="antenna antenna-pitch" id="antPitch" aria-hidden="true"><span class="ant-label">音高</span></div>
-      <div class="antenna antenna-vol" id="antVol" aria-hidden="true"><span class="ant-label">音量</span></div>
-
-      <!-- 讀數 -->
-      <div class="readout" id="readout" aria-live="off">
-        <div class="ro-note" id="roNote">—</div>
-        <div class="ro-meta"><span id="roFreq">靜默</span><span class="ro-dot">·</span><span id="roVol">音量 0%</span></div>
-      </div>
-
-      <!-- 演奏平面（互動區） -->
-      <div class="playfield" id="playfield" tabindex="0" role="application"
-           aria-label="演奏區：滑鼠或手指在此移動即可演奏。左右控制音高、上下控制音量。鍵盤：空白鍵開關持續音、方向鍵移動、數字鍵 1 到 8 彈奏音階。">
-        <div class="hand" id="hand" aria-hidden="true"></div>
-        <div class="start-veil" id="startVeil">
-          <button class="start-btn" id="startBtn">▶ 開始演奏</button>
-          <p class="start-hint">戴上耳機或打開喇叭，效果最好</p>
+    <section class="inst" aria-label="特雷門琴演奏區">
+      <div class="stage" id="stage">
+        <div class="antenna" id="antPitch" aria-hidden="true"><span>音高</span></div>
+        <div class="antenna" id="antVol" aria-hidden="true"><span>音量</span></div>
+        <div class="readout" aria-live="off"><b id="roNote">—</b><span id="roFreq">靜默</span> · <span id="roVol">音量 0%</span></div>
+        <div id="playfield" tabindex="0" role="application" aria-label="演奏區：滑鼠或手指在此移動即可演奏。左右控制音高、上下控制音量。鍵盤：空白鍵開關持續音、方向鍵移動、數字鍵 1 到 8 彈奏音階。">
+          <canvas id="field" aria-hidden="true"></canvas>
+          <div id="hand" aria-hidden="true"></div>
+          <div id="startVeil"><button type="button" class="pk-btn" id="startBtn">▶ 開始演奏</button><p>戴上耳機或打開喇叭，效果最好</p></div>
         </div>
+        <canvas id="scope" aria-hidden="true"></canvas>
       </div>
-
-      <!-- 示波器 -->
-      <canvas id="scope" class="scope" aria-hidden="true"></canvas>
-    </div>
-
-    <!-- 控制列 -->
-    <div class="controls" id="controls" role="group" aria-label="演奏設定">
-      <button class="ctl-btn ghost-btn" id="ghostBtn" aria-label="讓幽靈演奏家自動示範一段">👻 幽靈演奏家</button>
-
-      <div class="ctl-seg" role="group" aria-label="音色">
-        <span class="ctl-cap">音色</span>
-        <button class="seg" data-wave="sine" aria-pressed="true">純淨</button>
-        <button class="seg" data-wave="triangle" aria-pressed="false">溫暖</button>
-        <button class="seg" data-wave="sawtooth" aria-pressed="false">復古</button>
+      <div class="ctl" role="group" aria-label="演奏設定">
+        <button type="button" class="pk-btn is-ghost is-small" id="ghostBtn" aria-label="讓幽靈演奏家自動示範一段">👻 幽靈演奏家</button>
+        <span>音色 <span class="pk-seg" id="waveSeg" role="group" aria-label="音色"><button type="button" value="sine" aria-pressed="true">純淨</button><button type="button" value="triangle" aria-pressed="false">溫暖</button><button type="button" value="sawtooth" aria-pressed="false">復古</button></span></span>
+        <label class="pk-check"><input type="checkbox" id="scaleChk">音階吸附</label>
+        <label class="pk-range">顫音 <input type="range" id="vibSlider" min="0" max="60" value="28" aria-label="顫音深度"></label>
+        <label class="pk-check"><input type="checkbox" id="revChk" checked>殘響</label>
       </div>
+      <p class="tip" id="playTip">在上面的深色區域裡移動——<b>越往右越高、越往下越響</b>。手離開就靜下來。</p>
+    </section>
+  </div>
+</header>
 
-      <label class="ctl-toggle" for="scaleChk">
-        <input type="checkbox" id="scaleChk">
-        <span>音階吸附</span>
-      </label>
-
-      <label class="ctl-slider" for="vibSlider">
-        <span class="ctl-cap">顫音</span>
-        <input type="range" id="vibSlider" min="0" max="60" value="28" aria-label="顫音深度">
-      </label>
-
-      <label class="ctl-toggle" for="revChk">
-        <input type="checkbox" id="revChk" checked>
-        <span>殘響</span>
-      </label>
-    </div>
-    <p class="play-tip" id="playTip">在上面的深色區域裡移動——<b>越往右越高、越往下越響</b>。手離開就靜下來。</p>
-  </section>
-
-  <!-- ░░░ 故事 ░░░ -->
-  <section class="story reveal" data-r="5" aria-label="特雷門琴的故事">
-    <h2 class="story-h">一個比科幻還離奇的真實故事</h2>
-    <p class="story-sub">從樂器到竊聽器，再回到樂器——順著這條訊號往下走。</p>
-
-    <div class="timeline">
-      <article class="beat">
-        <div class="beat-year">1920</div>
-        <h3>物理學家手一揮，電子音樂誕生了</h3>
-        <p>俄國物理學家<strong>列夫·特爾門</strong>（西方叫他 Léon Theremin）本來在研究一種靠無線電波偵測物體靠近的感測器，卻意外發現：手在天線旁移動，就能讓機器發出像人聲、又像小提琴的飄渺音調。它靠的是<strong>兩組無線電振盪器的「拍頻」</strong>——你的手當成電容的一片極板，靠近就改變頻率，兩個頻率一相減，落進人耳聽得見的範圍。</p>
-      </article>
-
-      <article class="beat">
-        <div class="beat-year">1922</div>
-        <h3>列寧親自學，還訂了六百台</h3>
-        <p>克里姆林宮的一場示範讓列寧大為驚豔——他甚至親手試奏了一段格林卡的〈雲雀〉，隨後下令<strong>製造六百台</strong>發送全蘇聯，並派特爾門帶著這項「蘇維埃新科技」環遊世界。他一路巡演到美國，1928 年在當地取得專利——電子樂器就此走向世界。</p>
-      </article>
-
-      <article class="beat">
-        <div class="beat-year">1927</div>
-        <h3>順手發明了俄國第一台電視</h3>
-        <p>音樂只是他的其中一面。1925 年起他研究「遠距視覺」：從 16 條掃描線做到 <strong>64 條隔行掃描</strong>，1927 年 6 月 7 日示範出<strong>會動的影像</strong>（雖然模糊）——這是<strong>俄國第一台能運作的電視裝置</strong>，比電視正式商用早了整整十年。</p>
-      </article>
-
-      <article class="beat">
-        <div class="beat-year">1929</div>
-        <h3>賣給 RCA，卻賣不動</h3>
-        <p>特爾門 1928 年在美國取得專利，把量產權交給無線電巨頭 <strong>RCA</strong>，1929 年推出 Thereminvox 正式開賣。可惜生不逢時——碰上經濟大蕭條，加上這樂器實在太難駕馭（沒有琴鍵、沒有指板，全憑手感），只賣出約 <strong>500 台</strong>就黯然收場，如今成了收藏家眼中的傳奇逸品。</p>
-      </article>
-
-      <article class="beat">
-        <div class="beat-year">1931</div>
-        <h3>世界第一台鼓機，也是他做的</h3>
-        <p>作曲家亨利·考威爾想演奏複雜到雙手彈不出來的節奏，便找上特爾門。他造出 <strong>Rhythmicon（節奏儀）</strong>——馬達轉動兩片打了孔的圓盤，光線穿過孔洞打在光電感測器上，精準地循環出層層疊疊的複合節奏。這被公認是<strong>世界上第一台鼓機</strong>，是後來 TR-808 與所有節奏機、音序器的老祖宗。全世界只造了三台。</p>
-      </article>
-
-      <article class="beat">
-        <div class="beat-year">靈魂</div>
-        <h3>那個把它變成藝術的人</h3>
-        <p>紐約時期，這件樂器遇見了它的靈魂人物——<strong>克拉拉·羅克摩爾</strong>。她本是小提琴神童，四歲就成為聖彼得堡音樂院史上最年輕的學生（師從名家 Leopold Auer）；但童年營養不良傷了骨骼與持弓的手，斷送了小提琴生涯。她轉向這件新生的電子樂器，發明了「空中指法」，公認是史上最偉大的特雷門琴演奏家。特爾門甚至為她打造了 <strong>Terpsitone</strong>——一塊用<strong>整個身體</strong>跳舞來控制音高的踏板。他也愛上了她，求婚卻被婉拒。</p>
-      </article>
-
-      <article class="beat">
-        <div class="beat-year">1938</div>
-        <h3>他從紐約人間蒸發</h3>
-        <p>9 月的某天，特爾門突然消失。他的舞者回憶，他太太打電話來說「有幾個俄國人闖進工作室，把他帶走了」。眾說紛紜——被特務綁走、稅務與債務所迫、或他自己擔憂戰事而決定回國，確切原因至今仍有爭議。</p>
-      </article>
-
-      <article class="beat">
-        <div class="beat-year">1939</div>
-        <h3>被關進專門囚禁科學家的實驗室</h3>
-        <p>回到蘇聯後他隨即被捕，先送西伯利亞勞改營，再轉進一種叫 <strong>sharashka</strong> 的祕密監獄實驗室——裡頭關的全是科學家，替祕密警察（NKVD，KGB 前身）做研發。他在這裡設計竊聽裝置與潛艇追蹤技術，直到 1947 年才獲釋。</p>
-      </article>
-
-      <article class="beat highlight">
-        <div class="beat-year">1945</div>
-        <h3>那個沒有電池的間諜神器</h3>
-        <p>他在獄中造出一枚傳奇竊聽器，代號<strong>「The Thing」</strong>：沒有電池、沒有電路，只有一片鍍銀薄膜、一個共振腔與天線，藏在一面<strong>木雕的美國國徽</strong>裡。1945 年蘇聯少先隊把它當「友誼禮物」送給美國大使，掛在莫斯科官邸書房整整<strong>七年</strong>，直到 1952 年才被發現。它平時完全沉默，要竊聽時對它<strong>打一束無線電波「照亮」</strong>，薄膜隨室內對話震動、把聲音調變回反射訊號——一件不用電、幾乎無法被查獲的東西。</p>
-      </article>
-
-      <article class="beat">
-        <div class="beat-year">1947</div>
-        <h3>囚犯，領了史達林獎</h3>
-        <p>他在獄中還造出 <strong>Buran</strong>：用一束低功率<strong>紅外線</strong>打在窗玻璃上，讀出玻璃隨室內談話的微震——正是今日<strong>雷射麥克風的前身</strong>。祕密警察頭子貝利亞拿它監聽英、美、法使館；據特爾門的學生 Galeyev 轉述，貝利亞連<strong>史達林本人</strong>都聽。1947 年，<strong>仍是囚犯</strong>的特爾門因這些成果獲頒<strong>史達林獎（頭等）</strong>——蘇聯給科學家的最高榮譽，頒給了一個被自己關起來的人。</p>
-      </article>
-
-      <article class="beat">
-        <div class="beat-year">1960</div>
-        <h3>攤在聯合國的桌上</h3>
-        <p>這枚竊聽器後來成了冷戰宣傳戰的王牌：<strong>1960 年 5 月 26 日</strong>，美國駐聯合國大使<strong>亨利·卡伯特·洛奇</strong>在安理會上，當眾把 The Thing 從國徽裡拆給全世界看——用來反擊蘇聯對美國 U-2 偵察機事件的指控。一件在美國大使書房裡沉默了七年的木雕，成了外交攤牌的證物。</p>
-      </article>
-
-      <article class="beat">
-        <div class="beat-year">1962</div>
-        <h3>莫斯科地鐵裡的密會</h3>
-        <p>克拉拉與丈夫到莫斯科度假，偶然從一位當地科學家口中得知：<strong>特爾門還活著</strong>。夫妻倆輾轉找到他，在<strong>莫斯科地鐵裡秘密相見</strong>——距他從紐約人間蒸發，已經過了 24 年。</p>
-      </article>
-
-      <article class="beat">
-        <div class="beat-year">淵源</div>
-        <h3>從雜誌上的一張圖紙，到合成器</h3>
-        <p>1949 年，14 歲的<strong>鮑勃·摩格（Robert Moog）</strong>照著《Electronics World》雜誌上的圖紙，自己焊了一台特雷門琴。他把作法寫成文章、附上零件包出售，訂單立刻蜂擁而至；到 19 歲，他已是靠賣特雷門琴套件維生的小老闆，賣出約 <strong>1,000 套</strong>。正是這條路，一步步把他引向了改變流行音樂的 <strong>Moog 合成器</strong>——特雷門琴，其實是合成器的直系祖先。</p>
-      </article>
-
-      <article class="beat">
-        <div class="beat-year">迴響</div>
-        <h3>那首「其實不是特雷門琴」的名曲</h3>
-        <p>它的鬼魅音色被好萊塢用來配「瘋狂」與「外星」：Miklós Rózsa 用它為《意亂情迷》（1945，奧斯卡最佳配樂）描寫精神失序，Bernard Herrmann 的《地球末日記》（1951）用它定義科幻。但最有名的誤會是——海灘男孩〈Good Vibrations〉裡那段常被當成特雷門琴的「嗚—」，<strong>其實不是特雷門琴</strong>，而是一台用滑桿控制的「電子特雷門（Electro-Theremin）」，由 Paul Tanner 演奏。真的把它帶上搖滾舞台的是齊柏林飛船——<strong>Jimmy Page</strong> 在〈Whole Lotta Love〉（1969）中段那陣嘶吼，用的是<strong>如假包換的特雷門琴</strong>。</p>
-      </article>
-
-      <article class="beat">
-        <div class="beat-year">1991</div>
-        <h3>96 歲，他回來謝幕</h3>
-        <p>自 1938 年起，他半個世紀不曾踏出蘇聯。1989 年，<strong>93 歲</strong>的特爾門獲邀到法國布爾日電子音樂節——<strong>51 年來第一次重返西方</strong>；1991 年更回到紐約，與克拉拉重逢、赴史丹佛演講，整段旅程被拍成紀錄片《Theremin: An Electronic Odyssey》。1993 年 11 月，他以 <strong>97 歲</strong>辭世——一生橫跨沙皇、蘇聯與網路時代的開端，而他留下的樂器，仍在空氣裡歌唱。</p>
-      </article>
-    </div>
-  </section>
-
-  <footer class="foot">
-    <p>資料來源：Smithsonian、Wikipedia、NPR、Bob Moog 基金會。所有聲音由瀏覽器即時合成，沒有一個位元組是錄音。</p>
-  </footer>
+<section class="pk-beat pk-wrap" aria-label="特雷門琴的故事">
+  <h2 class="rv">一個比科幻還離奇的真實故事</h2>
+  <p>從樂器到竊聽器，再回到樂器——順著這條訊號往下走。</p>
+  <ol class="pk-timeline">
+    <li class="rv"><time>1920</time><div><h3>物理學家手一揮，電子音樂誕生了</h3><p>俄國物理學家<strong>列夫·特爾門</strong>（西方叫他 Léon Theremin）本來在研究一種靠無線電波偵測物體靠近的感測器，卻意外發現：手在天線旁移動，就能讓機器發出像人聲、又像小提琴的飄渺音調。它靠的是<strong>兩組無線電振盪器的「拍頻」</strong>——你的手當成電容的一片極板，靠近就改變頻率，兩個頻率一相減，落進人耳聽得見的範圍。</p></div></li>
+    <li class="rv"><time>1922</time><div><h3>列寧親自學，還訂了六百台</h3><p>克里姆林宮的一場示範讓列寧大為驚豔——他甚至親手試奏了一段格林卡的〈雲雀〉，隨後下令<strong>製造六百台</strong>發送全蘇聯，並派特爾門帶著這項「蘇維埃新科技」環遊世界。他一路巡演到美國，1928 年在當地取得專利——電子樂器就此走向世界。</p></div></li>
+    <li class="rv"><time>1927</time><div><h3>順手發明了俄國第一台電視</h3><p>音樂只是他的其中一面。1925 年起他研究「遠距視覺」：從 16 條掃描線做到 <strong>64 條隔行掃描</strong>，1927 年 6 月 7 日示範出<strong>會動的影像</strong>（雖然模糊）——這是<strong>俄國第一台能運作的電視裝置</strong>，比電視正式商用早了整整十年。</p></div></li>
+    <li class="rv"><time>1929</time><div><h3>賣給 RCA，卻賣不動</h3><p>特爾門 1928 年在美國取得專利，把量產權交給無線電巨頭 <strong>RCA</strong>，1929 年推出 Thereminvox 正式開賣。可惜生不逢時——碰上經濟大蕭條，加上這樂器實在太難駕馭（沒有琴鍵、沒有指板，全憑手感），只賣出約 <strong>500 台</strong>就黯然收場，如今成了收藏家眼中的傳奇逸品。</p></div></li>
+    <li class="rv"><time>1931</time><div><h3>世界第一台鼓機，也是他做的</h3><p>作曲家亨利·考威爾想演奏複雜到雙手彈不出來的節奏，便找上特爾門。他造出 <strong>Rhythmicon（節奏儀）</strong>——馬達轉動兩片打了孔的圓盤，光線穿過孔洞打在光電感測器上，精準地循環出層層疊疊的複合節奏。這被公認是<strong>世界上第一台鼓機</strong>，是後來 TR-808 與所有節奏機、音序器的老祖宗。全世界只造了三台。</p></div></li>
+    <li class="rv"><time>靈魂</time><div><h3>那個把它變成藝術的人</h3><p>紐約時期，這件樂器遇見了它的靈魂人物——<strong>克拉拉·羅克摩爾</strong>。她本是小提琴神童，四歲就成為聖彼得堡音樂院史上最年輕的學生（師從名家 Leopold Auer）；但童年營養不良傷了骨骼與持弓的手，斷送了小提琴生涯。她轉向這件新生的電子樂器，發明了「空中指法」，公認是史上最偉大的特雷門琴演奏家。特爾門甚至為她打造了 <strong>Terpsitone</strong>——一塊用<strong>整個身體</strong>跳舞來控制音高的踏板。他也愛上了她，求婚卻被婉拒。</p></div></li>
+    <li class="rv"><time>1938</time><div><h3>他從紐約人間蒸發</h3><p>9 月的某天，特爾門突然消失。他的舞者回憶，他太太打電話來說「有幾個俄國人闖進工作室，把他帶走了」。眾說紛紜——被特務綁走、稅務與債務所迫、或他自己擔憂戰事而決定回國，確切原因至今仍有爭議。</p></div></li>
+    <li class="rv"><time>1939</time><div><h3>被關進專門囚禁科學家的實驗室</h3><p>回到蘇聯後他隨即被捕，先送西伯利亞勞改營，再轉進一種叫 <strong>sharashka</strong> 的祕密監獄實驗室——裡頭關的全是科學家，替祕密警察（NKVD，KGB 前身）做研發。他在這裡設計竊聽裝置與潛艇追蹤技術，直到 1947 年才獲釋。</p></div></li>
+    <li class="rv hot"><time>1945</time><div><h3>那個沒有電池的間諜神器</h3><p>他在獄中造出一枚傳奇竊聽器，代號<strong>「The Thing」</strong>：沒有電池、沒有電路，只有一片鍍銀薄膜、一個共振腔與天線，藏在一面<strong>木雕的美國國徽</strong>裡。1945 年蘇聯少先隊把它當「友誼禮物」送給美國大使，掛在莫斯科官邸書房整整<strong>七年</strong>，直到 1952 年才被發現。它平時完全沉默，要竊聽時對它<strong>打一束無線電波「照亮」</strong>，薄膜隨室內對話震動、把聲音調變回反射訊號——一件不用電、幾乎無法被查獲的東西。</p></div></li>
+    <li class="rv"><time>1947</time><div><h3>囚犯，領了史達林獎</h3><p>他在獄中還造出 <strong>Buran</strong>：用一束低功率<strong>紅外線</strong>打在窗玻璃上，讀出玻璃隨室內談話的微震——正是今日<strong>雷射麥克風的前身</strong>。祕密警察頭子貝利亞拿它監聽英、美、法使館；據特爾門的學生 Galeyev 轉述，貝利亞連<strong>史達林本人</strong>都聽。1947 年，<strong>仍是囚犯</strong>的特爾門因這些成果獲頒<strong>史達林獎（頭等）</strong>——蘇聯給科學家的最高榮譽，頒給了一個被自己關起來的人。</p></div></li>
+    <li class="rv"><time>1960</time><div><h3>攤在聯合國的桌上</h3><p>這枚竊聽器後來成了冷戰宣傳戰的王牌：<strong>1960 年 5 月 26 日</strong>，美國駐聯合國大使<strong>亨利·卡伯特·洛奇</strong>在安理會上，當眾把 The Thing 從國徽裡拆給全世界看——用來反擊蘇聯對美國 U-2 偵察機事件的指控。一件在美國大使書房裡沉默了七年的木雕，成了外交攤牌的證物。</p></div></li>
+    <li class="rv"><time>1962</time><div><h3>莫斯科地鐵裡的密會</h3><p>克拉拉與丈夫到莫斯科度假，偶然從一位當地科學家口中得知：<strong>特爾門還活著</strong>。夫妻倆輾轉找到他，在<strong>莫斯科地鐵裡秘密相見</strong>——距他從紐約人間蒸發，已經過了 24 年。</p></div></li>
+    <li class="rv"><time>淵源</time><div><h3>從雜誌上的一張圖紙，到合成器</h3><p>1949 年，14 歲的<strong>鮑勃·摩格（Robert Moog）</strong>照著《Electronics World》雜誌上的圖紙，自己焊了一台特雷門琴。他把作法寫成文章、附上零件包出售，訂單立刻蜂擁而至；到 19 歲，他已是靠賣特雷門琴套件維生的小老闆，賣出約 <strong>1,000 套</strong>。正是這條路，一步步把他引向了改變流行音樂的 <strong>Moog 合成器</strong>——特雷門琴，其實是合成器的直系祖先。</p></div></li>
+    <li class="rv"><time>迴響</time><div><h3>那首「其實不是特雷門琴」的名曲</h3><p>它的鬼魅音色被好萊塢用來配「瘋狂」與「外星」：Miklós Rózsa 用它為《意亂情迷》（1945，奧斯卡最佳配樂）描寫精神失序，Bernard Herrmann 的《地球末日記》（1951）用它定義科幻。但最有名的誤會是——海灘男孩〈Good Vibrations〉裡那段常被當成特雷門琴的「嗚—」，<strong>其實不是特雷門琴</strong>，而是一台用滑桿控制的「電子特雷門（Electro-Theremin）」，由 Paul Tanner 演奏。真的把它帶上搖滾舞台的是齊柏林飛船——<strong>Jimmy Page</strong> 在〈Whole Lotta Love〉（1969）中段那陣嘶吼，用的是<strong>如假包換的特雷門琴</strong>。</p></div></li>
+    <li class="rv"><time>1991</time><div><h3>96 歲，他回來謝幕</h3><p>自 1938 年起，他半個世紀不曾踏出蘇聯。1989 年，<strong>93 歲</strong>的特爾門獲邀到法國布爾日電子音樂節——<strong>51 年來第一次重返西方</strong>；1991 年更回到紐約，與克拉拉重逢、赴史丹佛演講，整段旅程被拍成紀錄片《Theremin: An Electronic Odyssey》。1993 年 11 月，他以 <strong>97 歲</strong>辭世——一生橫跨沙皇、蘇聯與網路時代的開端，而他留下的樂器，仍在空氣裡歌唱。</p></div></li>
+  </ol>
+</section>
 </main>
 
-<script src="app.js"></script>
+<footer class="pk-foot">資料來源：Smithsonian、Wikipedia、NPR、Bob Moog 基金會。所有聲音由瀏覽器即時合成，沒有一個位元組是錄音。</footer>
+
+<script>
+/* 空氣裡的琴聲 · 特雷門琴：Web Audio 即時合成 · 零錄音檔 · 離線可用 */
+(function () {
+  'use strict';
+  const LS = 'theremin.', store = PK.store(LS), $ = PK.$, clamp = v => PK.clamp(v, 0, 1);
+  var FMIN = 65.41;      // C2
+  var OCT = 4;           // 到 C6
+  var NAMES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
+  var prefs = Object.assign({ wave: 'sine', scale: false, vib: 28, reverb: true }, store.get('prefs', {}));
+  const savePrefs = () => store.set('prefs', prefs);
+
+  var playfield = $('playfield'), handEl = $('hand'), playTip = $('playTip');
+  var roNote = $('roNote'), roFreq = $('roFreq'), roVol = $('roVol');
+  var ghostBtn = $('ghostBtn'), startVeil = $('startVeil');
+
+  /* ══ 音訊 ══ */
+  var actx = null, osc = null, ampGain = null, analyser = null, vibGain = null, wetGain = null, scopeBuf = null, audioReady = false;
+  function makeReverbIR(ctx) {
+    var len = Math.floor(ctx.sampleRate * 2.2);
+    var ir = ctx.createBuffer(2, len, ctx.sampleRate);
+    for (var ch = 0; ch < 2; ch++) {
+      var d = ir.getChannelData(ch);
+      for (var i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6);
+    }
+    return ir;
+  }
+  var audio = PK.audio({ vol: 0.9, ready: function (ctx, master) {
+    actx = ctx;
+    osc = actx.createOscillator();
+    osc.type = prefs.wave;
+    osc.frequency.value = FMIN * Math.pow(2, 0.5 * OCT);
+    // 顫音 LFO → detune（音分）
+    var vibOsc = actx.createOscillator();
+    vibOsc.frequency.value = 5.6;
+    vibGain = actx.createGain();
+    vibGain.gain.value = prefs.vib;
+    vibOsc.connect(vibGain); vibGain.connect(osc.detune);
+    var filter = actx.createBiquadFilter();
+    filter.type = 'lowpass'; filter.frequency.value = 3600; filter.Q.value = 0.6;
+    ampGain = actx.createGain();
+    ampGain.gain.value = 0;
+    // 殘響（程序生成脈衝響應，無外部檔）
+    var conv = actx.createConvolver();
+    conv.buffer = makeReverbIR(actx);
+    wetGain = actx.createGain();
+    wetGain.gain.value = prefs.reverb ? 0.32 : 0;
+    var dryGain = actx.createGain();
+    dryGain.gain.value = 0.92;
+    analyser = actx.createAnalyser();
+    analyser.fftSize = 2048;
+    scopeBuf = new Uint8Array(analyser.fftSize);
+    // 接線：osc → filter → amp →(dry)→ master ; amp → conv → wet → master
+    osc.connect(filter); filter.connect(ampGain);
+    ampGain.connect(dryGain); dryGain.connect(master);
+    ampGain.connect(conv); conv.connect(wetGain); wetGain.connect(master);
+    master.connect(analyser);
+    osc.start(); vibOsc.start();
+    audioReady = true;
+  } });
+  function nowT() { return actx ? actx.currentTime : 0; }
+
+  /* ---------- 音高／音量映射 ---------- */
+  function midiToFreq(m) { return 440 * Math.pow(2, (m - 69) / 12); }
+  function freqToMidi(f) { return 69 + 12 * Math.log2(f / 440); }
+
+  // 音階吸附：A 小調五聲（A C D E G）
+  var scaleMidis = (function () {
+    var pc = { 9: 1, 0: 1, 2: 1, 4: 1, 7: 1 }, arr = [];
+    for (var m = 36; m <= 84; m++) if (pc[((m % 12) + 12) % 12]) arr.push(m);
+    return arr;
+  })();
+  function snapFreq(f) {
+    var m = freqToMidi(f), best = scaleMidis[0], bd = Infinity;
+    for (var i = 0; i < scaleMidis.length; i++) {
+      var dd = Math.abs(scaleMidis[i] - m);
+      if (dd < bd) { bd = dd; best = scaleMidis[i]; }
+    }
+    return midiToFreq(best);
+  }
+  // 鍵盤數字鍵用的 8 音
+  var kbScale = [57, 60, 62, 64, 67, 69, 72, 76].map(midiToFreq); // A3 C4 D4 E4 G4 A4 C5 E5
+
+  function freqFromX(x) {
+    x = Math.max(0, Math.min(1, x));
+    var base = FMIN * Math.pow(2, x * OCT);
+    return prefs.scale ? snapFreq(base) : base;
+  }
+  function xFromFreq(f) { return Math.max(0, Math.min(1, Math.log2(f / FMIN) / OCT)); }
+  function noteName(f) {
+    var mr = Math.round(freqToMidi(f));
+    return NAMES[((mr % 12) + 12) % 12] + (Math.floor(mr / 12) - 1);
+  }
+
+  /* ══ 演奏狀態 ══ */
+  var hand = { x: 0.5, y: 0.5 };     // 0..1，y：0 上（靜）1 下（響）
+  var pointerEngaged = false, sustain = false, ghostOn = false;
+  function sounding() { return pointerEngaged || sustain || ghostOn; }
+
+  function applyAudio(glide) {
+    if (!audioReady) return;
+    var f = freqFromX(hand.x);
+    osc.frequency.setTargetAtTime(f, nowT(), glide == null ? 0.045 : glide);
+    var vol = sounding() ? Math.pow(clamp(hand.y), 1.4) * 0.82 : 0;
+    ampGain.gain.setTargetAtTime(vol, nowT(), sounding() ? 0.03 : 0.07);
+    updateReadout(f, sounding() ? hand.y : 0);
+    updateGlow(hand.x, sounding() ? hand.y : 0);
+  }
+  function updateReadout(f, vol01) {
+    var on = sounding() && isFinite(f) && f > 0;
+    roNote.textContent = on ? noteName(f) : '—';
+    roFreq.textContent = on ? Math.round(f) + ' Hz' : '靜默';
+    roVol.textContent = '音量 ' + (on ? Math.round(Math.pow(Math.max(0, vol01), 1.4) * 100) : 0) + '%';
+  }
+  function updateGlow(x, vol01) {
+    $('antPitch').style.filter = 'brightness(' + (1 + x * .5).toFixed(2) + ')';
+    $('antVol').style.filter = 'brightness(' + (1 + Math.max(0, vol01) * .6).toFixed(2) + ')';
+  }
+  function placeHand() {
+    handEl.style.transform = 'translate(' + (hand.x * playfield.clientWidth) + 'px,' + (hand.y * playfield.clientHeight) + 'px)';
+    field.dirty();
+  }
+  function setHand(x, y, glide) {
+    hand.x = clamp(x); hand.y = clamp(y);
+    placeHand();
+    applyAudio(glide);
+  }
+
+  /* ---------- 指標事件 ---------- */
+  function engagePointer() {
+    if (ghostOn) stopGhost();
+    pointerEngaged = true;
+    handEl.classList.add('on');
+  }
+  function disengagePointer() {
+    pointerEngaged = false;
+    if (!sustain) { handEl.classList.remove('on'); applyAudio(); field.dirty(); }
+  }
+  function fromEvent(e) {
+    var r = playfield.getBoundingClientRect();
+    setHand((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
+  }
+  playfield.addEventListener('pointermove', function (e) {
+    if (!audioReady) return;
+    if (!pointerEngaged) engagePointer();
+    fromEvent(e);
+  });
+  playfield.addEventListener('pointerdown', function (e) {
+    if (!audioReady) return;
+    try { playfield.setPointerCapture(e.pointerId); } catch (er) {}
+    engagePointer();
+    fromEvent(e);
+    e.preventDefault();
+  });
+  playfield.addEventListener('pointerup', function (e) { if (e.pointerType !== 'mouse') disengagePointer(); });
+  playfield.addEventListener('pointercancel', disengagePointer);
+  playfield.addEventListener('pointerleave', function (e) { if (e.pointerType === 'mouse') disengagePointer(); });
+
+  /* ---------- 鍵盤 ---------- */
+  playfield.addEventListener('keydown', function (e) {
+    if (!audioReady) { if (e.key === ' ' || e.key === 'Enter') { startAudio(); e.preventDefault(); } return; }
+    var k = e.key, step = 0.035;
+    if (k === ' ') {
+      sustain = !sustain;
+      handEl.classList.toggle('on', sustain || pointerEngaged);
+      applyAudio();
+      e.preventDefault();
+    } else if (k === 'ArrowLeft') { setHand(hand.x - step, hand.y); e.preventDefault(); }
+    else if (k === 'ArrowRight') { setHand(hand.x + step, hand.y); e.preventDefault(); }
+    else if (k === 'ArrowUp') { setHand(hand.x, hand.y - step); e.preventDefault(); }
+    else if (k === 'ArrowDown') { setHand(hand.x, hand.y + step); e.preventDefault(); }
+    else if (k === 'Escape') { sustain = false; handEl.classList.toggle('on', pointerEngaged); applyAudio(); }
+    else if (k >= '1' && k <= '8') {
+      if (ghostOn) stopGhost();
+      var f = kbScale[parseInt(k, 10) - 1];
+      sustain = true; handEl.classList.add('on');
+      setHand(xFromFreq(f), hand.y < 0.15 ? 0.55 : hand.y, 0.05);
+      e.preventDefault();
+    }
+  });
+
+  /* ══ 幽靈演奏家 ══ */
+  // 一段飄渺的旋律（音名, 拍長秒）
+  var GHOST = [
+    ['A4', .95], ['C5', .55], ['E5', .95], ['F5', .5], ['E5', 1.0],
+    ['C5', .6], ['B4', .55], ['A4', 1.15], ['REST', .35],
+    ['E5', .7], ['D5', .55], ['C5', .6], ['B4', .6], ['A4', .8],
+    ['G4', .6], ['A4', 1.5]
+  ];
+  var NOTE_HZ = { 'G4': midiToFreq(67), 'A4': midiToFreq(69), 'B4': midiToFreq(71),
+    'C5': midiToFreq(72), 'D5': midiToFreq(74), 'E5': midiToFreq(76), 'F5': midiToFreq(77) };
+  var ghostTimers = [];
+
+  function stopGhost() {
+    if (!ghostOn) return;
+    ghostOn = false;
+    ghostTimers.forEach(clearTimeout); ghostTimers.length = 0;
+    ghostBtn.textContent = '👻 幽靈演奏家';
+    handEl.style.transition = '';
+    if (!pointerEngaged && !sustain) handEl.classList.remove('on');
+    if (audioReady) ampGain.gain.cancelScheduledValues(nowT()); // 清掉未來的音量排程，避免停止後仍冒音
+    applyAudio();
+    field.dirty();
+  }
+  function startGhost() {
+    if (ghostOn) return stopGhost();
+    if (!startAudio()) return;
+    pointerEngaged = false; sustain = false;
+    ghostOn = true;
+    ghostBtn.textContent = '⏹ 停止';
+    handEl.classList.add('on');
+    var t = 0;
+    GHOST.forEach(function (step) {
+      ghostTimers.push(setTimeout(function () { ghostStep(step[0], step[1]); }, t * 1000));
+      t += step[1];
+    });
+    ghostTimers.push(setTimeout(stopGhost, t * 1000 + 200));
+  }
+  function ghostStep(name, dur) {
+    if (!ghostOn) return;
+    if (name === 'REST') {
+      ampGain.gain.cancelScheduledValues(nowT());
+      ampGain.gain.setTargetAtTime(0, nowT(), 0.08);
+      roNote.textContent = '·'; roFreq.textContent = '…'; roVol.textContent = '音量 0%';
+      return;
+    }
+    var f = NOTE_HZ[name], gx = xFromFreq(f), gy = 0.62;
+    var glide = Math.min(0.28, dur * 0.5);
+    // 視覺滑音
+    if (!PK.reduced()) handEl.style.transition = 'transform ' + glide + 's ease-in-out';
+    hand.x = gx; hand.y = gy; placeHand();
+    // 音訊：滑音 + 輕微揚起的音量包絡
+    osc.frequency.setTargetAtTime(f, nowT(), glide);
+    var peak = Math.pow(gy, 1.4) * 0.8;
+    ampGain.gain.cancelScheduledValues(nowT());
+    ampGain.gain.setTargetAtTime(peak * 0.55, nowT(), 0.04);
+    ampGain.gain.setTargetAtTime(peak, nowT() + dur * 0.35, 0.12);
+    ampGain.gain.setTargetAtTime(peak * 0.6, nowT() + dur * 0.72, 0.14);
+    updateReadout(f, gy);
+    updateGlow(gx, gy);
+  }
+
+  /* ══ 控制列 ══ */
+  PK.seg('waveSeg', function (v) { prefs.wave = v; savePrefs(); if (osc) osc.type = v; }).set(prefs.wave, true);
+  $('scaleChk').checked = prefs.scale;
+  $('scaleChk').onchange = function () { prefs.scale = this.checked; savePrefs(); applyAudio(); field.dirty(); };
+  $('revChk').checked = prefs.reverb;
+  $('revChk').onchange = function () { prefs.reverb = this.checked; savePrefs(); if (wetGain) wetGain.gain.setTargetAtTime(prefs.reverb ? 0.32 : 0, nowT(), 0.05); };
+  PK.range('vibSlider', function (v) { prefs.vib = v; savePrefs(); if (vibGain) vibGain.gain.setTargetAtTime(v, nowT(), 0.05); }).set(prefs.vib, true);
+  ghostBtn.onclick = startGhost;
+
+  function startAudio() {
+    if (!audio.start()) { playTip.textContent = '你的瀏覽器不支援 Web Audio，無法演奏 😢'; return false; }
+    if (!startVeil.hidden) {
+      startVeil.hidden = true;
+      placeHand();
+      setTimeout(function () { playfield.focus(); }, 40);
+    }
+    return true;
+  }
+  $('startBtn').onclick = startAudio;
+
+  /* ══ 畫布：力場 + 示波器 ══ */
+  var ripples = [], lastRipple = 0;
+  /* 音高導引：八度刻度 + （吸附開啟時）五聲音階線 */
+  var field = PK.stage('field', function (g, w, h, t) {
+    g.font = '12px system-ui, sans-serif'; g.textAlign = 'center'; g.lineWidth = 1;
+    function line(x, a, b) { g.beginPath(); g.moveTo(x, a); g.lineTo(x, b); g.stroke(); }
+    if (prefs.scale) scaleMidis.forEach(function (m) {
+      g.strokeStyle = PK.color('accent', .18); line(xFromFreq(midiToFreq(m)) * w, 16, h - 26);
+    });
+    ['C2', 'C3', 'C4', 'C5', 'C6'].forEach(function (label, i) {
+      var x = (i / OCT) * w;
+      g.strokeStyle = PK.color('ink', .14); line(x, 12, h - 22);
+      g.fillStyle = PK.color('ink', .6); g.fillText(label, Math.max(12, Math.min(w - 12, x)), h - 8);
+    });
+    if (PK.reduced()) return;
+    var hx = hand.x * w, hy = hand.y * h;
+    if (sounding()) {
+      var vol = Math.pow(clamp(hand.y), 1.4);
+      g.strokeStyle = PK.color('gold', +(0.5 * vol + 0.15).toFixed(2)); g.lineWidth = 2;
+      g.beginPath(); g.moveTo(hx, hy); g.lineTo(w * 0.97, h * 0.4); g.stroke();
+      if (t - lastRipple > .13) { ripples.push({ x: hx, y: hy, r: 10, a: 0.7 * (vol * 0.7 + 0.3) }); lastRipple = t; }
+    }
+    g.lineWidth = 1.6;
+    for (var i = ripples.length - 1; i >= 0; i--) {
+      var rp = ripples[i];
+      rp.r += 1.6; rp.a *= 0.955;
+      if (rp.a < 0.02 || rp.r > 260) { ripples.splice(i, 1); continue; }
+      g.strokeStyle = PK.color('accent', +rp.a.toFixed(2));
+      g.beginPath(); g.arc(rp.x, rp.y, rp.r, 0, 6.2832); g.stroke();
+    }
+  }, { animate: true });
+  PK.stage('scope', function (g, w, h) {
+    var mid = h / 2, n = scopeBuf ? scopeBuf.length : 2;
+    if (audioReady) analyser.getByteTimeDomainData(scopeBuf);
+    g.lineWidth = 2;
+    g.strokeStyle = PK.color('accent', sounding() ? 1 : .35);
+    g.beginPath();
+    for (var i = 0; i < n; i++) {
+      var y = mid + (audioReady ? (scopeBuf[i] - 128) / 128 : 0) * (mid - 4) * 1.3;
+      g[i ? 'lineTo' : 'moveTo'](i * w / (n - 1), y);
+    }
+    g.stroke();
+  }, { animate: true });
+  window.addEventListener('resize', placeHand);
+  PK.onMotionChange(function () { ripples.length = 0; });
+})();
+</script>
 </body>
 </html>

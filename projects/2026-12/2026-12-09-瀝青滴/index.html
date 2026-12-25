@@ -1,637 +1,418 @@
 <!DOCTYPE html>
-<html lang="zh-Hant-TW">
+<html lang="zh-Hant-TW" data-skin="lab">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>他守了五十二年，一滴也沒看見｜每日小專案</title>
 <meta name="description" content="一只 1927 年的瀝青漏斗，九十多年只滴了九滴。按住按鈕看著它——放開，時間就飛走。">
-<link rel="stylesheet" href="../../../assets/page-kit.css">
+<script src="../../../assets/kit/kit.js" data-use="hold"></script>
 <style>
-:root{
-  --pk-bg:#0a0908; --pk-ink:#ece5d8; --pk-dim:#8d867a; --pk-accent:#d9a35b;
-  --pitch:#16110d; --glass:rgba(220,230,240,.16); --wood:#5a3a22;
-  --cam:#9fd9a8;
-}
-html,body{background:var(--pk-bg)}
-body{overflow-x:hidden}
+:root{ --pk-bg:#eadfc8; --pk-ink:#1a1613; --pk-accent:#0d5c63; --wood:#9a6436; --pk-hw:900; --pk-h1:clamp(50px,min(9.2vw,16svh),148px); }
+h1,h2.big{ font-size:var(--pk-h1); line-height:1.14; letter-spacing:-.02em; margin:0 0 .28em; }
 
-/* ── 舞台：整個第一屏就是那只漏斗 ── */
-#stage{
-  position:relative; height:100svh; min-height:520px; overflow:hidden;
-  display:grid; grid-template-rows:auto 1fr auto;
-  background:
-    radial-gradient(60% 55% at 50% 42%, rgba(217,163,91,.10), transparent 70%),
-    radial-gradient(120% 90% at 50% 110%, #15110d 0%, var(--pk-bg) 60%);
-  -webkit-user-select:none; user-select:none; -webkit-touch-callout:none;
-}
-.hud{
-  padding:54px 22px 0; display:flex; justify-content:space-between; align-items:flex-start;
-  gap:14px; max-width:720px; width:100%; margin:0 auto; font-variant-numeric:tabular-nums;
-}
-.hud .date{font-family:var(--pk-serif); font-size:clamp(22px,5.4vw,34px); line-height:1.2; letter-spacing:.02em}
-.hud .clock{font-size:14px; color:var(--pk-dim); letter-spacing:.1em; min-height:1.4em}
-.hud .meta{text-align:right; font-size:12.5px; color:var(--pk-dim); line-height:1.7; letter-spacing:.04em}
-.hud .meta b{color:var(--pk-ink); font-weight:500}
-.hud .rate{color:var(--pk-accent)}
+/* 開場：字就刻在那塊瀝青上，敲下去連字一起碎 */
+#open{ overflow:hidden; }
+.slab{ position:absolute; inset:0; display:flex; align-items:center; cursor:pointer; color:var(--pk-ink);
+  --pk-bg:#1a1613; --pk-ink:#f5ecd9; --pk-accent:#eadfc8;
+  background:linear-gradient(151deg, #ffffff24 0 13%, #0000 13.1%), linear-gradient(17deg, #ffffff12 0 21%, #0000 21.1%), linear-gradient(287deg, #ffffff1a 0 16%, #0000 16.1%), var(--pk-bg);
+  clip-path:polygon(4% 14%, 28% 4.5%, 67% 3%, 95% 12%, 98.5% 50%, 91% 91%, 57% 97.5%, 6% 95%, 1% 62%); }
+.slab .pk-wrap,#truth{ width:100%; --pk-maxw:var(--pk-wide); }
+.shard{ position:absolute; overflow:hidden; pointer-events:none; }
+#truth{ z-index:1; } #open:not(.is-broken) #truth{ visibility:hidden; }
+#truth .pk-lede{ max-width:26em; }
+#hammer{ position:absolute; left:70%; top:47%; width:clamp(190px,25vw,340px); translate:-15% -72%; rotate:24deg; transform-origin:100% 42%; pointer-events:none; }
+@media (max-width:859.9px){ #hammer{ left:64%; top:31%; } }
 
-.view{position:relative; display:flex; align-items:center; justify-content:center; min-height:0}
-#rig{height:100%; max-height:62svh; width:auto; overflow:visible; transition:filter .4s}
-#stage.cam #rig{filter:grayscale(1) contrast(1.15) brightness(1.1) sepia(.25) hue-rotate(60deg)}
+/* 舞台：左邊是時間，右邊是那只漏斗 */
+#stage{ display:grid; min-height:100svh; grid-template:auto auto minmax(200px,1fr) auto auto / minmax(0,1fr); gap:10px; padding:58px 0 20px; }
+#stage > :not(.view){ padding-inline:var(--pk-gut); margin:0; }
+.when{ font-size:clamp(20px,2.7vw,36px); font-weight:700; line-height:1.4; white-space:nowrap; }
+.when b{ display:block; font-size:clamp(84px,16vw,218px); font-weight:900; line-height:.9; letter-spacing:-.05em; margin-left:-.04em; }
+.tally{ display:flex; flex-wrap:wrap; gap:0 24px; align-items:baseline; font-size:16px; }
+.tally b{ font-size:30px; font-weight:900; } #rate{ color:var(--pk-accent); font-weight:700; }
+.view{ position:relative; overflow:hidden; background:color-mix(in oklab, var(--pk-ink) 7%, var(--pk-bg)); transition:background-color .3s; }
+#rig{ position:absolute; inset:0; width:100%; height:100%; overflow:visible; }
+#rigAll,#jar,#faller{ transform-box:view-box; transform-origin:200px 575px; }
+#jar{ animation:lid .8s .9s cubic-bezier(.3,0,.3,1) backwards; } @keyframes lid{ from{ transform:translateY(-640px); } }
+#pitch{ transform-box:fill-box; transform-origin:50% 100%; animation:pour 1s cubic-bezier(.3,.2,.4,1) backwards; } @keyframes pour{ from{ transform:scale(.2,0); } }
+.glass{ fill:none; stroke:var(--pk-accent); stroke-width:2.6; stroke-linejoin:round; }
+#away{ position:absolute; inset:0; display:grid; place-content:center; background:var(--pk-accent); color:var(--pk-bg); font-weight:900; font-size:clamp(36px,5.4vw,78px); opacity:0; transition:opacity .22s; }
+.isAway #away{ opacity:1; }
+.view.cam{ --pk-bg:#a7c3a6; --pk-ink:#10241a; --pk-accent:#1c4a35; }
+.cam::after{ content:""; position:absolute; inset:0; pointer-events:none; background:repeating-linear-gradient(color-mix(in srgb, var(--pk-ink) 12%, transparent) 0 1px, transparent 1px 4px); }
+#camTag{ position:absolute; left:18px; top:14px; z-index:1; margin:0; padding:3px 9px; background:var(--pk-bg); font:600 13px/1.5 var(--pk-mono); } .view:not(.cam) #camTag{ display:none; }
+#noise,#nosig{ position:absolute; inset:0; width:100%; height:100%; visibility:hidden; image-rendering:pixelated; }
+#nosig{ display:grid; place-content:center; margin:0; font:700 20px var(--pk-mono); } #nosig span{ background:var(--pk-ink); color:var(--pk-bg); padding:4px 14px; }
+.blackout #noise,.blackout #nosig{ visibility:visible; } .blackout #camTag{ visibility:hidden; }
+.talk{ display:grid; align-content:center; min-height:112px; }
+#caps p{ font-size:clamp(18px,1.9vw,24px); font-weight:600; line-height:1.65; margin:0; animation:up .5s; } @keyframes up{ from{ opacity:0; transform:translateY(8px); } }
+#caps .old{ font-size:15px; font-weight:400; color:var(--pk-dim); animation:none; margin-bottom:.5em; }
+#card{ margin:0; padding:16px 20px; } #card p{ margin:0; }
+#hint{ min-height:3.6em; margin:14px 0 0; } #hint b{ color:var(--pk-accent); font-variant-numeric:tabular-nums; }
+@media (max-width:859.9px){ #caps .old{ display:none; } .when{ display:grid; grid-template-columns:auto 1fr; gap:0 12px; align-content:center; line-height:1.3; } .when b{ grid-row:1 / 3; } #md{ align-self:end; } #rate{ flex-basis:100%; } }
+@media (min-width:860px){
+  #stage{ min-height:max(100svh,660px); padding:74px 0 26px; grid-template:auto auto 1fr auto / minmax(0,1fr) minmax(0,1.04fr); }
+  .view{ grid-column:2; grid-row:1 / -1; margin:-74px 0 -26px; }
+}
 
-#jar{transform-box:view-box; transform-origin:200px 560px; transition:transform .25s}
-#rigAll.wobble{animation:wob .7s ease-in-out 1}
-#rigAll{transform-box:view-box; transform-origin:200px 575px}
-@keyframes wob{0%,100%{transform:none}20%{transform:rotate(-1.6deg)}45%{transform:rotate(1.3deg)}70%{transform:rotate(-.6deg)}}
-#faller{transform-box:view-box}
-
-/* 字幕：旁白邊走邊講 */
-.caps{
-  position:absolute; left:0; right:0; top:6%; margin:0 auto; max-width:560px; padding:0 22px;
-  pointer-events:none; text-align:center; z-index:2;
-}
-.cap{
-  font-family:var(--pk-serif); font-size:clamp(15px,3.9vw,18.5px); line-height:1.75;
-  color:var(--pk-ink); text-shadow:0 2px 14px #000, 0 0 2px #000;
-  opacity:0; transform:translateY(6px); transition:opacity .6s, transform .6s;
-  margin:0 0 6px;
-}
-.cap.in{opacity:1; transform:none}
-.cap.old{opacity:.38}
-
-/* 放開＝你離開了 */
-#away{
-  position:absolute; inset:0; background:rgba(6,5,4,.93);
-  display:flex; align-items:center; justify-content:center;
-  opacity:0; transition:opacity .35s; pointer-events:none;
-}
-#away span{font-size:14px; letter-spacing:.3em; color:#6f685e}
-#stage.isAway #away{opacity:1}
-
-/* 攝影機畫面 */
-#camUI{position:absolute; inset:0; pointer-events:none; opacity:0; transition:opacity .4s}
-#stage.cam #camUI{opacity:1}
-#camUI::before{
-  content:""; position:absolute; inset:0;
-  background:repeating-linear-gradient(0deg, rgba(0,0,0,.18) 0 1px, transparent 1px 3px);
-}
-.camTag{position:absolute; left:18px; bottom:12px; font:12px/1.4 ui-monospace,Consolas,monospace; color:var(--cam); letter-spacing:.12em}
-.camTag i{display:inline-block; width:8px; height:8px; border-radius:50%; background:#e5484d; margin-right:6px; animation:blink 1.2s steps(2) infinite}
-@keyframes blink{50%{opacity:0}}
-#noise{position:absolute; inset:0; width:100%; height:100%; opacity:0; transition:opacity .2s; image-rendering:pixelated}
-#stage.blackout #noise{opacity:.7}
-.nosig{position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); font:14px ui-monospace,Consolas,monospace; letter-spacing:.3em; color:#ddd; opacity:0; text-shadow:0 0 6px #000}
-#stage.blackout .nosig{opacity:1}
-
-/* 開場鉤子 */
-#intro{
-  position:absolute; inset:0; z-index:3; display:flex; flex-direction:column; justify-content:center;
-  align-items:center; text-align:center; padding:0 26px; background:rgba(10,9,8,.86);
-  transition:opacity .9s;
-}
-#intro p{font-family:var(--pk-serif); font-size:clamp(18px,4.8vw,25px); line-height:1.8; margin:0 0 14px; max-width:520px;
-  opacity:0; animation:up 1.1s ease forwards}
-#intro p:nth-child(1){animation-delay:.3s}
-#intro p:nth-child(2){animation-delay:1.9s}
-#intro p:nth-child(3){animation-delay:3.6s}
-#intro p:nth-child(4){animation-delay:5.4s; font-size:clamp(15px,3.8vw,18px); color:var(--pk-dim)}
-@keyframes up{from{opacity:0; transform:translateY(10px)}to{opacity:1; transform:none}}
-#stage.started #intro{opacity:0; pointer-events:none}
-
-/* 卡片：劇情停下來的地方 */
-#card{
-  position:absolute; z-index:3; left:50%; top:50%; transform:translate(-50%,-46%);
-  width:min(500px, calc(100% - 32px)); padding:22px 24px; border-radius:14px;
-  background:rgba(14,12,10,.92); border:1px solid rgba(217,163,91,.28);
-  box-shadow:0 24px 60px rgba(0,0,0,.6);
-  opacity:0; pointer-events:none; transition:opacity .5s, transform .5s;
-}
-#card.on{opacity:1; transform:translate(-50%,-50%)}
-#card .when{font-size:12.5px; letter-spacing:.2em; color:var(--pk-accent); margin:0 0 8px}
-#card .body{font-family:var(--pk-serif); font-size:clamp(16px,4vw,19px); line-height:1.85; margin:0}
-#card .go{margin:14px 0 0; font-size:13px; color:var(--pk-dim); letter-spacing:.08em}
-
-/* 控制列 */
-.ctrl{padding:10px 22px 26px; text-align:center}
-#hold{
-  appearance:none; cursor:pointer; font:inherit; position:relative;
-  width:148px; height:148px; border-radius:50%;
-  border:1px solid rgba(217,163,91,.55); background:radial-gradient(circle at 50% 40%, #241b12, #120e0a 70%);
-  color:var(--pk-ink); letter-spacing:.14em; font-size:15px;
-  touch-action:none; -webkit-tap-highlight-color:transparent;
-  transition:transform .15s, box-shadow .3s, border-color .3s;
-}
-#hold::after{
-  content:""; position:absolute; inset:-9px; border-radius:50%; border:1px solid rgba(217,163,91,.25);
-  transition:transform .4s, opacity .4s;
-}
-#hold:hover{border-color:var(--pk-accent)}
-#hold.on{transform:scale(.96); box-shadow:0 0 0 1px var(--pk-accent), 0 0 48px rgba(217,163,91,.35)}
-#hold.on::after{transform:scale(1.12); opacity:.25}
-#hold .eye{display:block; font-size:12px; letter-spacing:.3em; color:var(--pk-dim); margin-top:4px}
-#hold:disabled{opacity:.35; cursor:default}
-.hint{margin:12px auto 0; max-width:460px; font-size:12.5px; color:var(--pk-dim); line-height:1.7; min-height:3.4em}
-.hint b{color:var(--pk-accent); font-weight:500; font-variant-numeric:tabular-nums}
-
-/* ── 尾聲：拉遠 ── */
-#epi{display:none; padding:12vh 0 0}
-#epi.on{display:block}
-#epiH:focus{outline:none}
-#epi h2{font-family:var(--pk-serif); font-weight:600; font-size:clamp(24px,6vw,36px); line-height:1.5; margin:0 0 26px}
-#epi p{font-size:16.5px; margin:0 0 20px}
-.tenth{
-  margin:44px 0; padding:30px 0; border-top:1px solid var(--pk-line); border-bottom:1px solid var(--pk-line); text-align:center;
-}
-.tenth small{display:block; font-size:13px; letter-spacing:.2em; color:var(--pk-dim)}
-.tenth .big{display:block; font-family:var(--pk-serif); font-size:clamp(26px,7.5vw,44px); line-height:1.3; margin:10px 0 6px; font-variant-numeric:tabular-nums}
-.tenth .tick{font:15px ui-monospace,Consolas,monospace; color:var(--pk-accent); letter-spacing:.12em}
-.mine{color:var(--pk-dim)}
-.mine b{color:var(--pk-ink); font-weight:500; font-variant-numeric:tabular-nums}
-.last{font-family:var(--pk-serif); font-size:clamp(20px,5vw,26px)!important; line-height:1.7; margin:46px 0 26px!important}
-
-@media (max-width:560px){
-  .hud{padding:50px 16px 0}
-  .hud .meta{font-size:11.5px}
-  #hold{width:126px; height:126px}
-  .ctrl{padding:6px 16px 20px}
-  #rig{max-height:54svh}
-}
-@media (prefers-reduced-motion: reduce){
-  #intro p{animation:none; opacity:1}
-  #rigAll.wobble{animation:none}
-  .camTag i{animation:none}
-  .cap,#away,#card,#jar,#intro{transition:none}
-}
+/* 尾聲 */
+#epi .big{ font-size:min(var(--pk-h1),10.4vw); } #epi .pk-pull{ font-size:clamp(27px,5vw,62px); line-height:1.4; }
+#tenth{ --pk-bg:#1a1613; --pk-ink:#f5ecd9; --pk-accent:#e0a85c; margin-top:clamp(40px,8vh,90px); }
+#tenth strong{ display:block; font-size:clamp(40px,8.6vw,132px); font-weight:900; line-height:1.2; letter-spacing:-.03em; margin:.1em 0; }
+#tenth p{ margin:0; } #tenTick{ color:var(--pk-accent); font:600 clamp(18px,2.4vw,30px) var(--pk-mono); }
 </style>
 </head>
 <body>
 <a class="pk-home" href="../../../index.html">← 回首頁</a>
 
-<section id="stage" aria-label="昆士蘭大學的瀝青漏斗">
-  <div class="hud" aria-hidden="true">
-    <div>
-      <div class="date" id="date">1927 年</div>
-      <div class="clock" id="clock"></div>
-    </div>
-    <div class="meta">
-      已落下 <b id="nDrop">0</b> 滴<br>
-      有人親眼看見 <b id="nSeen">0</b> 滴<br>
-      <span class="rate" id="rate">　</span>
-    </div>
+<header class="pk-hero is-full" id="open">
+  <div class="pk-wrap" id="truth">
+    <h2 class="big">可是它<br>是液體。</h2>
+    <p class="pk-lede">常溫下，它脆得像糖。有些東西看起來硬邦邦，其實在流——只是慢到你一輩子看不出它在動。</p>
+    <p class="pk-lede">1927 年，布里斯本。有人把它加熱、倒進一只漏斗、蓋上玻璃罩——三年後剪開漏斗的頸，然後開始等。他叫 Thomas Parnell，昆士蘭大學的第一位物理教授。剪完那一刀，他做了一件物理系裡很少見的事：什麼都不做。</p>
+    <button class="pk-btn" id="pour" type="button">把碎片加熱，倒進漏斗</button>
   </div>
+  <div class="slab pk-theme"><div class="pk-wrap">
+    <h1>手上這塊<br>黑色的東西，<br>是固體。</h1>
+    <p class="pk-lede">拿鎚子敲，它會像玻璃一樣碎開。</p>
+    <button class="pk-btn" id="hit" type="button">敲下去</button>
+  </div></div>
+  <svg id="hammer" viewBox="0 0 320 180" aria-hidden="true"><path d="M70 58h238a13 13 0 0 1 0 28H70z" fill="var(--wood)"/><path d="M14 22 28 8h48l10 14v94l-8 14H22l-8-14z" fill="#a9bfb9"/></svg>
+</header>
 
-  <div class="view">
-    <svg id="rig" viewBox="0 0 400 600" role="img" aria-label="玻璃罩下的漏斗，漏斗裡是黑色的瀝青，下方燒杯接著落下的瀝青滴">
-      <defs>
-        <linearGradient id="pitchG" gradientUnits="userSpaceOnUse" x1="140" y1="0" x2="260" y2="0">
-          <stop offset="0" stop-color="#0e0a07"/><stop offset=".42" stop-color="#2b2016"/><stop offset=".55" stop-color="#3a2c1e"/><stop offset="1" stop-color="#0c0906"/>
-        </linearGradient>
-        <linearGradient id="glassG" gradientUnits="userSpaceOnUse" x1="70" y1="0" x2="330" y2="0">
-          <stop offset="0" stop-color="#fff" stop-opacity=".10"/><stop offset=".12" stop-color="#fff" stop-opacity=".02"/>
-          <stop offset=".86" stop-color="#fff" stop-opacity=".02"/><stop offset="1" stop-color="#fff" stop-opacity=".08"/>
-        </linearGradient>
-        <radialGradient id="lamp" gradientUnits="userSpaceOnUse" cx="200" cy="300" r="240">
-          <stop offset="0" stop-color="#d9a35b" stop-opacity=".10"/><stop offset="1" stop-color="#d9a35b" stop-opacity="0"/>
-        </radialGradient>
-      </defs>
-      <rect x="0" y="0" width="400" height="600" fill="url(#lamp)"/>
+<main>
+<section id="stage" aria-label="昆士蘭大學的瀝青漏斗" hidden>
+  <p class="when pk-num" aria-hidden="true"><b id="yr">1927</b><span id="md">年</span> <span id="clock"></span></p>
+  <p class="tally pk-num" aria-hidden="true"><span>已落下 <b id="nDrop">0</b> 滴</span><span>有人親眼看見 <b id="nSeen">0</b> 滴</span><span id="rate"></span></p>
+  <div class="view pk-theme" id="view">
+    <svg id="rig" viewBox="40 44 320 546" role="img" aria-label="玻璃罩下的漏斗，漏斗裡是黑色的瀝青，下方燒杯接著落下的瀝青滴">
       <g id="rigAll">
-        <!-- 木底座 -->
-        <rect x="48" y="562" width="304" height="16" rx="3" fill="var(--wood)"/>
-        <rect x="48" y="562" width="304" height="3" rx="1.5" fill="#7a5233"/>
-        <!-- 支架 -->
-        <g stroke="#6b6660" stroke-width="3" fill="none">
-          <path d="M120 562 L150 200"/><path d="M280 562 L250 200"/>
-        </g>
-        <rect x="128" y="196" width="144" height="7" rx="2" fill="#6b6660"/>
-        <!-- 燒杯 -->
-        <g>
-          <path d="M148 436 L148 552 Q148 560 156 560 L244 560 Q252 560 252 552 L252 436" fill="rgba(255,255,255,.03)" stroke="var(--glass)" stroke-width="2"/>
-          <g id="pile"></g>
-          <path d="M156 446 L156 548" stroke="#fff" stroke-opacity=".08" stroke-width="3"/>
-        </g>
-        <!-- 漏斗＋瀝青 -->
-        <path d="M136 168 L264 168 L207 300 L207 340 L193 340 L193 300 Z" fill="url(#pitchG)"/>
-        <path d="M134 166 L266 166 L208 301 L208 342 M192 342 L192 301 L134 166" fill="none" stroke="var(--glass)" stroke-width="2.4"/>
-        <ellipse cx="200" cy="178" rx="58" ry="6" fill="#2a1f15"/>
-        <path d="M150 182 Q190 176 240 182" stroke="#fff" stroke-opacity=".10" stroke-width="2" fill="none"/>
-        <!-- 正在長的那一滴 -->
-        <path id="drop" fill="url(#pitchG)" d=""/>
-        <circle id="glint" r="2" fill="#fff" fill-opacity=".22" cx="0" cy="0"/>
-        <!-- 落下中的那一滴 -->
-        <g id="faller" style="opacity:0"><ellipse cx="200" cy="0" rx="14" ry="16" fill="#1d150e"/></g>
-        <!-- 玻璃罩 -->
-        <g id="jar">
-          <path d="M72 560 L72 128 Q72 70 200 66 Q328 70 328 128 L328 560" fill="url(#glassG)" stroke="rgba(220,230,240,.22)" stroke-width="2"/>
-          <path d="M90 140 Q92 96 150 84" stroke="#fff" stroke-opacity=".14" stroke-width="3" fill="none"/>
-        </g>
+        <rect x="48" y="562" width="304" height="16" rx="2" fill="var(--wood)"/>
+        <g stroke="var(--pk-dim)" stroke-width="4" fill="none"><path d="M120 562 150 200M280 562 250 200M126 199H274"/></g>
+        <g id="pile"></g>
+        <path class="glass" d="M148 436V552q0 8 8 8h88q8 0 8-8V436"/>
+        <path id="pitch" d="M138 172H262L207 300V340H193V300Z" fill="var(--pk-ink)"/>
+        <path class="glass" d="M192 342V301L132 162H268L208 301V342"/>
+        <path id="drop" fill="var(--pk-ink)"/>
+        <ellipse id="faller" cx="200" rx="14" ry="16" fill="var(--pk-ink)" opacity="0"/>
+        <path id="jar" class="glass" style="fill:color-mix(in srgb, var(--pk-accent) 7%, transparent)" d="M72 560V128Q72 70 200 66 328 70 328 128V560M92 146Q94 100 150 88"/>
       </g>
     </svg>
-    <div class="caps" id="caps" aria-hidden="true"></div>
-    <div id="away"><span id="awayTxt">你去過日子了</span></div>
-    <div id="camUI">
-      <canvas id="noise" width="160" height="100" aria-hidden="true"></canvas>
-      <div class="nosig">NO SIGNAL</div>
-      <div class="camTag"><i></i><span id="camTxt">CAM 1</span></div>
-    </div>
-    <div id="card" role="dialog" aria-modal="false" aria-labelledby="cardWhen">
-      <p class="when" id="cardWhen"></p>
-      <p class="body" id="cardBody"></p>
-      <p class="go" id="cardGo">按住，繼續</p>
+    <div id="away" aria-hidden="true">你去過日子了</div>
+    <canvas id="noise" width="160" height="100" aria-hidden="true"></canvas><p id="nosig" aria-hidden="true"><span>NO SIGNAL</span></p>
+    <p id="camTag" aria-hidden="true"></p>
+  </div>
+  <div class="talk">
+    <div id="caps" aria-hidden="true"><p>按住下面的按鈕（或空白鍵），替他看著。</p></div>
+    <div id="card" class="pk-panel" role="group" aria-labelledby="cardWhen" hidden>
+      <span class="pk-ch" id="cardWhen"></span><p id="cardBody"></p>
     </div>
   </div>
-
-  <div class="ctrl">
-    <button id="hold" type="button" aria-pressed="false" aria-describedby="hint">按住<span class="eye" id="eye">看著它</span></button>
-    <p class="hint" id="hint">按住＝你在看，時間照真實速度走。<br>放開＝你去過日子，時間飛快。</p>
-  </div>
-
-  <div id="intro">
-    <p>手上這塊黑色的東西，是固體。</p>
-    <p>拿鎚子敲，它會像玻璃一樣碎開。</p>
-    <p>1927 年，布里斯本。有人把它加熱、倒進一只漏斗、蓋上玻璃罩——<br>三年後剪開漏斗的頸，然後開始等。</p>
-    <p>按住下面的按鈕（或空白鍵），替他看著。</p>
+  <div>
+    <button class="pk-btn pk-hold" id="hold" type="button" aria-describedby="hint">按住，<span id="eye">看著它</span></button>
+    <button class="pk-hold-alt" id="alt" type="button">改成按一下切換</button>
+    <p class="pk-note" id="hint">按住＝你在看，時間照真實速度走。<br>放開＝你去過日子，時間飛快。</p>
   </div>
 </section>
 
-<main class="pk-wrap">
-  <section id="epi" aria-labelledby="epiH">
-    <h2 id="epiH" tabindex="-1">他守了五十二年，<br>一滴也沒看見。</h2>
-    <p>John Mainstone 在 2013 年 8 月過世。一個月前，地球另一頭的都柏林，第一次有鏡頭拍下瀝青滴落；八個月後，他守的那只漏斗，第九滴在換燒杯時斷開，落在有人看著的地方。</p>
-    <p>你剛剛走完的這近九十年，從一塊會被敲碎的固體開始。它從頭到尾都在流——比水黏上大約兩千三百億倍，慢到人一輩子的注意力，剛好接不住。</p>
-
-    <div class="tenth" aria-live="off">
-      <small>此刻，第十滴已經在漏斗下長了</small>
-      <span class="big" id="tenBig">—</span>
-      <span class="tick" id="tenTick">— 時 — 分 — 秒</span>
+<section id="epi" aria-labelledby="epiH" hidden>
+  <div class="pk-wrap is-wide pk-beat">
+    <h2 class="big" id="epiH">他守了五十二年，<br>一滴也沒看見。</h2>
+    <div class="pk-cols">
+      <p>John Mainstone 在 2013 年 8 月過世。一個月前，地球另一頭的都柏林，第一次有鏡頭拍下瀝青滴落；八個月後，他守的那只漏斗，第九滴在換燒杯時斷開，落在有人看著的地方。</p>
+      <p>你剛剛走完的這近九十年，從一塊會被敲碎的固體開始。它從頭到尾都在流——比水黏上大約兩千三百億倍，慢到人一輩子的注意力，剛好接不住。</p>
     </div>
-
-    <p class="mine" id="mine">你今天睜著眼看了 <b>0</b> 秒。</p>
+  </div>
+  <div class="pk-band pk-theme" id="tenth"><div class="pk-wrap is-wide">
+    <p>此刻，第十滴已經在漏斗下長了</p><strong class="pk-num" id="tenBig">—</strong><p id="tenTick">— 時 — 分 — 秒</p>
+  </div></div>
+  <div class="pk-wrap pk-beat">
+    <p id="mine">你今天睜著眼看了 <b>0</b> 秒。</p>
     <p>估計漏斗裡剩下的瀝青，還夠它再滴至少一百年。直播鏡頭還開著，每年有幾十萬人點進去看一眼，然後去過日子。</p>
-
-    <p class="last">它從來不在乎誰在看。</p>
-    <p><button class="pk-btn" id="again" type="button">再守一次</button></p>
-  </section>
+    <p class="pk-pull">它從來不在乎誰在看。</p>
+    <button class="pk-btn" id="again" type="button">再守一次</button>
+  </div>
+</section>
 </main>
 
-<footer class="pk-foot pk-wrap">
+<footer class="pk-foot">
   資料來源：University of Queensland、Trinity College Dublin、Nature（2013）、Wikipedia〈Pitch drop experiment〉。
 </footer>
 
-<script src="../../../assets/page-kit.js"></script>
 <script>
 'use strict';
-const LS = 'pdq27.';
-const store = PK.store(LS);
+const LS = 'pdq27.', store = PK.store(LS), $ = PK.$;
 
-/*CORE*/
-const CORE = (function(){
-  const YEAR = 365.25 * 86400e3;
-  const BASE = 2.2 * YEAR;        /* 放開時：每秒 2.2 年 */
-  const NM_PER_S = 0.13;          /* 粗估：每滴約 5 公分、十二年半 → 約 0.13 奈米/秒 */
-  const AEST = 10 * 3600e3;       /* 昆士蘭不實施夏令時間 */
-  const D = (s) => Date.parse(s.length <= 10 ? s + 'T00:00:00Z' : s);
+/* ── 敲碎 ─────────────────────────────────────────
+   玻璃的裂法：從敲下去那一點放射出去，再一圈圈斷開；每片用石塊的外形裁過（凸多邊形，Sutherland–Hodgman）。 */
+const hero = $('open'), slab = PK.$$('.slab')[0], hammer = $('hammer');
+function cut(p, edge){
+  edge.forEach((a, i) => {
+    const b = edge[(i + 1) % edge.length], side = q => (b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0]), out = [];
+    p.forEach((c, j) => {
+      const d = p[(j + 1) % p.length], s = side(c), k = s / (s - side(d));
+      if (s >= 0) out.push(c);
+      if (k > 0 && k < 1) out.push([PK.lerp(c[0], d[0], k), PK.lerp(c[1], d[1], k)]);
+    });
+    p = out;
+  });
+  return p;
+}
+function smash(hx, hy){
+  const W = hero.clientWidth, H = hero.clientHeight, M = Math.max(W, H), r = PK.rng(1927), N = 11, edge = [];
+  getComputedStyle(slab).clipPath.match(/[\d.]+/g).forEach((v, i, A) => { if (i % 2) edge.push([A[i - 1] / 100 * W, v / 100 * H]); });
+  const ang = [...Array(N)].map((_, i) => (i + r() * .7) / N * 6.283), ring = [0, .06, .15, .3, 2].map(d => ang.map(() => d * M * (.8 + r() * .4)));
+  const at = (k, i) => [hx + Math.cos(ang[i % N]) * ring[k][i % N], hy + Math.sin(ang[i % N]) * ring[k][i % N]];
+  hero.classList.add('is-broken');
+  const T = $('truth').getBoundingClientRect(), gut = parseFloat(getComputedStyle($('truth')).paddingLeft);
+  const L = T.left + gut, Rt = L + 760, Tp = T.top + scrollY, Bt = T.bottom + scrollY;          // 碎片只飛到剛好讓開字的地方
+  for (let k = 0; k < 4; k++) for (let i = 0; i < N; i++) {
+    const p = cut([at(k, i), at(k + 1, i), at(k + 1, i + 1), at(k, i + 1)], edge);
+    if (p.length < 3) continue;
+    const xs = p.map(q => q[0]), ys = p.map(q => q[1]), x = Math.min(...xs), y = Math.min(...ys), w = Math.max(...xs) - x, h = Math.max(...ys) - y;
+    const cx = x + w / 2, cy = y + h / 2, a = Math.atan2(cy - hy, cx - hx), R = Math.hypot(w, h) / 2;
+    let f = .06, tx, ty;
+    do { f += .04; tx = Math.cos(a) * f * M; ty = Math.sin(a) * f * M; } while (f < 3 && cx + tx > L - R && cx + tx < Rt + R && cy + ty > Tp - R && cy + ty < Bt + R);
+    const c = slab.cloneNode(true), go = m => `translate(${tx * m}px,${ty * m}px)`, end = go(1) + ` rotate(${(r() - .5) * 90}deg)`;
+    c.querySelector('button').id = '';
+    c.style.cssText = `inset:auto;left:${-x}px;top:${-y}px;width:${W}px;height:${H}px;clip-path:none;background-color:hsl(28 13% ${7 + r() * 13}%)`;
+    const s = PK.el('div.shard', { 'aria-hidden': 'true', inert: true, style: `left:${x}px;top:${y}px;width:${w}px;height:${h}px;transform:${end};clip-path:polygon(${p.map(q => q[0] - x + 'px ' + (q[1] - y) + 'px')})` }, c);
+    hero.appendChild(s);
+    s.animate([{ transform: 'none' }, { transform: go(.02), offset: .1 }, { transform: go(.025), offset: .3, easing: 'cubic-bezier(.12,.7,.2,1)' }, { transform: end }], PK.reduced() ? 1 : 1300);
+  }
+  slab.remove();
+  $('pour').focus({ preventScroll: true });
+  PK.announce('碎了。可是它是液體。');
+}
+let swung = false;
+function swing(x, y){
+  if (swung) return;
+  swung = true;
+  hammer.style.left = x + 'px'; hammer.style.top = y + 'px';
+  hammer.animate([{ rotate: '24deg' }, { rotate: '-3deg', offset: .3, easing: 'ease-out' }, { rotate: '34deg', opacity: 0 }], PK.reduced() ? 1 : 560).onfinish = () => hammer.remove();
+  setTimeout(() => smash(x, y), PK.reduced() ? 0 : 168);
+}
+$('hit').onclick = e => { e.stopPropagation(); swing(hero.clientWidth * .7, hero.clientHeight * .47); };
+slab.onclick = e => swing(e.clientX, e.clientY + scrollY);
+slab.onpointermove = e => { if (!swung && e.pointerType === 'mouse') { hammer.style.left = e.clientX + 'px'; hammer.style.top = e.clientY + scrollY + 'px'; } };
 
-  /* 劇本：時間點、種類、旁白。ease＝快接近時踩煞車（tau 秒的指數逼近，win 內改用 floor 定速） */
-  const EV = [
-    {t:D('1930-10-15'), kind:'say', say:'1930 年 10 月，漏斗的頸被剪開。第一滴開始往下長。'},
-    {t:D('1938-12-15'), kind:'drop', n:1, say:'1938 年 12 月，第一滴落下。八年。現場一個人也不在。'},
-    {t:D('1947-02-15'), kind:'drop', n:2, say:'1947 年 2 月，第二滴。依然沒人看見。'},
-    {t:D('1954-04-15'), kind:'drop', n:3, say:'1954 年 4 月，第三滴。'},
-    {t:D('1961-03-01'), kind:'say', say:'1961 年，一位年輕的物理講師接下這只漏斗。他叫 John Mainstone，他會守它五十二年。'},
-    {t:D('1962-05-15'), kind:'drop', n:4, say:'1962 年 5 月，第四滴。'},
-    {t:D('1970-08-15'), kind:'drop', n:5, say:'1970 年 8 月，第五滴。'},
-    {t:D('1979-04-15'), kind:'drop', n:6, ease:{tau:.6, win:86400e3, floor:86400e3/3},
-      say:'第六滴。他後來說，有一回他只晚到了一天。', seen:'第六滴——你看見了。他後來說，有一回他只晚到了一天。'},
-    {t:D('1988-07-03T06:00:00Z'), kind:'say', ease:{tau:.6, win:0, floor:120e3},
-      say:'1988 年 7 月 3 日，布里斯本世界博覽會。漏斗被搬去展出，他就在旁邊。'},
-    {t:D('1988-07-03T06:39:00Z'), kind:'say', ease:{tau:.6, win:0, floor:60e3},
-      say:'下午四點三十九分。他口渴了，想去拿杯喝的。'},
-    {t:D('1988-07-03T06:45:00Z'), kind:'drop', n:7, ease:{tau:.6, win:360e3, floor:60e3},
-      say:'四點四十五分左右，第七滴落下。他離開了大約五分鐘。',
-      seen:'四點四十五分，第七滴落下——你撐住了，你看見了。他沒有：那五分鐘，他去拿了一杯喝的。'},
-    {t:D('1990-01-01'), kind:'say', say:'也是這一年，大樓裝了空調。滴落從八年一次，慢成十二、三年一次。'},
-    {t:D('2000-01-10'), kind:'cam', say:'2000 年。這回他在漏斗前架了攝影機，不必再親自守著。'},
-    {t:D('2000-11-28T01:48:00Z'), kind:'black', ease:{tau:.6, win:0, floor:120e3}, say:'停電了。'},
-    {t:D('2000-11-28T02:00:00Z'), kind:'drop', n:8, ease:{tau:.6, win:0, floor:120e3},
-      say:'2000 年 11 月，第八滴落下——正好落在停電的那二十分鐘裡。'},
-    {t:D('2000-11-28T02:08:00Z'), kind:'light', ease:{tau:.6, win:0, floor:120e3},
-      say:'這一滴讓人算出它的黏度：大約是水的兩千三百億倍。'},
-    {t:D('2001-02-01'), kind:'camoff'},
-    {t:D('2013-07-11T16:00:00Z'), kind:'pause', ease:{tau:.6, win:0, floor:86400e3*2},
-      when:'2013 年 7 月 11 日｜愛爾蘭・都柏林',
-      body:'另一只 1944 年就開始滴的漏斗。下午五點左右，攝影機第一次完整拍下瀝青落下的那一刻。'},
-    {t:D('2013-08-13'), kind:'pause', ease:{tau:.6, win:0, floor:86400e3*2},
-      when:'2013 年 8 月 13 日｜布里斯本',
-      body:'John Mainstone 中風過世，七十八歲。他守了五十二年，一滴也沒有親眼看見。'},
-    {t:D('2014-04-01'), kind:'final', ease:{tau:.6, win:0, floor:86400e3*2},
-      when:'2014 年 4 月｜三台攝影機，全天候開著',
-      body:'第九滴已經長了十三年多。這一次換你操作鏡頭：按住快轉，放開就停在原地——你不會再錯過了。', go:'按住，快轉鏡頭'},
-    {t:D('2014-04-12'), kind:'say', say:'4 月 12 日，第九滴碰到了杯底那堆。可是它的頸，還連著漏斗。'},
-    {t:D('2014-04-24'), kind:'lift',
-      when:'2014 年 4 月 24 日',
-      body:'接任的 White 教授決定換掉裝著前八滴的燒杯，免得第九滴和它們黏成一團。', go:'按住，抬起玻璃罩'}
-  ];
-  const DROPS = [D('1930-10-15')].concat(EV.filter(e => e.kind === 'drop').map(e => e.t), [D('2014-04-24')]);
-  const T0 = D('1930-10-15');
-  const SNAP = D('2014-04-24');
+/* ── 時間 ───────────────────────────────────────── */
+const DAY = 86400e3, BASE = 2.2 * 365.25 * DAY;       // 放開時：每秒 2.2 年
+const NM = .13;                                       // 粗估：每滴約 5 公分、十二年半 → 約 0.13 奈米/秒
+const AEST = 10 * 3600e3;                             // 昆士蘭不實施夏令時間
+const D = s => Date.parse(s.length <= 10 ? s + 'T00:00:00Z' : s);
 
-  /* 放開時的時間倍率（每真實秒走多少毫秒）；按住永遠是 1000（真實時間） */
-  function awayRate(t, ev){
-    if (!ev || !ev.ease) return BASE;
-    const gap = ev.t - t, e = ev.ease;
-    if (gap <= e.win) return e.floor;
-    return Math.min(BASE, Math.max(e.floor, gap / e.tau));
-  }
-  /* 第幾滴正在長、長到多少（0..1） */
-  function phaseAt(t){
-    for (let i = 1; i < DROPS.length; i++){
-      if (t < DROPS[i]) return {i, p: Math.max(0, (t - DROPS[i-1]) / (DROPS[i] - DROPS[i-1]))};
-    }
-    return {i: DROPS.length, p: 1};
-  }
-  /* 往前推進：回傳新時間與這段跨過的事件索引（遇到停頓型事件就停在那裡） */
-  function advance(t, rate, dtSec, idx){
-    let nt = t + rate * dtSec;
-    const fired = [];
-    while (idx < EV.length && EV[idx].t <= nt){
-      fired.push(idx);
-      const k = EV[idx].kind;
-      idx++;
-      if (k === 'pause' || k === 'final' || k === 'lift'){ nt = EV[idx-1].t; break; }
-    }
-    return {t: nt, idx, fired};
-  }
-  function parts(t){
-    const d = new Date(t + AEST);
-    return {y:d.getUTCFullYear(), m:d.getUTCMonth()+1, d:d.getUTCDate(), h:d.getUTCHours(), mi:d.getUTCMinutes(), s:d.getUTCSeconds()};
-  }
-  const p2 = (n) => String(n).padStart(2, '0');
-  /* 依倍率決定時鐘要顯示到多細 */
-  function fmtDate(t, rate){
-    const q = parts(t);
-    if (rate > 40 * 86400e3) return {date: q.y + ' 年 ' + q.m + ' 月', clock: ''};
-    if (rate > 6 * 3600e3) return {date: q.y + ' 年 ' + q.m + ' 月 ' + q.d + ' 日', clock: ''};
-    return {date: q.y + ' 年 ' + q.m + ' 月 ' + q.d + ' 日', clock: p2(q.h) + ':' + p2(q.mi) + ':' + p2(q.s)};
-  }
-  function fmtRate(msPerSec){
-    const x = msPerSec / 1000;
-    if (x <= 1) return '×1 真實時間';
-    if (x >= 1e8) return '×' + (x / 1e8).toFixed(1) + ' 億';
-    if (x >= 1e4) return '×' + Math.round(x / 1e4).toLocaleString('en') + ' 萬';
-    return '×' + Math.round(x).toLocaleString('en');
-  }
-  /* 日曆差：年／月／天＋時分秒（a<=b，UTC） */
-  function spanYMD(a, b){
-    const A = new Date(a), B = new Date(b);
-    let y = B.getUTCFullYear() - A.getUTCFullYear();
-    let m = B.getUTCMonth() - A.getUTCMonth();
-    let d = B.getUTCDate() - A.getUTCDate();
-    let rest = (B.getUTCHours()*3600 + B.getUTCMinutes()*60 + B.getUTCSeconds()) - (A.getUTCHours()*3600 + A.getUTCMinutes()*60 + A.getUTCSeconds());
-    if (rest < 0){ rest += 86400; d--; }
-    if (d < 0){ m--; d += new Date(Date.UTC(B.getUTCFullYear(), B.getUTCMonth(), 0)).getUTCDate(); }
-    if (m < 0){ y--; m += 12; }
-    return {y, m, d, h: Math.floor(rest/3600), mi: Math.floor(rest%3600/60), s: rest%60};
-  }
-  const nm = (sec) => sec * NM_PER_S;
-  /* 正在長的那一滴的幾何：頸寬、長度、球半徑 */
-  function dropGeo(p, pileTop){
-    const r = 5 + 13 * Math.sqrt(p);
-    const lenMax = pileTop - 340 - 18 + 2;
-    const len = 4 + (lenMax - 4) * Math.pow(p, 1.6);
-    const nw = 6 - 4.8 * Math.pow(p, 3);
-    return {r, cy: 340 + len, nw};
-  }
-  const pileTop = (n) => 552 - n * 7.5;
-  return {YEAR, BASE, EV, DROPS, T0, SNAP, awayRate, phaseAt, advance, fmtDate, fmtRate, spanYMD, nm, dropGeo, pileTop, D};
-})();
-/*END CORE*/
+/* 劇本。slow＝快接近時踩煞車：[離事件多近就改用定速（毫秒）, 定速每秒走多少毫秒] */
+const EV = [
+  { t: '1930-10-15', kind: 'say', say: '1930 年 10 月，漏斗的頸被剪開。第一滴開始往下長。' },
+  { t: '1938-12-15', kind: 'drop', n: 1, say: '1938 年 12 月，第一滴落下。八年。現場一個人也不在。' },
+  { t: '1947-02-15', kind: 'drop', n: 2, say: '1947 年 2 月，第二滴。依然沒人看見。' },
+  { t: '1954-04-15', kind: 'drop', n: 3, say: '1954 年 4 月，第三滴。' },
+  { t: '1961-03-01', kind: 'say', say: '1961 年，一位年輕的物理講師接下這只漏斗。他叫 John Mainstone，他會守它五十二年。' },
+  { t: '1962-05-15', kind: 'drop', n: 4, say: '1962 年 5 月，第四滴。' },
+  { t: '1970-08-15', kind: 'drop', n: 5, say: '1970 年 8 月，第五滴。' },
+  { t: '1979-04-15', kind: 'drop', n: 6, slow: [DAY, DAY / 3], say: '第六滴。他後來說，有一回他只晚到了一天。', seen: '第六滴——你看見了。他後來說，有一回他只晚到了一天。' },
+  { t: '1988-07-03T06:00:00Z', kind: 'say', slow: [0, 120e3], say: '1988 年 7 月 3 日，布里斯本世界博覽會。漏斗被搬去展出，他就在旁邊。' },
+  { t: '1988-07-03T06:39:00Z', kind: 'say', slow: [0, 60e3], say: '下午四點三十九分。他口渴了，想去拿杯喝的。' },
+  { t: '1988-07-03T06:45:00Z', kind: 'drop', n: 7, slow: [360e3, 60e3], say: '四點四十五分左右，第七滴落下。他離開了大約五分鐘。',
+    seen: '四點四十五分，第七滴落下——你撐住了，你看見了。他沒有：那五分鐘，他去拿了一杯喝的。' },
+  { t: '1990-01-01', kind: 'say', say: '也是這一年，大樓裝了空調。滴落從八年一次，慢成十二、三年一次。' },
+  { t: '2000-01-10', kind: 'cam', say: '2000 年。這回他在漏斗前架了攝影機，不必再親自守著。' },
+  { t: '2000-11-28T01:48:00Z', kind: 'black', slow: [0, 120e3], say: '停電了。' },
+  { t: '2000-11-28T02:00:00Z', kind: 'drop', n: 8, slow: [0, 120e3], say: '2000 年 11 月，第八滴落下——正好落在停電的那二十分鐘裡。' },
+  { t: '2000-11-28T02:08:00Z', kind: 'light', slow: [0, 120e3], say: '這一滴讓人算出它的黏度：大約是水的兩千三百億倍。' },
+  { t: '2001-02-01', kind: 'camoff' },
+  { t: '2005-10-15', kind: 'say', say: '2005 年，他和 Parnell 一起拿了搞笑諾貝爾物理獎。那時 Parnell 已經過世五十七年。' },
+  { t: '2013-07-11T16:00:00Z', kind: 'pause', slow: [0, DAY * 2], when: '2013 年 7 月 11 日｜愛爾蘭・都柏林',
+    body: '另一只 1944 年就開始滴的漏斗，擺在架子上，沒有人看管。下午五點左右，攝影機第一次完整拍下瀝青落下的那一刻。' },
+  { t: '2013-08-13', kind: 'pause', slow: [0, DAY * 2], when: '2013 年 8 月 13 日｜布里斯本',
+    body: 'John Mainstone 中風過世，七十八歲。他守了五十二年，一滴也沒有親眼看見。' },
+  { t: '2014-04-01', kind: 'final', slow: [0, DAY * 2], when: '2014 年 4 月｜三台攝影機，全天候開著',
+    body: '第九滴已經長了十三年多。這一次換你操作鏡頭：按住快轉，放開就停在原地——你不會再錯過了。', go: '快轉鏡頭' },
+  { t: '2014-04-12', kind: 'say', say: '4 月 12 日，第九滴碰到了杯底那堆。可是它的頸，還連著漏斗。' },
+  { t: '2014-04-24', kind: 'lift', when: '2014 年 4 月 24 日',
+    body: '接任的 White 教授決定換掉裝著前八滴的燒杯，免得第九滴和它們黏成一團。', go: '抬起玻璃罩' }
+].map(e => ({ ...e, t: D(e.t) }));
+const T0 = EV[0].t, SNAP = D('2014-04-24'), DROPS = [T0, ...EV.filter(e => e.n).map(e => e.t), SNAP];
 
-/* ── 介面 ─────────────────────────────────────────── */
-const $ = (id) => document.getElementById(id);
-const stage = $('stage'), btn = $('hold');
-const S = {
-  started:false, held:false, t:CORE.T0 - 1, idx:0, mode:'normal', /* normal | cam | final | lift | done */
-  card:null, blackout:false, drops:0, seen:0, heldSec:0, holdRun:0, lift:0, snapped:false
-};
+/* 放開時的倍率（每真實秒走多少毫秒）；按住永遠是 1000（真實時間） */
+function awayRate(t, ev){
+  if (!ev || !ev.slow) return BASE;
+  const gap = ev.t - t, [win, floor] = ev.slow;
+  return gap <= win ? floor : PK.clamp(gap / .6, floor, BASE);
+}
+/* 第幾滴正在長、長到多少（0..1） */
+function phaseAt(t){
+  const i = DROPS.findIndex((d, k) => k && t < d);
+  return i < 0 ? { i: DROPS.length, p: 1 } : { i, p: Math.max(0, (t - DROPS[i - 1]) / (DROPS[i] - DROPS[i - 1])) };
+}
+/* 倍率越慢，日期印得越細 */
+function fmtDate(t, rate){
+  const d = new Date(t + AEST), md = '年 ' + (d.getUTCMonth() + 1) + ' 月';
+  return { y: d.getUTCFullYear(), md: rate > 40 * DAY ? md : md + ' ' + d.getUTCDate() + ' 日', clock: rate > 6 * 3600e3 ? '' : d.toISOString().slice(11, 19) };
+}
+function fmtRate(ms){
+  const x = ms / 1000;
+  return x <= 1 ? '×1 真實時間' : x >= 1e8 ? '×' + (x / 1e8).toFixed(1) + ' 億' : x >= 1e4 ? '×' + PK.fmt(Math.round(x / 1e4)) + ' 萬' : '×' + PK.fmt(Math.round(x));
+}
+/* 日曆差（起點是午夜，所以時分秒就是現在的時分秒） */
+function span(a, b){
+  const A = new Date(a), B = new Date(b);
+  let y = B.getUTCFullYear() - A.getUTCFullYear(), m = B.getUTCMonth() - A.getUTCMonth(), d = B.getUTCDate() - A.getUTCDate();
+  if (d < 0) { m--; d += new Date(Date.UTC(B.getUTCFullYear(), B.getUTCMonth(), 0)).getUTCDate(); }
+  if (m < 0) { y--; m += 12; }
+  return [y + ' 年 ' + m + ' 個月 ' + d + ' 天', B.toISOString().slice(11, 19).replace(':', ' 時 ').replace(':', ' 分 ') + ' 秒'];
+}
+/* 正在長的那一滴：球半徑、球心、頸寬 */
+const pileTop = n => 552 - n * 7.5;
+function dropGeo(p, top){
+  return { r: 5 + 13 * Math.sqrt(p), cy: 344 + (top - 360) * Math.pow(p, 1.6), nw: 6 - 4.8 * Math.pow(p, 3) };
+}
+
+/* ── 舞台 ───────────────────────────────────────── */
+const btn = $('hold'), view = $('view'), caps = $('caps'), hint = $('hint');
+const S = { started: false, held: false, t: T0 - 1, idx: 0, mode: 'normal', /* normal | cam | final | lift | done */
+  card: null, blackout: false, drops: 0, seen: 0, heldSec: 0, run: 0, away: 0, lift: 0, snapped: false };
 const total0 = store.get('sec', 0);
 store.set('visits', store.get('visits', 0) + 1);
+const AWAY = PK.shuffle(['你去上課了', '你去上班了', '你在睡覺', '你去吃晚飯', '你在排隊', '你在通勤', '你在搬家', '你去度假了', '你在回訊息']);
 
-const AWAY = ['你去上課了','你去上班了','你在睡覺','你去吃晚飯','你在排隊','你在通勤','你在搬家','你去度假了','你在回訊息'];
-let awayI = Math.floor(Math.random() * AWAY.length);
+$('pour').onclick = () => { hero.hidden = true; $('stage').hidden = false; scrollTo(0, 0); btn.focus({ preventScroll: true }); };
 
-function press(){
-  if (S.held || S.mode === 'done') return;
-  S.held = true; S.holdRun = 0;
-  btn.classList.add('on'); btn.setAttribute('aria-pressed', 'true');
-  if (!S.started){ S.started = true; S.t = CORE.T0; stage.classList.add('started'); }
-  if (S.card && S.card.kind !== 'lift'){ hideCard(); }
-  syncUI();
-}
-function release(){
-  if (!S.held) return;
-  S.held = false;
-  btn.classList.remove('on'); btn.setAttribute('aria-pressed', 'false');
-  awayI = (awayI + 1) % AWAY.length; $('awayTxt').textContent = AWAY[awayI];
-  store.set('sec', total0 + S.heldSec);
-  syncUI();
-}
-btn.addEventListener('pointerdown', (e) => { e.preventDefault(); try{ btn.setPointerCapture(e.pointerId); }catch(_){} press(); });
-btn.addEventListener('pointerup', release);
-btn.addEventListener('pointercancel', release);
-btn.addEventListener('lostpointercapture', release);
-btn.addEventListener('contextmenu', (e) => e.preventDefault());
-document.addEventListener('keydown', (e) => {
-  if ((e.code === 'Space' || e.key === ' ' || ((e.key === 'Enter') && document.activeElement === btn)) && S.mode !== 'done'){
-    if (e.target && e.target.id === 'again') return;
-    e.preventDefault(); if (!e.repeat) press();
-  }
+const H = PK.hold(btn, on => {
+  S.held = on; S.run = 0;
+  if (on) {
+    if (!S.started) { S.started = true; S.t = T0; }
+    if (S.card) hideCard();
+  } else { S.away += 1.7; store.set('sec', total0 + S.heldSec); }
+}, { alt: $('alt') });
+document.addEventListener('keydown', e => {            // 空白鍵在哪裡按都算
+  if (e.key !== ' ' || $('stage').hidden || S.mode === 'done' || e.target.closest('button,a')) return;
+  e.preventDefault(); btn.focus({ preventScroll: true });
+  if (!e.repeat) btn.hasAttribute('aria-pressed') ? btn.click() : btn.dispatchEvent(new KeyboardEvent('keydown', { key: ' ' }));
 });
-document.addEventListener('keyup', (e) => { if (e.code === 'Space' || e.key === ' ' || e.key === 'Enter') release(); });
-window.addEventListener('blur', release);
 
-/* 字幕 */
-const caps = $('caps');
 function say(txt){
-  if (!txt) return;
-  const old = caps.querySelectorAll('.cap');
-  old.forEach((c, i) => { if (i < old.length - 1) c.remove(); else c.classList.add('old'); });
-  const p = document.createElement('p'); p.className = 'cap'; p.textContent = txt; caps.appendChild(p);
-  requestAnimationFrame(() => p.classList.add('in'));
+  const last = caps.lastElementChild;
+  caps.textContent = '';
+  if (last && S.idx > 1) { last.className = 'old'; caps.append(last); }
+  caps.append(PK.el('p', null, txt));
   PK.announce(txt);
 }
 function showCard(ev){
-  S.card = ev;
-  $('cardWhen').textContent = ev.when; $('cardBody').textContent = ev.body; $('cardGo').textContent = ev.go || '按住，繼續';
-  $('card').classList.add('on');
-  caps.innerHTML = '';
-  PK.announce(ev.when + '。' + ev.body + '（' + (ev.go || '按住，繼續') + '）');
+  S.card = ev; $('cardWhen').textContent = ev.when; $('cardBody').textContent = ev.body;
+  $('card').hidden = false; caps.hidden = true; caps.textContent = '';
+  PK.announce(ev.when + '。' + ev.body + '（按住，' + (ev.go || '繼續') + '）');
 }
 function hideCard(){
-  const ev = S.card; S.card = null; $('card').classList.remove('on');
-  if (ev && ev.kind === 'final'){ S.mode = 'final'; stage.classList.add('cam'); $('camTxt').textContent = 'CAM 1 · UQ'; }
+  if (S.card.kind === 'final') { S.mode = 'final'; view.classList.add('cam'); }
+  S.card = null; $('card').hidden = true; caps.hidden = false;
 }
-
-/* 事件 */
 function fire(ev){
-  switch (ev.kind){
-    case 'say': say(ev.say); break;
-    case 'drop': {
-      const watched = S.held && !S.blackout && S.mode !== 'final';
-      dropFall(ev.n);
-      if (watched){ S.seen++; say(ev.seen || ev.say); } else say(ev.say);
-      break;
-    }
-    case 'cam': S.mode = 'cam'; stage.classList.add('cam'); say(ev.say); break;
-    case 'black': S.blackout = true; stage.classList.add('blackout'); say(ev.say); break;
-    case 'light': S.blackout = false; stage.classList.remove('blackout'); say(ev.say); break;
-    case 'camoff': S.mode = 'normal'; stage.classList.remove('cam'); break;
-    case 'pause': case 'final': release(); showCard(ev); break;
-    case 'lift': release(); S.mode = 'lift'; showCard(ev); break;
+  if (ev.kind === 'drop') {
+    const watched = S.held && !S.blackout && S.mode !== 'final';
+    dropFall(ev.n);
+    if (watched) S.seen++;
+    return say(watched && ev.seen || ev.say);
   }
+  if (ev.kind === 'cam') { S.mode = 'cam'; view.classList.add('cam'); }
+  if (ev.kind === 'camoff') { S.mode = 'normal'; view.classList.remove('cam'); }
+  if (ev.kind === 'black' || ev.kind === 'light') { S.blackout = ev.kind === 'black'; view.classList.toggle('blackout', S.blackout); }
+  if (ev.kind === 'lift') S.mode = 'lift';
+  if (ev.body) { H.off(); showCard(ev); }
+  if (ev.say) say(ev.say);
 }
 
-/* 繪圖 */
-const dropEl = $('drop'), glint = $('glint'), pile = $('pile'), faller = $('faller'), jar = $('jar');
 function addBlob(n){
-  const y = CORE.pileTop(n) + 4;
-  const e = document.createElementNS('http://www.w3.org/2000/svg', 'ellipse');
-  const jx = (PK.hash('b' + n) - .5) * 26;
-  e.setAttribute('cx', (200 + jx).toFixed(1)); e.setAttribute('cy', y.toFixed(1));
-  e.setAttribute('rx', (34 - n * .6).toFixed(1)); e.setAttribute('ry', '6.5');
-  e.setAttribute('fill', n % 2 ? '#1a130d' : '#21180f');
-  pile.appendChild(e);
+  PK.svg('ellipse', { cx: (200 + (PK.hash('b' + n) - .5) * 26).toFixed(1), cy: pileTop(n) + 4, rx: 34 - n * .6, ry: 6.5, fill: 'var(--pk-ink)', stroke: 'var(--pk-bg)', 'stroke-width': .8 }, $('pile'));
 }
 function dropFall(n){
   S.drops = n;
-  const g = CORE.dropGeo(1, CORE.pileTop(n - 1));
-  if (PK.reduced()){ addBlob(n); return; }
-  faller.style.transition = 'none';
-  faller.style.opacity = '1';
-  faller.style.transform = 'translateY(' + g.cy + 'px)';
-  void faller.getBoundingClientRect();
-  requestAnimationFrame(() => {
-    faller.style.transition = 'transform .7s cubic-bezier(.5,0,.9,.5), opacity .15s .65s';
-    faller.style.transform = 'translateY(' + (CORE.pileTop(n) + 2) + 'px) scale(1.1,.6)';
-    faller.style.opacity = '0';
-  });
-  setTimeout(() => addBlob(n), 680);
+  if (PK.reduced()) return addBlob(n);
+  $('faller').animate([{ opacity: 1, transform: `translateY(${dropGeo(1, pileTop(n - 1)).cy}px)` }, { opacity: 1, transform: `translateY(${pileTop(n) + 2}px)` }], { duration: 640, easing: 'cubic-bezier(.5,0,.9,.5)' }).onfinish = () => addBlob(n);
 }
 function drawDrop(){
-  let ph = CORE.phaseAt(S.t);
-  if (S.snapped){ dropEl.setAttribute('d', ''); glint.setAttribute('r', '0'); return; }
-  if (!S.started) ph = {i:1, p:0};
-  const g = CORE.dropGeo(Math.min(ph.p, 1), CORE.pileTop(ph.i - 1));
-  const top = 340, cx = 200, nb = g.cy - g.r * .55;
-  const d = 'M' + (cx - 7) + ' ' + top + ' L' + (cx + 7) + ' ' + top +
-    ' C' + (cx + 7) + ' ' + (top + 6) + ' ' + (cx + g.nw) + ' ' + (top + 8) + ' ' + (cx + g.nw) + ' ' + Math.max(top + 8, nb - 4) +
-    ' L' + (cx + g.nw) + ' ' + nb + ' A' + g.r + ' ' + g.r + ' 0 1 1 ' + (cx - g.nw) + ' ' + nb +
-    ' L' + (cx - g.nw) + ' ' + Math.max(top + 8, nb - 4) + ' C' + (cx - g.nw) + ' ' + (top + 8) + ' ' + (cx - 7) + ' ' + (top + 6) + ' ' + (cx - 7) + ' ' + top + ' Z';
-  dropEl.setAttribute('d', d);
-  glint.setAttribute('cx', (cx - g.r * .4).toFixed(1)); glint.setAttribute('cy', (g.cy - g.r * .35).toFixed(1));
-  glint.setAttribute('r', (g.r * .16).toFixed(2));
+  if (S.snapped) return $('drop').setAttribute('d', 'M0 0');
+  const ph = S.started ? phaseAt(S.t) : { i: 1, p: 0 }, g = dropGeo(ph.p, pileTop(ph.i - 1)), nb = g.cy - g.r * .55, k = Math.max(348, nb - 4), l = 200 - g.nw, r = 200 + g.nw;
+  $('drop').setAttribute('d', `M193 340H207C207 346 ${r} 348 ${r} ${k}V${nb}A${g.r} ${g.r} 0 1 1 ${l} ${nb}V${k}C${l} 348 193 346 193 340Z`);
 }
 
-/* 雜訊畫面（停電） */
-const nz = $('noise'), nctx = nz.getContext('2d');
-let nzAcc = 0;
+/* 停電時的雜訊 */
+const nz = $('noise').getContext('2d');
+let nzAcc = 1;
 function drawNoise(dt){
-  nzAcc += dt; if (nzAcc < .08) return; nzAcc = 0;
-  const img = nctx.createImageData(160, 100);
-  for (let i = 0; i < img.data.length; i += 4){
-    const v = PK.reduced() ? 60 : Math.random() * 200;
-    img.data[i] = img.data[i+1] = img.data[i+2] = v; img.data[i+3] = 255;
-  }
-  nctx.putImageData(img, 0, 0);
+  if ((nzAcc += dt) < .08) return;
+  nzAcc = 0;
+  const img = nz.createImageData(160, 100);
+  for (let i = 0; i < img.data.length; i += 4) { img.data.fill(PK.reduced() ? 60 : Math.random() * 200, i, i + 3); img.data[i + 3] = 255; }
+  nz.putImageData(img, 0, 0);
 }
 
-function currentRate(){
-  if (S.card) return 0;
-  if (S.mode === 'lift' || S.mode === 'done') return 0;
-  if (S.mode === 'final') return S.held ? 2 * 86400e3 : 0;
-  if (S.held) return 1000;
-  return CORE.awayRate(S.t, CORE.EV[S.idx]);
+function rateNow(){
+  if (S.card || S.mode === 'lift' || S.mode === 'done') return 0;
+  if (S.mode === 'final') return S.held ? 2 * DAY : 0;
+  return S.held ? 1000 : awayRate(S.t, EV[S.idx]);
 }
-let lastRateTxt = '';
+function put(id, html){ const e = $(id); if (e._h !== html) e.innerHTML = e._h = html; }
 function syncUI(){
-  const away = S.started && !S.held && !S.card && S.mode === 'normal';
-  stage.classList.toggle('isAway', away);
-  const r = currentRate();
-  const f = CORE.fmtDate(Math.max(S.t, CORE.T0), r || 1000);
-  $('date').textContent = S.started ? f.date : '1927 年';
-  $('clock').textContent = S.started ? f.clock : '';
-  $('nDrop').textContent = S.drops; $('nSeen').textContent = S.seen;
-  const rt = !S.started ? '　' : (r === 0 ? '時間停住' : '時間 ' + CORE.fmtRate(r));
-  if (rt !== lastRateTxt){ $('rate').textContent = rt; lastRateTxt = rt; }
-  $('eye').textContent = S.mode === 'final' ? '快轉鏡頭' : S.mode === 'lift' ? '抬起玻璃罩' : (S.held ? '你在看' : '看著它');
-  const hint = $('hint');
   if (!S.started) return;
-  if (S.mode === 'lift') hint.innerHTML = '抬起進度 <b>' + Math.round(S.lift * 100) + '%</b>';
-  else if (S.mode === 'final') hint.innerHTML = S.held ? '鏡頭快轉中：每秒兩天。' : '放開時，鏡頭停在原地等你。';
-  else if (S.held && S.holdRun > 2.5) hint.innerHTML = '它正在動，慢得你的眼睛追不上。<br>你這 <b>' + S.holdRun.toFixed(0) + '</b> 秒裡，它往下走了約 <b>' + CORE.nm(S.holdRun).toFixed(2) + '</b> 奈米。';
-  else if (S.held) hint.innerHTML = '你在看。時間照真實速度走。';
-  else hint.innerHTML = '你放開了。時間飛快——<br>它就挑這種時候落下。';
+  const r = rateNow(), f = fmtDate(S.t, S.card ? BASE : r || 1000),       // 卡片上有當地日期，這時只印到月
+     away = !S.held && !S.card && S.mode === 'normal';
+  view.classList.toggle('isAway', away);
+  if (away) put('away', AWAY[Math.floor(S.away / 1.7) % AWAY.length]);
+  put('yr', f.y); put('md', f.md); put('clock', f.clock); put('nDrop', S.drops); put('nSeen', S.seen);
+  put('rate', r ? '時間 ' + fmtRate(r) : '時間停住');
+  put('eye', S.card ? S.card.go || '繼續' : S.mode === 'final' ? '快轉鏡頭' : S.mode === 'lift' ? '抬起玻璃罩' : S.held ? '你在看' : '看著它');
+  if (view.classList.contains('cam')) { const q = fmtDate(S.t, 1000); put('camTag', '● ' + (S.mode === 'cam' ? 'CAM 1 · ' : 'CAM 1/3 · ') + q.y + ' ' + q.md + ' ' + q.clock); }
+  if (S.card) put('hint', '');
+  else if (S.mode === 'done') put('hint', '往下看。');
+  else if (S.mode === 'lift') put('hint', '抬起進度 <b>' + Math.round(S.lift * 100) + '%</b>');
+  else if (S.mode === 'final') put('hint', S.held ? '鏡頭快轉中：每秒兩天。' : '放開時，鏡頭停在原地等你。');
+  else if (S.held && S.run > 2.5) put('hint', '它正在動，慢得你的眼睛追不上。<br>你這 <b>' + S.run.toFixed(0) + '</b> 秒裡，它往下走了約 <b>' + (S.run * NM).toFixed(2) + '</b> 奈米。');
+  else put('hint', S.held ? '你在看。時間照真實速度走。' : '你放開了。時間飛快——<br>它就挑這種時候落下。');
 }
 
-function frame(dt){
-  if (S.held){ S.heldSec += dt; S.holdRun += dt; }
-  if (S.started && S.mode !== 'done'){
-    if (S.mode === 'lift'){
-      if (S.held && S.card) hideCard();
-      if (S.held && !S.snapped){
-        S.lift = Math.min(1, S.lift + dt * .45);
-        jar.style.transform = 'translateY(' + (-S.lift * 150) + 'px)';
-        if (S.lift >= 1) snap();
-      }
-    } else {
-      const res = CORE.advance(S.t, currentRate(), dt, S.idx);
-      S.t = res.t; S.idx = res.idx;
-      res.fired.forEach((i) => fire(CORE.EV[i]));
+PK.tick(dt => {
+  if (S.mode === 'done' || !S.started) return;
+  if (S.held) { S.heldSec += dt; S.run += dt; } else S.away += dt;
+  if (S.mode === 'lift') {
+    if (S.held && !S.snapped) {
+      S.lift = Math.min(1, S.lift + dt * .45);
+      $('jar').style.transform = 'translateY(' + -S.lift * 150 + 'px)';
+      if (S.lift >= 1) snap();
     }
-    drawDrop();
+  } else {                                             // 往前推進；遇到停頓型事件就停在那裡
+    S.t += rateNow() * dt;
+    while (S.idx < EV.length && EV[S.idx].t <= S.t) {
+      const ev = EV[S.idx++];
+      if (ev.body) S.t = ev.t;
+      fire(ev);
+      if (ev.body) break;
+    }
   }
   if (S.blackout) drawNoise(dt);
-  if (S.mode === 'cam' || S.mode === 'final' || S.mode === 'lift'){
-    const q = CORE.fmtDate(S.t, 1000);
-    $('camTxt').textContent = (S.mode === 'cam' ? 'CAM 1 · ' : 'CAM 1/3 · ') + q.date + ' ' + q.clock;
-  }
-  syncUI();
-}
+  drawDrop(); syncUI();
+});
 function snap(){
-  S.snapped = true; S.held && release();
-  const rig = $('rigAll');
-  if (!PK.reduced()){ rig.classList.remove('wobble'); void rig.getBoundingClientRect(); rig.classList.add('wobble'); }
+  const calm = PK.reduced();
+  S.snapped = true; H.off();
+  if (!calm) $('rigAll').animate({ transform: ['none', 'rotate(-1.6deg)', 'rotate(1.3deg)', 'rotate(-.6deg)', 'none'] }, 700);
   setTimeout(() => {
     S.seen++; dropFall(9);
     say('木頭底座晃了一下——第九滴從頸部斷開，落進杯裡。這一次，旁邊有人。');
-    syncUI();
-    setTimeout(finish, PK.reduced() ? 1800 : 4200);
-  }, PK.reduced() ? 0 : 520);
+    setTimeout(finish, calm ? 1800 : 4200);
+  }, calm ? 0 : 520);
 }
 function finish(){
-  S.mode = 'done'; btn.disabled = true; release();
-  store.set('sec', total0 + S.heldSec);
-  $('hint').textContent = '往下看。';
-  $('epi').classList.add('on');
-  const tot = total0 + S.heldSec;
-  const v = store.get('visits', 1);
-  $('mine').innerHTML = '你今天睜著眼看了 <b>' + Math.round(S.heldSec) + '</b> 秒；這段時間，它往下走了約 <b>' + CORE.nm(S.heldSec).toFixed(1) + '</b> 奈米——差不多 ' + Math.max(1, Math.round(CORE.nm(S.heldSec) / .25)) + ' 顆原子並排的寬度。' +
-    (v > 1 ? '加上之前 ' + (v - 1) + ' 次來訪，你一共守了 <b>' + Math.round(tot) + '</b> 秒。' : '');
-  PK.tick(tenth);
-  setTimeout(() => { PK.scrollTo($('epi')); $('epiH').focus({preventScroll:true}); }, 60);
+  S.mode = 'done'; H.off(); btn.disabled = true; syncUI();
+  const nm = S.heldSec * NM, v = store.get('visits', 1);
+  $('mine').innerHTML = '你今天睜著眼看了 <b>' + Math.round(S.heldSec) + '</b> 秒；這段時間，它往下走了約 <b>' + nm.toFixed(1) + '</b> 奈米——差不多 ' + Math.max(1, Math.round(nm / .25)) + ' 顆原子並排的寬度。' +
+    (v > 1 ? '加上之前 ' + (v - 1) + ' 次來訪，你一共守了 <b>' + Math.round(total0 + S.heldSec) + '</b> 秒。' : '');
+  PK.tick(() => { const s = span(SNAP, Date.now()); put('tenBig', s[0]); put('tenTick', s[1]); });
+  PK.open('epi');
 }
-function tenth(){
-  const s = CORE.spanYMD(CORE.SNAP, Date.now());
-  const big = s.y + ' 年 ' + s.m + ' 個月 ' + s.d + ' 天';
-  const tk = String(s.h).padStart(2,'0') + ' 時 ' + String(s.mi).padStart(2,'0') + ' 分 ' + String(s.s).padStart(2,'0') + ' 秒';
-  const B = $('tenBig'), K = $('tenTick');
-  if (B.textContent !== big) B.textContent = big;
-  if (K.textContent !== tk) K.textContent = tk;
-}
-$('again').addEventListener('click', () => { location.reload(); });
-
+$('again').onclick = () => { history.scrollRestoration = 'manual'; location.reload(); };
 drawDrop();
-PK.tick(frame);
-PK.onMotionChange(() => { /* 降級在 CSS 與 dropFall／snap 內即時判斷 */ syncUI(); });
 </script>
 </body>
 </html>

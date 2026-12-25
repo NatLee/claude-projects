@@ -1,128 +1,151 @@
 <!DOCTYPE html>
-<html lang="zh-Hant">
+<html lang="zh-Hant-TW" data-skin="card">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>RAG 實驗室 — 為什麼你餵了資料，它還是答錯</title>
 <meta name="description" content="把 RAG（檢索增強生成）的完整流水線攤開來、可互動地跑一遍：切塊、嵌入、稀疏／語意／混合檢索、抽取式生成，並揭露 Lost in the Middle、切塊陷阱、檢索更多不等於更好三個實務寶藏。純靜態、零外部資源、不呼叫任何 LLM。">
-<link rel="stylesheet" href="style.css">
+<script src="../../../assets/kit/kit.js" data-use="seg range"></script>
+<style>
+:root{ --pk-bg:#d2e3e7; --pk-ink:#122528; --pk-accent:#9b3511; --dense:#005747; --hybrid:#6427a5; --rose:#a00049;
+  --line:color-mix(in oklab,var(--pk-ink) 20%,var(--pk-bg)); --wash:color-mix(in oklab,var(--pk-ink) 7%,var(--pk-bg)); }
+.skip-link{ position:fixed; left:12px; top:-60px; z-index:60; background:var(--pk-accent); color:var(--pk-on); padding:8px 14px; }
+.skip-link:focus{ top:12px; }
+.mono{ font-family:var(--pk-mono); font-size:.92em; }
+.hero-sub{ font-size:clamp(19px,2.6vw,28px); font-weight:700; color:var(--rose); }
+.flow{ list-style:none; padding:0; margin:0 0 24px; display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.flow li,.flow>span{ padding:8px 12px; border:1.5px solid var(--line); border-radius:99px; font-size:14px; transition:background .2s,color .2s; }
+.flow li+li::before{ content:"→ "; color:var(--pk-accent); }
+.flow .lit{ background:var(--pk-ink); border-color:var(--pk-ink); color:var(--pk-bg); }
+.tags a{ display:block; padding:9px 0; border-top:1px solid var(--line); color:var(--pk-ink); font-weight:700; text-decoration:none; }
+.sec{ padding-top:88px; }
+.sec h2{ font-size:clamp(26px,4vw,42px); line-height:1.3; margin:0 0 12px; }
+.sec-desc{ max-width:66ch; }
+.sec-num{ margin-bottom:8px; }
+#litm .sec-num{ color:var(--rose); }
+#morek .sec-num{ color:var(--hybrid); }
+.duo{ display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.3fr); gap:16px 40px; align-items:start; }
+.duo>*{ min-width:0; }
+@media(max-width:760px){ .duo{ grid-template-columns:minmax(0,1fr); } .duo>.view{ order:-1; } #chunk .scroller{ max-height:34svh; } .litm #litm-chart{ max-height:26svh; } }
+.statbar{ display:grid; grid-template-columns:repeat(4,1fr); gap:8px; font-size:14px; }
+.statbar b{ display:block; font-size:clamp(22px,3vw,34px); font-variant-numeric:tabular-nums; }
+.scroller{ max-height:420px; overflow:auto; border-block:1px solid var(--line); }
+.item{ padding:10px 2px; border-bottom:1px solid var(--line); overflow-wrap:anywhere; }
+.item small,.kb-list span:first-child{ display:block; font:700 14px var(--pk-mono); color:var(--pk-accent); }
+@media(prefers-reduced-motion:no-preference){ .item{ animation:in .35s backwards; } .item .pk-meter>i{ animation:grow .5s; } }
+@keyframes in{ from{ opacity:0; transform:translateY(8px); } }
+@keyframes grow{ from{ transform:scaleX(0); } }
+.kb-list{ padding:0; list-style:none; max-height:360px; overflow:auto; }
+.kb-list li{ padding:6px 0; border-bottom:1px solid var(--line); }
+.qa-bar{ display:flex; flex-wrap:wrap; gap:10px; }
+.qa-input{ flex:1 1 240px; min-width:0; font:inherit; font-size:17px; padding:12px 14px; border:2px solid var(--pk-ink); border-radius:10px; background:var(--pk-bg); color:var(--pk-ink); }
+.qa-opts{ display:flex; flex-wrap:wrap; gap:8px 32px; align-items:center; margin:14px 0; }
+.qa-opts .pk-range{ flex:1 1 200px; }
+.chips{ display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:8px 0; }
+.qa-grid{ display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr)); gap:0 32px; }
+.qa-grid h3,.answer-head h3{ font-size:18px; }
+.mini-note,.disclaimer{ font-size:14px; color:var(--pk-dim); font-weight:400; }
+.m-dense{ --c:var(--dense); } .m-hybrid{ --c:var(--hybrid); }
+.ctx{ background:var(--wash); padding:12px 14px; }
+.ctx p{ margin:0 0 8px; }
+.answer-box{ border-top:3px solid var(--pk-ink); margin-top:24px; }
+.answer-head{ display:flex; flex-wrap:wrap; gap:12px; align-items:center; }
+.ans-text{ font-size:clamp(19px,2.6vw,26px); line-height:1.7; margin:0 0 6px; }
+mark.hl{ background:color-mix(in oklab,var(--pk-accent) 22%,transparent); color:inherit; font-weight:700; }
+.litm-slots{ display:grid; grid-template-columns:repeat(8,1fr); gap:4px; }
+.slot{ aspect-ratio:2/3; display:grid; place-items:center; background:var(--wash); border:1.5px solid var(--line); font:700 14px var(--pk-mono); }
+.slot.is-answer{ background:var(--rose); border-color:var(--rose); color:var(--pk-on); }
+.slot.is-answer::after{ content:"★"; }
+.big b{ font-size:clamp(44px,7vw,72px); color:var(--rose); font-variant-numeric:tabular-nums; }
+#litm-chart{ display:block; width:100%; }
+#litm-chart text{ font-size:13px; fill:var(--pk-ink); }
+@media(max-width:760px){ #litm-chart text{ font-size:17px; } }
+#split-cards{ display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); gap:0 20px; margin:14px 0; }
+.on{ color:var(--dense); } .off{ color:var(--rose); }
+.tagbit{ display:block; font-size:14px; font-weight:700; }
+.meters p{ margin:10px 0 4px; }
+.mk-row{ display:grid; grid-template-columns:auto auto minmax(0,1fr); gap:10px; padding:8px 0; border-bottom:1px solid var(--line); font-size:15px; }
+.mk-row b{ color:var(--rose); } .mk-row.sig b{ color:var(--dense); }
+.cmp-grid{ display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr)); gap:32px; }
+.cmp-grid article{ border-top:4px solid var(--c,var(--pk-accent)); }
+.cmp-grid h3{ color:var(--c,var(--pk-accent)); }
+.c-dense{ --c:var(--dense); } .c-hybrid{ --c:var(--hybrid); }
+.cmp-good{ color:var(--dense); } .cmp-bad{ color:var(--rose); }
+.ref-list{ font-size:15px; overflow-wrap:anywhere; } .ref-list li{ margin-bottom:10px; } .ref-list a{ color:var(--pk-accent); }
+</style>
 </head>
 <body>
 <a class="skip-link" href="#main">跳到主要內容</a>
 
-<a class="back-link" href="../../../index.html" aria-label="回到首頁">
-  <span aria-hidden="true">←</span> 回首頁
-</a>
+<a class="pk-home" href="../../../index.html">← 回首頁</a>
 
 <!-- ============================ HERO ============================ -->
-<header class="hero" role="banner">
-  <canvas id="hero-canvas" class="hero-canvas" aria-hidden="true"></canvas>
-  <div class="hero-inner">
-    <p class="eyebrow" data-reveal>學習新知 · 檢索增強生成</p>
-    <h1 class="hero-title" data-reveal>RAG 實驗室</h1>
-    <p class="hero-sub" data-reveal>為什麼你餵了資料，它還是答錯？</p>
-    <p class="hero-lead" data-reveal>
-      RAG（Retrieval-Augmented Generation，檢索增強生成）是今天「讓 LLM 讀你的文件再回答」的主流做法。
+<header class="pk-hero is-corner">
+  <div class="pk-wrap has-side">
+    <div>
+      <p class="pk-kicker">學習新知 · 檢索增強生成</p>
+      <h1>RAG 實驗室</h1>
+      <p class="hero-sub">為什麼你餵了資料，它還是答錯？</p>
+      <p class="pk-lede">RAG（Retrieval-Augmented Generation，檢索增強生成）是今天「讓 LLM 讀你的文件再回答」的主流做法。
       這頁把它的<strong>完整流水線</strong>攤開、讓你親手跑一遍，並揭露三個一般教學不講、但實務上會咬人的隱藏寶藏。
-      全站<strong>純靜態、零外部資源、不呼叫任何 LLM</strong>——所有檢索都在你的瀏覽器裡當場計算。
-    </p>
-    <div class="hero-tags" data-reveal>
-      <span class="htag t-rose">寶藏一 · Lost in the Middle</span>
-      <span class="htag t-amber">寶藏二 · 切塊的代價</span>
-      <span class="htag t-violet">寶藏三 · 檢索更多 ≠ 更好</span>
+      全站<strong>純靜態、零外部資源、不呼叫任何 LLM</strong>——所有檢索都在你的瀏覽器裡當場計算。</p>
+      <p><a class="pk-btn" href="#qa">直接開跑 ↓</a></p>
     </div>
-    <a class="hero-cta" href="#qa" data-reveal>直接開跑 ↓</a>
+    <div>
+      <ol class="flow" aria-label="流水線"><li>文件</li><li>切塊</li><li>嵌入</li><li>檢索</li><li>生成</li></ol>
+      <p class="tags"><a href="#litm">寶藏一 · Lost in the Middle</a><a href="#split">寶藏二 · 切塊的代價</a><a href="#morek">寶藏三 · 檢索更多 ≠ 更好</a></p>
+    </div>
   </div>
 </header>
 
 <main id="main">
 
   <!-- ==================== 知識庫 ==================== -->
-  <section class="sec" id="kb" aria-labelledby="kb-h">
-    <div class="sec-head" data-reveal>
-      <span class="sec-num">01</span>
-      <div>
-        <h2 id="kb-h">知識庫</h2>
-        <p class="sec-desc">RAG 要有東西可讀。這裡內建一份虛構的產品手冊當語料——前後一致、可被問答。所有檢索與「答案」都只從這裡來。</p>
-      </div>
-    </div>
-    <div class="kb-wrap" data-reveal>
-      <div class="kb-titlebar">
-        <span class="kb-name">雲雀智能 · 候鳥 M2 智慧義式咖啡機 · 使用手冊</span>
-        <button id="kb-toggle" class="btn-ghost" aria-expanded="false" aria-controls="kb-panel">展開全部 23 段 ▼</button>
-      </div>
-      <p id="kb-meta" class="kb-meta"></p>
-      <div id="kb-panel" class="kb-panel" aria-label="知識庫全文">
-        <ul id="kb-list" class="kb-list"></ul>
-      </div>
-    </div>
+  <section class="sec pk-wrap is-wide" id="kb" aria-labelledby="kb-h">
+    <p class="pk-kicker sec-num">01</p>
+    <h2 id="kb-h">知識庫</h2>
+    <p class="sec-desc">RAG 要有東西可讀。這裡內建一份虛構的產品手冊當語料——前後一致、可被問答。所有檢索與「答案」都只從這裡來。</p>
+    <p><b>雲雀智能 · 候鳥 M2 智慧義式咖啡機 · 使用手冊</b></p>
+    <p id="kb-meta" class="pk-note"></p>
+    <details class="pk-fold"><summary>展開全部 23 段</summary><ul id="kb-list" class="kb-list" aria-label="知識庫全文"></ul></details>
   </section>
 
   <!-- ==================== 切塊實驗室 ==================== -->
-  <section class="sec" id="chunk" aria-labelledby="chunk-h">
-    <div class="sec-head" data-reveal>
-      <span class="sec-num">02</span>
-      <div>
-        <h2 id="chunk-h">切塊實驗室</h2>
-        <p class="sec-desc">文件太長塞不進去，得先切成小塊（chunk）。切太大會稀釋主題、切太小會把一個答案劈成兩半。拖拉看看切法怎麼改變。</p>
-      </div>
-    </div>
+  <section class="sec pk-wrap is-wide" id="chunk" aria-labelledby="chunk-h">
+    <p class="pk-kicker sec-num">02</p>
+    <h2 id="chunk-h">切塊實驗室</h2>
+    <p class="sec-desc">文件太長塞不進去，得先切成小塊（chunk）。切太大會稀釋主題、切太小會把一個答案劈成兩半。拖拉看看切法怎麼改變。</p>
 
-    <div class="panel" data-reveal>
-      <div class="controls">
-        <div class="ctrl">
-          <label for="ctrl-size">chunk 大小（字元）<output id="ctrl-size-val" class="ctrl-val">110</output></label>
-          <input type="range" id="ctrl-size" min="30" max="220" step="5" value="110" aria-describedby="ctrl-size-hint">
-          <span id="ctrl-size-hint" class="ctrl-hint">越大越完整，但主題越雜、越容易 Lost in the Middle。</span>
-        </div>
-        <div class="ctrl">
-          <label for="ctrl-overlap">重疊 overlap（字元）<output id="ctrl-overlap-val" class="ctrl-val">22</output></label>
-          <input type="range" id="ctrl-overlap" min="0" max="109" step="2" value="22" aria-describedby="ctrl-overlap-hint">
-          <span id="ctrl-overlap-hint" class="ctrl-hint">讓相鄰塊共享邊界文字，避免答案被切在縫上。常見抓 chunk 的 10–20%。</span>
-        </div>
-      </div>
-
-      <div id="chunk-stats" class="statbar">
-        <div class="stat"><span class="stat-n" id="stat-count" data-v="0">0</span><span class="stat-l">chunk 數</span></div>
-        <div class="stat"><span class="stat-n" id="stat-avg" data-v="0">0</span><span class="stat-l">平均字數</span></div>
-        <div class="stat"><span class="stat-n" id="stat-ovl" data-v="0">0</span><span class="stat-l">重疊字數</span></div>
-        <div class="stat"><span class="stat-n" id="stat-eff">0%</span><span class="stat-l">重疊比例</span></div>
-      </div>
-
-      <div id="chunk-cards" class="chunk-cards" aria-live="polite" aria-label="切塊結果"></div>
-    </div>
+    <div class="duo">
+<div class="ctl">
+<div class="pk-range"><label for="ctrl-size">chunk 大小（字元）</label><output id="ctrl-size-val">110</output><input type="range" id="ctrl-size" min="30" max="220" step="5" value="110"><p class="pk-note">越大越完整，但主題越雜、越容易 Lost in the Middle。</p></div>
+<div class="pk-range"><label for="ctrl-overlap">重疊 overlap（字元）</label><output id="ctrl-overlap-val">22</output><input type="range" id="ctrl-overlap" min="0" max="109" step="2" value="22"><p class="pk-note">讓相鄰塊共享邊界文字，避免答案被切在縫上。常見抓 chunk 的 10–20%。</p></div>
+</div>
+<div class="view">
+  <div class="statbar"><p><b id="stat-count">0</b>chunk 數</p><p><b id="stat-avg">0</b>平均字數</p><p><b id="stat-ovl">0</b>重疊字數</p><p><b id="stat-eff">0%</b>重疊比例</p></div>
+  <div id="chunk-cards" class="scroller" aria-live="polite" aria-label="切塊結果" tabindex="0"></div>
+</div>
+</div>
   </section>
 
   <!-- ==================== 問答台 ==================== -->
-  <section class="sec" id="qa" aria-labelledby="qa-h">
-    <div class="sec-head" data-reveal>
-      <span class="sec-num">03</span>
-      <div>
-        <h2 id="qa-h">問答台 · 看整條流水線亮起來</h2>
-        <p class="sec-desc">輸入問題，看它一路走過：切塊 → 嵌入／索引 → 檢索 top-k（附相似度分數）→ 組上下文 → 抽取答案。每一步都看得見。</p>
-      </div>
-    </div>
+  <section class="sec pk-wrap is-wide" id="qa" aria-labelledby="qa-h">
+    <p class="pk-kicker sec-num">03</p>
+    <h2 id="qa-h">問答台 · 看整條流水線亮起來</h2>
+    <p class="sec-desc">輸入問題，看它一路走過：切塊 → 嵌入／索引 → 檢索 top-k（附相似度分數）→ 組上下文 → 抽取答案。每一步都看得見。</p>
 
-    <div class="panel" data-reveal>
+    <div class="box">
       <div class="qa-bar">
         <input type="text" id="qa-input" class="qa-input" placeholder="問點關於候鳥 M2 的問題，例如：保固期是多久？"
                aria-label="輸入問題" autocomplete="off">
-        <button id="qa-run" class="btn-primary" type="button">執行檢索 ↵</button>
+        <button id="qa-run" class="pk-btn" type="button">執行檢索 ↵</button>
       </div>
 
       <div class="qa-opts">
-        <div class="opt-group" role="group" aria-label="檢索方法">
-          <span class="opt-label">檢索方法</span>
-          <div id="qa-methods" class="seg">
-            <button class="seg-btn" type="button" data-method="sparse" aria-pressed="false">稀疏 BM25</button>
-            <button class="seg-btn" type="button" data-method="dense" aria-pressed="false">語意向量</button>
-            <button class="seg-btn active" type="button" data-method="hybrid" aria-pressed="true">混合 RRF</button>
-          </div>
+        <div id="qa-methods" class="pk-seg" role="group" aria-label="檢索方法">
+          <button type="button" data-v="sparse">稀疏 BM25</button><button type="button" data-v="dense">語意向量</button><button type="button" data-v="hybrid" aria-pressed="true">混合 RRF</button>
         </div>
-        <div class="opt-group">
-          <label class="opt-label" for="ctrl-topk">top-k <output id="ctrl-topk-val" class="ctrl-val">3</output></label>
-          <input type="range" id="ctrl-topk" min="1" max="8" step="1" value="3">
-        </div>
+        <div class="pk-range"><label for="ctrl-topk">top-k</label><output id="ctrl-topk-val">3</output><input type="range" id="ctrl-topk" min="1" max="8" step="1" value="3"></div>
       </div>
 
       <div class="qa-samples-wrap">
@@ -131,9 +154,7 @@
       </div>
 
       <!-- 流水線 -->
-      <div class="pipeline-wrap">
-        <div id="pipeline" class="pipeline" aria-hidden="true"></div>
-      </div>
+      <div id="pipeline" class="flow" aria-hidden="true"></div>
 
       <div class="qa-grid">
         <div class="qa-col">
@@ -149,7 +170,7 @@
       <div class="answer-box">
         <div class="answer-head">
           <h3 class="mini-h">抽取式「答案」</h3>
-          <span class="badge-honest" title="本頁不呼叫任何 LLM">誠實模式 · 非 LLM 生成</span>
+          <span class="pk-tag" title="本頁不呼叫任何 LLM">誠實模式 · 非 LLM 生成</span>
         </div>
         <div id="qa-answer" class="qa-answer" aria-live="polite"></div>
         <p class="disclaimer">
@@ -161,59 +182,44 @@
   </section>
 
   <!-- ==================== 寶藏一：Lost in the Middle ==================== -->
-  <section class="sec treasure" id="litm" aria-labelledby="litm-h">
-    <div class="sec-head" data-reveal>
-      <span class="sec-num t-rose">寶藏一</span>
-      <div>
-        <h2 id="litm-h">Lost in the Middle · 放中間就被忽略</h2>
-        <p class="sec-desc">
+  <section class="sec pk-wrap is-wide" id="litm" aria-labelledby="litm-h">
+    <p class="pk-kicker sec-num t-rose">寶藏一</p>
+    <h2 id="litm-h">Lost in the Middle · 放中間就被忽略</h2>
+    <p class="sec-desc">
           Liu et al.（2023）發現：當關鍵資訊放在長上下文的<strong>開頭或結尾</strong>時，模型表現最好；放在<strong>中間</strong>時明顯變差，形成一條 <strong>U 形</strong>曲線。
           意涵很反直覺——「檢索更多、把重要的塞中間」反而更糟。
         </p>
-      </div>
-    </div>
 
-    <div class="panel litm-panel" data-reveal>
-      <div class="litm-left">
-        <p class="litm-task">把「★ 正解 chunk」拖到上下文的不同位置，看模型讀到它的機率怎麼變：</p>
+    <div class="duo litm">
+      <div class="ctl">
+        <p>把「★ 正解 chunk」拖到上下文的不同位置，看模型讀到它的機率怎麼變：</p>
         <div id="litm-slots" class="litm-slots" aria-hidden="true"></div>
-        <div class="ctrl">
-          <label for="ctrl-litm">正解 chunk 的位置<span class="pos-hint">（開頭 → 結尾）</span></label>
-          <input type="range" id="ctrl-litm" min="0" max="100" step="1" value="50" aria-describedby="litm-verdict">
-        </div>
+        <div class="pk-range"><label for="ctrl-litm">正解 chunk 的位置（開頭 → 結尾）</label><input type="range" id="ctrl-litm" min="0" max="100" value="50" aria-describedby="litm-verdict"></div>
         <div id="litm-presets" class="chips">
-          <button class="chip" type="button" data-pos="0">丟最前面</button>
-          <button class="chip" type="button" data-pos="50">塞正中央</button>
-          <button class="chip" type="button" data-pos="100">放最後面</button>
+          <button class="pk-btn is-ghost is-small" type="button" data-pos="0">丟最前面</button>
+          <button class="pk-btn is-ghost is-small" type="button" data-pos="50">塞正中央</button>
+          <button class="pk-btn is-ghost is-small" type="button" data-pos="100">放最後面</button>
         </div>
       </div>
-      <div class="litm-right">
-        <div class="litm-readout">
-          <span class="litm-prob-n" id="litm-prob" data-v="0">0%</span>
-          <span class="litm-prob-l">模擬讀取機率</span>
-        </div>
-        <canvas id="litm-canvas" class="litm-canvas" role="img" aria-label="讀取機率隨位置變化的 U 形曲線"></canvas>
-        <p id="litm-verdict" class="litm-verdict" aria-live="polite"></p>
+      <div class="view">
+        <p class="big"><b id="litm-prob">0%</b> 模擬讀取機率</p>
+        <svg id="litm-chart" viewBox="0 0 400 210" role="img" aria-label="讀取機率隨位置變化的 U 形曲線"></svg>
+        <p id="litm-verdict" aria-live="polite"></p>
       </div>
     </div>
-    <p class="fineprint">曲線為依 Liu et al. (2023, TACL 2024) 之定性結論（U 形、開頭/結尾優於中間、開頭略高的 primacy）所做的<strong>示意</strong>，非論文實測準確率。心理學上對應「序列位置效應」的初始／新近效應。</p>
+    <p class="pk-note">曲線為依 Liu et al. (2023, TACL 2024) 之定性結論（U 形、開頭/結尾優於中間、開頭略高的 primacy）所做的<strong>示意</strong>，非論文實測準確率。心理學上對應「序列位置效應」的初始／新近效應。</p>
   </section>
 
   <!-- ==================== 寶藏二：切壞的代價 ==================== -->
-  <section class="sec treasure" id="split" aria-labelledby="split-h">
-    <div class="sec-head" data-reveal>
-      <span class="sec-num t-amber">寶藏二</span>
-      <div>
-        <h2 id="split-h">切壞的代價 · 答案被切在縫上</h2>
-        <p class="sec-desc">如果 chunk 邊界剛好穿過答案，關鍵詞和答案值就會落在不同塊裡——你檢索到含關鍵詞的那塊，卻少了答案。加一點重疊，就能把答案縫回來。</p>
-      </div>
-    </div>
+  <section class="sec pk-wrap is-wide" id="split" aria-labelledby="split-h">
+    <p class="pk-kicker sec-num t-amber">寶藏二</p>
+    <h2 id="split-h">切壞的代價 · 答案被切在縫上</h2>
+    <p class="sec-desc">如果 chunk 邊界剛好穿過答案，關鍵詞和答案值就會落在不同塊裡——你檢索到含關鍵詞的那塊，卻少了答案。加一點重疊，就能把答案縫回來。</p>
 
-    <div class="panel" data-reveal>
+    <div class="box">
       <p class="split-passage">示範句：<span class="mono">「產品說明。候鳥M2的建議萃取溫度預設為92度。」</span>　問題：<span class="mono">「萃取溫度預設是幾度？」</span></p>
-      <div id="split-toggle" class="seg seg-wide" role="group" aria-label="切法">
-        <button class="seg-btn active" type="button" data-mode="bad" aria-pressed="true">😱 切壞（size=18, overlap=0）</button>
-        <button class="seg-btn" type="button" data-mode="fixed" aria-pressed="false">🩹 修好（size=18, overlap=10）</button>
+      <div id="split-toggle" class="pk-seg" role="group" aria-label="切法">
+        <button type="button" data-v="bad" aria-pressed="true">切壞（size=18, overlap=0）</button><button type="button" data-v="fixed">修好（size=18, overlap=10）</button>
       </div>
       <div id="split-cards" class="split-cards" aria-live="polite"></div>
       <div id="split-verdict" class="split-verdict" aria-live="polite"></div>
@@ -221,77 +227,56 @@
   </section>
 
   <!-- ==================== 寶藏三：檢索更多 ≠ 更好 ==================== -->
-  <section class="sec treasure" id="morek" aria-labelledby="morek-h">
-    <div class="sec-head" data-reveal>
-      <span class="sec-num t-violet">寶藏三</span>
-      <div>
-        <h2 id="morek-h">檢索更多 ≠ 更好 · 雜訊會稀釋訊號</h2>
-        <p class="sec-desc">直覺以為「top-k 拉大、多塞一點總比較保險」。但拉大 k，越多看似相關卻不含答案的 chunk（hard negatives）會混進上下文，稀釋訊號、甚至誤導生成。</p>
-      </div>
-    </div>
+  <section class="sec pk-wrap is-wide" id="morek" aria-labelledby="morek-h">
+    <p class="pk-kicker sec-num t-violet">寶藏三</p>
+    <h2 id="morek-h">檢索更多 ≠ 更好 · 雜訊會稀釋訊號</h2>
+    <p class="sec-desc">直覺以為「top-k 拉大、多塞一點總比較保險」。但拉大 k，越多看似相關卻不含答案的 chunk（hard negatives）會混進上下文，稀釋訊號、甚至誤導生成。</p>
 
-    <div class="panel" data-reveal>
+    <div class="box">
       <p class="morek-q">固定問題：<span class="mono">「候鳥M2的保固期是多久？」</span>（正解含「24個月」）</p>
-      <div class="ctrl">
-        <label for="ctrl-morek">top-k = <output id="morek-kval" class="ctrl-val">3</output></label>
-        <input type="range" id="ctrl-morek" min="1" max="10" step="1" value="3">
-      </div>
-      <div class="morek-meter" aria-hidden="true">
-        <div class="meter-row">
-          <span class="meter-tag sig">相關訊號 <b id="morek-signal-n">0</b></span>
-          <div class="meter-track"><div id="morek-signal" class="meter-fill sig"></div></div>
-        </div>
-        <div class="meter-row">
-          <span class="meter-tag noise">雜訊 chunk <b id="morek-noise-n">0</b></span>
-          <div class="meter-track"><div id="morek-noise" class="meter-fill noise"></div></div>
-        </div>
+      <div class="pk-range"><label for="ctrl-morek">top-k =</label><output id="morek-kval">3</output><input type="range" id="ctrl-morek" min="1" max="10" step="1" value="3"></div>
+      <div class="meters">
+        <p>相關訊號 <b id="morek-signal-n">0</b></p><span class="pk-meter" style="--c:var(--dense)"><i id="morek-signal"></i></span>
+        <p>雜訊 chunk <b id="morek-noise-n">0</b></p><span class="pk-meter" style="--c:var(--rose)"><i id="morek-noise"></i></span>
       </div>
       <div id="morek-list" class="morek-list" aria-live="polite"></div>
       <p id="morek-verdict" class="morek-verdict" aria-live="polite"></p>
-      <p class="fineprint">研究佐證：有實驗顯示語料規模放大 20 倍時，向量式 RAG 準確率從 58.6% 掉到 43.2%（相對下降約 26%）；而與正解共享實體、術語的「hard negatives」比不相關內容更會誤導模型。</p>
+      <p class="pk-note">研究佐證：有實驗顯示語料規模放大 20 倍時，向量式 RAG 準確率從 58.6% 掉到 43.2%（相對下降約 26%）；而與正解共享實體、術語的「hard negatives」比不相關內容更會誤導模型。</p>
     </div>
   </section>
 
   <!-- ==================== 稀疏 vs 稠密 ==================== -->
-  <section class="sec" id="compare" aria-labelledby="cmp-h">
-    <div class="sec-head" data-reveal>
-      <span class="sec-num">04</span>
-      <div>
-        <h2 id="cmp-h">稀疏 vs 稠密 · 兩種檢索的直覺</h2>
-        <p class="sec-desc">上面的三個檢索按鈕背後是兩種世界觀。它們各有盲點，所以實務常把兩者混合。</p>
-      </div>
-    </div>
+  <section class="sec pk-wrap is-wide" id="compare" aria-labelledby="cmp-h">
+    <p class="pk-kicker sec-num">04</p>
+    <h2 id="cmp-h">稀疏 vs 稠密 · 兩種檢索的直覺</h2>
+    <p class="sec-desc">上面的三個檢索按鈕背後是兩種世界觀。它們各有盲點，所以實務常把兩者混合。</p>
     <div class="cmp-grid">
-      <article class="cmp-card c-sparse" data-reveal>
+      <article class="cmp-card c-sparse">
         <h3>稀疏檢索 · BM25 / TF-IDF</h3>
         <p>比對<strong>字面詞</strong>：一個詞出現在越少文件就越有鑑別力（IDF，Spärck Jones 1972）；同一詞在文件裡出現越多次分數越高、但會<em>飽和</em>，且長文件會被<em>長度正規化</em>壓一下（BM25，Robertson &amp; Zaragoza 2009）。</p>
-        <p class="cmp-good">👍 精準、可解釋、對專有名詞／型號／錯誤碼超強。</p>
-        <p class="cmp-bad">👎 換句話說就抓不到：「頻寬」查不到「網速」。</p>
+        <p class="cmp-good">精準、可解釋、對專有名詞／型號／錯誤碼超強。</p>
+        <p class="cmp-bad">換句話說就抓不到：「頻寬」查不到「網速」。</p>
       </article>
-      <article class="cmp-card c-dense" data-reveal>
+      <article class="cmp-card c-dense">
         <h3>稠密檢索 · 語意向量</h3>
         <p>把文字變成<strong>向量</strong>，用餘弦相似度比對<em>意思</em>。本頁無法下載預訓練嵌入，於是用本語料當場算的「詞共現 → PPMI → 截斷 SVD（LSA）」自製語意向量——Levy &amp; Goldberg (2014) 指出 word2vec 本質上就是在對 PMI 矩陣做隱式分解。</p>
-        <p class="cmp-good">👍 抓得到同義／改寫，容忍用詞不同。</p>
-        <p class="cmp-bad">👎 可能被「語意相近但答錯」的內容騙到；精確符號反而弱。</p>
+        <p class="cmp-good">抓得到同義／改寫，容忍用詞不同。</p>
+        <p class="cmp-bad">可能被「語意相近但答錯」的內容騙到；精確符號反而弱。</p>
       </article>
-      <article class="cmp-card c-hybrid" data-reveal>
+      <article class="cmp-card c-hybrid">
         <h3>混合 · Reciprocal Rank Fusion</h3>
         <p>兩邊各跑一次，再用 RRF 融合：對每個 chunk 把它在各名單的<strong>名次</strong>倒數相加（分數 = Σ 1/(k+rank)，k 常取 60，Cormack 2009）。只看名次、不管原始分數，避開了兩種分數不可比的問題。</p>
-        <p class="cmp-good">👍 兼顧字面與語意，通常比單用一種穩。</p>
+        <p class="cmp-good">兼顧字面與語意，通常比單用一種穩。</p>
       </article>
     </div>
   </section>
 
   <!-- ==================== 參考資料 ==================== -->
-  <section class="sec" id="refs" aria-labelledby="refs-h">
-    <div class="sec-head" data-reveal>
-      <span class="sec-num">05</span>
-      <div>
-        <h2 id="refs-h">資料來源</h2>
-        <p class="sec-desc">核心主張與數字皆可回溯至下列文獻（點擊可開啟）。</p>
-      </div>
-    </div>
-    <ul class="ref-list" data-reveal>
+  <section class="sec pk-wrap is-wide" id="refs" aria-labelledby="refs-h">
+    <p class="pk-kicker sec-num">05</p>
+    <h2 id="refs-h">資料來源</h2>
+    <p class="sec-desc">核心主張與數字皆可回溯至下列文獻（點擊可開啟）。</p>
+    <ul class="ref-list">
       <li><a href="https://arxiv.org/abs/2005.11401" target="_blank" rel="noopener">Lewis et al. (2020) — Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks</a>，NeurIPS 2020（Facebook AI）。把<strong>參數記憶</strong>（預訓練 seq2seq）與<strong>非參數檢索</strong>（維基百科向量索引）結合，減少幻覺、知識可更新。</li>
       <li><a href="https://aclanthology.org/2024.tacl-1.9/" target="_blank" rel="noopener">Liu et al. (2023/2024) — Lost in the Middle: How Language Models Use Long Contexts</a>，TACL 2024, 12:157–173。關鍵資訊在開頭/結尾表現最佳、中間最差的 <strong>U 形</strong>曲線。</li>
       <li><a href="https://www.staff.city.ac.uk/~sbrp622/idf.html" target="_blank" rel="noopener">Spärck Jones (1972) — A statistical interpretation of term specificity</a>，Journal of Documentation。IDF 的起源：越罕見的詞越有鑑別力。</li>
@@ -303,11 +288,705 @@
 
 </main>
 
-<footer class="foot">
+<footer class="pk-foot">
   <p>知識庫為虛構產品手冊。</p>
-  <p class="foot-sub">RAG 實驗室 · 每日小專案 · 2026-07-14</p>
+  <p>RAG 實驗室 · 每日小專案 · 2026-07-14</p>
 </footer>
 
-<script src="app.js"></script>
+<script>
+(function () {
+  'use strict';
+  var KB_TITLE = '雲雀智能 · 候鳥 M2 智慧義式咖啡機 · 使用手冊';
+  var KB_SENTENCES = [
+    '候鳥M2是雲雀智能於2025年推出的家用智慧義式咖啡機，官方型號為SL-M2。',
+    '候鳥M2的可拆式水箱容量為1.8公升，建議使用軟水或濾水以減少水垢生成。',
+    '機身內建豆倉可裝入約250公克咖啡豆，並附獨立錐刀研磨器，研磨粗細共12段可調。',
+    '候鳥M2的整機保固期為24個月，研磨器與加熱系統延長保固至36個月，需於官網完成註冊。',
+    '保固不涵蓋濾網與密封圈等耗材，也不包含人為損壞或因長期未除垢造成的故障。',
+    '候鳥M2僅支援2.4GHz頻段的Wi-Fi，長按機身頂部電源鍵5秒即可進入配對模式。',
+    '設定連線時，請以「雲雀家庭」App掃描機身螢幕上的QR Code完成綁定。',
+    '預設萃取溫度為92度，使用者可在App中於88度到96度之間自行微調。',
+    '幫浦最高壓力可達19bar，實際萃取時會穩定維持在約9bar以確保風味。',
+    '建議每沖煮約200杯、或每滿兩個月執行一次除垢程序，可使用檸檬酸或原廠除垢劑。',
+    '每日使用後請沖洗沖煮頭與奶泡管，奶泡管可拆卸並以清水沖去殘餘奶漬。',
+    '錯誤碼E01代表水箱缺水或未裝妥，請重新安裝水箱並確認浮球沒有卡住。',
+    '錯誤碼E02代表水溫感測異常，多半因水垢過多所致，請先執行一次除垢程序。',
+    '錯誤碼E03代表研磨器卡豆，請關機清空豆倉並取出異物後再重新啟動機器。',
+    '候鳥M2閒置15分鐘後會進入節能待機，滿30分鐘則會完全關機，可於App關閉此功能。',
+    '加熱功率為1450瓦，待機功耗低於0.5瓦，整體符合節能設計規範。',
+    '透過App可設定每日預約沖煮的時間，最多能同時儲存4組排程。',
+    '內建蒸氣奶泡棒可製作卡布奇諾與拿鐵，蒸氣需預熱約25秒才會穩定輸出。',
+    '候鳥M2機身尺寸為寬28公分、深34公分、高38公分，整機淨重9.6公斤。',
+    '網路購買的鑑賞期為到貨後7天內，商品須保持全新未使用，已使用或缺件恕不接受退貨。',
+    '客服專線服務時間為週一至週五9點到18點，也可於App線上客服留言並在24小時內獲得回覆。',
+    '相容耗材中，濾網型號為SL-F1、密封圈型號為SL-R2，建議每12個月更換一次。',
+    '韌體可透過App進行OTA更新，更新期間請勿斷電，整個流程約需5分鐘完成。'
+  ];
+  var KB_TEXT = KB_SENTENCES.join('');
+  var SAMPLE_QA = [
+    { q: '候鳥M2的保固期是多久？', answer: '24個月' },
+    { q: '水箱容量有多大？', answer: '1.8公升' },
+    { q: '支援哪一種Wi-Fi頻段？', answer: '2.4GHz' },
+    { q: 'E02錯誤碼代表什麼問題？', answer: 'E02' },
+    { q: '大約沖幾杯要除垢一次？', answer: '200杯' },
+    { q: '機身淨重幾公斤？', answer: '9.6公斤' },
+    { q: '網購鑑賞期有幾天？', answer: '7天' },
+    { q: '萃取溫度預設是幾度？', answer: '92度' }
+  ];
+  function isCJK(ch) {
+    var c = ch.charCodeAt(0);
+    return (c >= 0x4E00 && c <= 0x9FFF) || (c >= 0x3400 && c <= 0x4DBF) ||
+           (c >= 0xF900 && c <= 0xFAFF);
+  }
+  function isAlnum(ch) { return ch >= '0' && ch <= '9' || ch >= 'a' && ch <= 'z'; }
+  function tokenize(text) {
+    var s = (text || '').toLowerCase();
+    var atoms = [];
+    var i = 0, n = s.length;
+    while (i < n) {
+      var ch = s[i];
+      if (isAlnum(ch)) {
+        var j = i + 1;
+        while (j < n && isAlnum(s[j])) j++;
+        atoms.push({ t: s.slice(i, j), cjk: false });
+        i = j;
+      } else if (isCJK(ch)) {
+        atoms.push({ t: ch, cjk: true });
+        i++;
+      } else { atoms.push(null); i++; }
+    }
+    var toks = [];
+    for (var k = 0; k < atoms.length; k++) {
+      var a = atoms[k];
+      if (!a) continue;
+      toks.push(a.t);
+      if (a.cjk) {
+        var b = atoms[k + 1];
+        if (b && b.cjk) toks.push(a.t + b.t);
+      }
+    }
+    return toks;
+  }
+  function charTokens(text) {
+    var s = (text || '').toLowerCase();
+    var toks = [], i = 0, n = s.length;
+    while (i < n) {
+      var ch = s[i];
+      if (isAlnum(ch)) {
+        var j = i + 1;
+        while (j < n && isAlnum(s[j])) j++;
+        toks.push(s.slice(i, j)); i = j;
+      } else if (isCJK(ch)) { toks.push(ch); i++; }
+      else i++;
+    }
+    return toks;
+  }
+  function splitSentences(text) {
+    var out = [], cur = '', enders = '。！？!?；;\n';
+    var arr = Array.from(text || '');
+    for (var i = 0; i < arr.length; i++) {
+      cur += arr[i];
+      if (enders.indexOf(arr[i]) >= 0) { if (cur.trim()) out.push(cur.trim()); cur = ''; }
+    }
+    if (cur.trim()) out.push(cur.trim());
+    return out;
+  }
+  function termFreq(tokens) {
+    var m = new Map();
+    for (var i = 0; i < tokens.length; i++) m.set(tokens[i], (m.get(tokens[i]) || 0) + 1);
+    return m;
+  }
+  function chunkText(text, size, overlap) {
+    var chars = Array.from(text || '');
+    var n = chars.length;
+    size = Math.max(1, Math.floor(size));
+    overlap = Math.max(0, Math.min(Math.floor(overlap), size - 1));
+    var step = Math.max(1, size - overlap);
+    var chunks = [];
+    for (var start = 0; start < n; start += step) {
+      var end = Math.min(start + size, n);
+      chunks.push({ id: chunks.length, start: start, end: end, text: chars.slice(start, end).join('') });
+      if (end >= n) break;
+    }
+    if (chunks.length === 0) chunks.push({ id: 0, start: 0, end: 0, text: '' });
+    return chunks;
+  }
+  function buildIndex(tokenizedDocs) {
+    var N = tokenizedDocs.length;
+    var df = new Map(), docLens = [], total = 0;
+    for (var d = 0; d < N; d++) {
+      var toks = tokenizedDocs[d];
+      docLens.push(toks.length);
+      total += toks.length;
+      var seen = new Set(toks);
+      seen.forEach(function (t) { df.set(t, (df.get(t) || 0) + 1); });
+    }
+    var avgdl = N ? total / N : 0;
+    var idf = new Map();
+    df.forEach(function (dcount, t) {
+
+      idf.set(t, Math.log(1 + (N - dcount + 0.5) / (dcount + 0.5)));
+    });
+    return { N: N, df: df, idf: idf, docLens: docLens, avgdl: avgdl };
+  }
+  function bm25Score(qTokens, dTokens, idx, k1, b) {
+    k1 = (k1 == null) ? 1.5 : k1;
+    b = (b == null) ? 0.75 : b;
+    var tf = termFreq(dTokens);
+    var dl = dTokens.length;
+    var avgdl = idx.avgdl || 1;
+    var score = 0;
+    var qset = new Set(qTokens);
+    qset.forEach(function (t) {
+      var f = tf.get(t) || 0;
+      if (!f) return;
+      var w = idx.idf.get(t);
+      if (w == null || w <= 0) return;
+      var denom = f + k1 * (1 - b + b * dl / avgdl);
+      score += w * (f * (k1 + 1)) / denom;
+    });
+    return score;
+  }
+  function tfidfVector(tokens, idf) {
+    var tf = termFreq(tokens), v = new Map();
+    tf.forEach(function (f, t) {
+      var w = idf.get(t);
+      if (w == null || w <= 0) return;
+      v.set(t, f * w);
+    });
+    return v;
+  }
+  function cosine(a, b) {
+    var dot = 0, na = 0, nb = 0;
+    a.forEach(function (w) { na += w * w; });
+    b.forEach(function (w) { nb += w * w; });
+    a.forEach(function (w, t) { var w2 = b.get(t); if (w2) dot += w * w2; });
+    if (na === 0 || nb === 0) return 0;
+    return dot / (Math.sqrt(na) * Math.sqrt(nb));
+  }
+  function dotArr(a, b) { var s = 0; for (var i = 0; i < a.length; i++) s += a[i] * b[i]; return s; }
+  function cosineDense(a, b) {
+    var na = Math.sqrt(dotArr(a, a)), nb = Math.sqrt(dotArr(b, b));
+    if (!na || !nb) return 0;
+    return dotArr(a, b) / (na * nb);
+  }
+  var STOP = new Set(('的了是在和也有並與及且而或於之其這那此為以到就都很更最又不沒'
+    + '個可請將對從被把讓使要會能中內外上下時後前').split(''));
+  function buildCooccur(charDocs, termIndex, window) {
+    var V = termIndex.size, M = [];
+    for (var i = 0; i < V; i++) M.push(new Float64Array(V));
+    for (var d = 0; d < charDocs.length; d++) {
+      var toks = charDocs[d], ids = [];
+      for (var t = 0; t < toks.length; t++) {
+        var gi = termIndex.get(toks[t]); ids.push(gi == null ? -1 : gi);
+      }
+      for (var p = 0; p < ids.length; p++) {
+        var a = ids[p]; if (a < 0) continue;
+        var lo = Math.max(0, p - window), hi = Math.min(ids.length - 1, p + window);
+        for (var q = lo; q <= hi; q++) {
+          if (q === p) continue;
+          var bb = ids[q]; if (bb < 0) continue;
+          M[a][bb] += 1;
+        }
+      }
+    }
+    return M;
+  }
+  function ppmiMatrix(C) {
+    var V = C.length, rowSum = new Float64Array(V), total = 0;
+    for (var i = 0; i < V; i++) {
+      var s = 0; for (var j = 0; j < V; j++) s += C[i][j];
+      rowSum[i] = s; total += s;
+    }
+    var M = []; for (var a = 0; a < V; a++) M.push(new Float64Array(V));
+    if (total === 0) return M;
+    for (var r = 0; r < V; r++) {
+      if (rowSum[r] === 0) continue;
+      for (var c = 0; c < V; c++) {
+        var cij = C[r][c];
+        if (cij === 0) continue;
+        var pmi = Math.log((cij * total) / (rowSum[r] * rowSum[c]));
+        M[r][c] = pmi > 0 ? pmi : 0;
+      }
+    }
+    return M;
+  }
+  function jacobiEigen(Ain, maxSweeps) {
+    var n = Ain.length, a = [], v = [], i, k;
+    for (i = 0; i < n; i++) a.push(Float64Array.from(Ain[i]));
+    for (i = 0; i < n; i++) { var r = new Float64Array(n); r[i] = 1; v.push(r); }
+    maxSweeps = maxSweeps || 120;
+    for (var sweep = 0; sweep < maxSweeps; sweep++) {
+      var off = 0, p, q;
+      for (p = 0; p < n - 1; p++) for (q = p + 1; q < n; q++) off += a[p][q] * a[p][q];
+      if (off < 1e-18) break;
+      for (p = 0; p < n - 1; p++) {
+        for (q = p + 1; q < n; q++) {
+          var apq = a[p][q];
+          if (apq === 0) continue;
+          var app = a[p][p], aqq = a[q][q];
+          var theta = (aqq - app) / (2 * apq);
+          var tt = (theta >= 0 ? 1 : -1) / (Math.abs(theta) + Math.sqrt(theta * theta + 1));
+          var c = 1 / Math.sqrt(tt * tt + 1), s = tt * c;
+          for (k = 0; k < n; k++) {
+            if (k === p || k === q) continue;
+            var akp = a[k][p], akq = a[k][q];
+            a[k][p] = c * akp - s * akq; a[p][k] = a[k][p];
+            a[k][q] = s * akp + c * akq; a[q][k] = a[k][q];
+          }
+          a[p][p] = c * c * app - 2 * s * c * apq + s * s * aqq;
+          a[q][q] = s * s * app + 2 * s * c * apq + c * c * aqq;
+          a[p][q] = 0; a[q][p] = 0;
+          for (k = 0; k < n; k++) {
+            var vkp = v[k][p], vkq = v[k][q];
+            v[k][p] = c * vkp - s * vkq;
+            v[k][q] = s * vkp + c * vkq;
+          }
+        }
+      }
+    }
+    var values = new Float64Array(n);
+    for (i = 0; i < n; i++) values[i] = a[i][i];
+    return { values: values, vectors: v };
+  }
+  function trainLSA(charDocs, opts) {
+    opts = opts || {};
+    var maxVocab = opts.maxVocab || 160, window = opts.window || 3, dim = opts.dim || 32;
+    var tf = new Map(), df = new Map(), N = charDocs.length, d, t;
+    for (d = 0; d < N; d++) {
+      var seen = new Set();
+      for (t = 0; t < charDocs[d].length; t++) {
+        var tok = charDocs[d][t];
+        tf.set(tok, (tf.get(tok) || 0) + 1); seen.add(tok);
+      }
+      seen.forEach(function (x) { df.set(x, (df.get(x) || 0) + 1); });
+    }
+    var cand = [];
+    tf.forEach(function (_c, k) { if (!STOP.has(k)) cand.push(k); });
+    cand.sort(function (x, y) { return (tf.get(y) - tf.get(x)) || (x < y ? -1 : 1); });
+    var vocab = cand.slice(0, maxVocab);
+    var termIndex = new Map();
+    vocab.forEach(function (x, i) { termIndex.set(x, i); });
+    var idf = new Map();
+    vocab.forEach(function (x) {
+      var dc = df.get(x) || 1;
+      idf.set(x, Math.log(1 + (N - dc + 0.5) / (dc + 0.5)));
+    });
+    var C = buildCooccur(charDocs, termIndex, window);
+    var M = ppmiMatrix(C);
+    var eig = jacobiEigen(M, 120);
+    var values = eig.values, vectors = eig.vectors;
+    var dd = Math.min(dim, vocab.length);
+    var order = [];
+    for (var i = 0; i < values.length; i++) order.push(i);
+    order.sort(function (i, j) { return Math.abs(values[j]) - Math.abs(values[i]); });
+    var top = order.slice(0, dd);
+    var V = vocab.length, termVecs = [];
+    for (i = 0; i < V; i++) termVecs.push(new Float64Array(dd));
+    for (var cc = 0; cc < dd; cc++) {
+      var jj = top[cc], scale = Math.sqrt(Math.abs(values[jj]));
+      for (i = 0; i < V; i++) termVecs[i][cc] = vectors[i][jj] * scale;
+    }
+    return { vocab: vocab, termIndex: termIndex, dim: dd, termVecs: termVecs, idf: idf };
+  }
+  function embed(charToks, lsa) {
+    var v = new Float64Array(lsa.dim);
+    var tf = termFreq(charToks), k;
+    tf.forEach(function (f, tok) {
+      var gi = lsa.termIndex.get(tok);
+      if (gi == null) return;
+      var w = (lsa.idf.get(tok) || 0) * Math.log(1 + f);
+      if (w <= 0) return;
+      var tv = lsa.termVecs[gi];
+      for (k = 0; k < lsa.dim; k++) v[k] += w * tv[k];
+    });
+    var nrm = 0; for (k = 0; k < lsa.dim; k++) nrm += v[k] * v[k];
+    nrm = Math.sqrt(nrm);
+    if (nrm > 0) for (k = 0; k < lsa.dim; k++) v[k] /= nrm;
+    return v;
+  }
+  function rankSparse(query, ctx, mode) {
+    var q = tokenize(query), res = [];
+    var qv = mode === 'tfidf' ? tfidfVector(q, ctx.idx.idf) : null;
+    for (var i = 0; i < ctx.chunks.length; i++) {
+      var score;
+      if (mode === 'tfidf') score = cosine(qv, tfidfVector(ctx.chunkToks[i], ctx.idx.idf));
+      else score = bm25Score(q, ctx.chunkToks[i], ctx.idx);
+      res.push({ id: ctx.chunks[i].id, i: i, score: score });
+    }
+    res.sort(function (a, b) { return b.score - a.score || a.i - b.i; });
+    return res;
+  }
+  function rankDense(query, ctx) {
+    var qv = embed(charTokens(query), ctx.lsa), res = [];
+    for (var i = 0; i < ctx.chunks.length; i++)
+      res.push({ id: ctx.chunks[i].id, i: i, score: cosineDense(qv, ctx.chunkEmb[i]) });
+    res.sort(function (a, b) { return b.score - a.score || a.i - b.i; });
+    return res;
+  }
+  function rrf(rankedLists, k) {
+    k = (k == null) ? 60 : k;
+    var agg = new Map();
+    rankedLists.forEach(function (list) {
+      list.forEach(function (r, rank) {
+        var cur = agg.get(r.i) || { i: r.i, id: r.id, score: 0 };
+        cur.score += 1 / (k + rank + 1);
+        agg.set(r.i, cur);
+      });
+    });
+    var out = []; agg.forEach(function (x) { out.push(x); });
+    out.sort(function (a, b) { return b.score - a.score || a.i - b.i; });
+    return out;
+  }
+  function retrieve(query, ctx, method, topk) {
+    var ranked;
+    if (method === 'sparse') ranked = rankSparse(query, ctx, 'bm25');
+    else if (method === 'dense') ranked = rankDense(query, ctx);
+    else ranked = rrf([rankSparse(query, ctx, 'bm25'), rankDense(query, ctx)], 60);
+    return ranked.slice(0, topk);
+  }
+  function extractAnswer(query, text) {
+    var sents = splitSentences(text);
+    if (!sents.length) return { sentence: '', score: 0 };
+    var q = new Set(tokenize(query)), best = sents[0], bestScore = -1;
+    for (var i = 0; i < sents.length; i++) {
+      var st = tokenize(sents[i]), seen = new Set(st), overlap = 0;
+      q.forEach(function (t) { if (seen.has(t)) overlap++; });
+      var sc = overlap / Math.sqrt(st.length || 1);
+      if (sc > bestScore) { bestScore = sc; best = sents[i]; }
+    }
+    return { sentence: best, score: bestScore };
+  }
+  function readProbability(t) {
+    t = Math.max(0, Math.min(1, t));
+    var u = Math.pow(2 * t - 1, 2);
+    var primacy = 0.12 * (1 - t);
+    var pMid = 0.42, pEnd = 0.90;
+    var p = pMid + (pEnd - pMid) * u + primacy;
+    return Math.max(0.05, Math.min(0.99, p));
+  }
+    var LS = 'rag.', store = PK.store(LS), lsGet = store.get, lsSet = store.set, $ = document.querySelector.bind(document), $$ = PK.$$;
+  function el(tag, cls, txt) { return PK.el(tag, { class: cls || null, text: txt }); }
+  function highlightInto(node, text, terms) {
+    node.textContent = '';
+    var list = terms.filter(function (t) { return t && t.length >= 1; })
+                    .sort(function (a, b) { return b.length - a.length; });
+    var i = 0, lower = text.toLowerCase();
+    while (i < text.length) {
+      var matched = null;
+      for (var k = 0; k < list.length; k++) {
+        var t = list[k];
+        if (lower.startsWith(t, i)) { matched = t; break; }
+      }
+      if (matched) {
+        var m = el('mark', 'hl'); m.textContent = text.substr(i, matched.length);
+        node.appendChild(m); i += matched.length;
+      } else {
+        var last = node.lastChild;
+        if (last && last.nodeType === 3) last.nodeValue += text[i];
+        else node.appendChild(document.createTextNode(text[i]));
+        i++;
+      }
+    }
+  }
+  function highlightTerms(query) {
+    var toks = tokenize(query), out = [];
+    for (var i = 0; i < toks.length; i++) {
+      var t = toks[i];
+      if (t.length >= 2) out.push(t);
+    }
+    return Array.from(new Set(out));
+  }
+  var LSA = trainLSA(KB_SENTENCES.map(charTokens), { maxVocab: 160, window: 3, dim: 32 });
+  var state = {
+    size: lsGet('chunkSize', 110),
+    overlap: lsGet('overlap', 22),
+    method: lsGet('method', 'hybrid'),
+    topk: lsGet('topk', 3),
+    query: lsGet('lastQuery', '候鳥M2的保固期是多久？'),
+    litmPos: lsGet('litmPos', 50),
+    moreK: lsGet('moreK', 3)
+  };
+  var CTX = null;
+  function rebuildContext() {
+    var chunks = chunkText(KB_TEXT, state.size, state.overlap);
+    var chunkToks = chunks.map(function (c) { return tokenize(c.text); });
+    var idx = buildIndex(chunkToks);
+    var chunkEmb = chunks.map(function (c) { return embed(charTokens(c.text), LSA); });
+    CTX = { chunks: chunks, chunkToks: chunkToks, idx: idx, chunkEmb: chunkEmb, lsa: LSA };
+  }
+  function renderKB() {
+    var wrap = $('#kb-list'); if (!wrap) return;
+    wrap.textContent = '';
+    KB_SENTENCES.forEach(function (s, i) {
+      var row = el('li', 'kb-row');
+      var badge = el('span', 'kb-idx', 'S' + (i + 1));
+      var txt = el('span', 'kb-txt', s);
+      row.appendChild(badge); row.appendChild(txt);
+      wrap.appendChild(row);
+    });
+    var meta = $('#kb-meta');
+    if (meta) meta.textContent = '共 ' + KB_SENTENCES.length + ' 段、'
+      + Array.from(KB_TEXT).length + ' 個字元。語意模型詞彙表 '
+      + LSA.vocab.length + ' 詞、向量維度 ' + LSA.dim + '。';
+  }
+  function renderChunks() {
+    var wrap = $('#chunk-cards'); if (!wrap) return;
+    wrap.textContent = '';
+    var chunks = CTX.chunks;
+    chunks.forEach(function (c, i) {
+      var card = el('div', 'item');
+      card.style.animationDelay = Math.min(i * 45, 500) + 'ms';
+      card.append(el('small', null, '#' + c.id + ' · ' + c.start + '–' + c.end + ' · ' + Array.from(c.text).length + ' 字'), el('div', null, c.text));
+      wrap.appendChild(card);
+    });
+    var avg = chunks.reduce(function (a, c) { return a + Array.from(c.text).length; }, 0) / chunks.length;
+    PK.roll($('#stat-count'), chunks.length, { ms: 500 });
+    PK.roll($('#stat-avg'), avg, { ms: 500 });
+    PK.roll($('#stat-ovl'), state.overlap, { ms: 500 });
+    $('#stat-eff').textContent = Math.round(state.overlap / state.size * 100) + '%';
+  }
+  var PIPE_STEPS = ['切塊', '嵌入 / 建立索引', '檢索 top-k', '組上下文', '抽取答案'];
+  function renderPipelineSkeleton() {
+    var wrap = $('#pipeline'); if (!wrap) return;
+    wrap.textContent = '';
+    PIPE_STEPS.forEach(function (label, i) { wrap.appendChild(el('span', null, (i + 1) + ' ' + label)); });
+  }
+  var timers = [];
+  function lightPipeline(done) {
+    var steps = $$('#pipeline span'), gap = PK.reduced() ? 0 : 190;
+    timers.forEach(clearTimeout);
+    steps.forEach(function (s) { s.classList.remove('lit'); });
+    timers = steps.map(function (s, i) { return setTimeout(function () { s.classList.add('lit'); }, i * gap); });
+    timers.push(setTimeout(done, steps.length * gap));
+  }
+  var METHOD_LABEL = { sparse: 'BM25 稀疏', dense: '語意向量 (LSA)', hybrid: '混合 (RRF)' };
+  var METHOD_CLASS = { sparse: 'm-sparse', dense: 'm-dense', hybrid: 'm-hybrid' };
+  function runQuery() {
+    if (!CTX) rebuildContext();
+    var q = state.query.trim();
+    var out = $('#qa-results'), ans = $('#qa-answer'), ctxBox = $('#qa-context');
+    if (!q) {
+      if (out) out.textContent = '';
+      if (ans) ans.textContent = '請先輸入問題，或點選下方的範例問題。';
+      if (ctxBox) ctxBox.textContent = '';
+      return;
+    }
+    var results = retrieve(q, CTX, state.method, state.topk);
+    var maxScore = results.reduce(function (m, r) { return Math.max(m, r.score); }, 0) || 1;
+    var hterms = highlightTerms(q);
+    lightPipeline(function () {
+
+      out.textContent = '';
+      results.forEach(function (r, rank) {
+        var chunk = CTX.chunks[r.i];
+        var card = el('div', 'item ' + METHOD_CLASS[state.method]);
+        var score = el('span', null, '0.000');
+        var head = el('small', null, '#' + (rank + 1) + ' chunk ' + chunk.id + ' · ');
+        head.appendChild(score);
+        var bar = el('span', 'pk-meter');
+        bar.innerHTML = '<i style="--v:' + (PK.clamp(r.score / maxScore, 0, 1) * 0.96 + 0.04).toFixed(3) + '"></i>';
+        var body = el('div');
+        highlightInto(body, chunk.text, hterms);
+        card.append(head, bar, body);
+        out.appendChild(card);
+        PK.roll(score, r.score, { from: 0, ms: 520, fmt: function (x) { return x.toFixed(3); } });
+      });
+
+      if (ctxBox) {
+        ctxBox.textContent = '';
+        var ctxChars = 0;
+        results.forEach(function (r, rank) {
+          var chunk = CTX.chunks[r.i];
+          ctxChars += Array.from(chunk.text).length;
+          var line = el('p');
+          line.appendChild(el('b', null, '[' + (rank + 1) + '] '));
+          line.appendChild(el('span', 'ctx-piece', chunk.text));
+          ctxBox.appendChild(line);
+        });
+        var note = el('div', 'mini-note',
+          '此上下文共 ' + ctxChars + ' 字，將連同問題送入生成步驟。真實 RAG 在這步把這些 chunks 餵給 LLM；'
+          + '塞越多，token 成本越高，也越可能觸發「Lost in the Middle」與雜訊干擾。');
+        ctxBox.appendChild(note);
+      }
+
+      if (ans) {
+        ans.textContent = '';
+        var top = results[0];
+        if (!top || top.score <= 0) {
+          ans.appendChild(el('p', 'ans-text', '檢索不到夠相關的內容，因此抽取式步驟無法給出可靠答案。這正是重點：答案品質完全取決於檢索到什麼。'));
+        } else {
+          var picked = extractAnswer(q, CTX.chunks[top.i].text);
+          var p = el('p', 'ans-text');
+          highlightInto(p, picked.sentence, hterms);
+          ans.appendChild(p);
+          ans.appendChild(el('p', 'ans-src', '↑ 抽取自 chunk ' + CTX.chunks[top.i].id + '（' + METHOD_LABEL[state.method] + ' 檢索的第 1 名）'));
+        }
+      }
+    });
+  }
+  var LX = function (t) { return 44 + 340 * t; }, LY = function (p) { return 180 - 164 * p; };
+  function buildLITM() {
+    var h = '', d = '';
+    for (var y = 0; y <= 1; y += 0.25) h += '<path d="M44 ' + LY(y) + 'H384" stroke="var(--line)"/><text x="38" y="' + (LY(y) + 4) + '" text-anchor="end">' + y * 100 + '%</text>';
+    for (var i = 0; i <= 120; i++) d += (i ? 'L' : 'M') + LX(i / 120).toFixed(1) + ' ' + LY(readProbability(i / 120)).toFixed(1);
+    $('#litm-chart').innerHTML = h + '<path d="' + d + '" fill="none" stroke="var(--rose)" stroke-width="3"/><circle r="7" fill="var(--pk-accent)" stroke="var(--pk-bg)" stroke-width="2"/>'
+      + '<text x="44" y="200">開頭</text><text x="214" y="200" text-anchor="middle">中間</text><text x="384" y="200" text-anchor="end">結尾</text>';
+  }
+  function drawLITM() {
+    var c = $('#litm-chart circle'), t = state.litmPos / 100;
+    c.setAttribute('cx', LX(t)); c.setAttribute('cy', LY(readProbability(t)));
+  }
+  function updateLITMReadout() {
+    var prob = readProbability(state.litmPos / 100);
+    PK.roll($('#litm-prob'), prob * 100, { ms: 400, fmt: function (x) { return Math.round(x) + '%'; } });
+    var verdict = $('#litm-verdict');
+    if (verdict) {
+      var t = state.litmPos;
+      var msg;
+      if (t <= 20) msg = '放在最前面：模型最容易讀到（primacy）。這是安全區。';
+      else if (t >= 80) msg = '放在結尾：模型也讀得不錯（recency）。同樣是安全區。';
+      else if (t >= 40 && t <= 60) msg = '正中央：讀取機率掉到谷底——這就是「Lost in the Middle」。把最關鍵的證據塞在這裡最危險。';
+      else msg = '半中間地帶：機率開始下滑，離兩端越遠越容易被忽略。';
+      verdict.textContent = msg;
+    }
+    var slots = $$('#litm-slots .slot');
+    var answerIdx = Math.round(state.litmPos / 100 * (slots.length - 1));
+    slots.forEach(function (s, i) {
+      var on = i === answerIdx;
+      s.classList.toggle('is-answer', on);
+    });
+  }
+  function renderLITMSlots() {
+    for (var i = 0; i < 8; i++) $('#litm-slots').appendChild(el('div', 'slot', String(i + 1)));
+  }
+  var SPLIT_PASSAGE = '產品說明。候鳥M2的建議萃取溫度預設為92度。';
+  var SPLIT_QUERY = '萃取溫度預設是幾度？';
+  function renderSplitDemo(mode) {
+    var wrap = $('#split-cards'); if (!wrap) return;
+    var size = 18, overlap = mode === 'fixed' ? 10 : 0;
+    var chunks = chunkText(SPLIT_PASSAGE, size, overlap);
+    wrap.textContent = '';
+    var hasFull = false;
+    chunks.forEach(function (c) {
+      var hasKey = c.text.indexOf('萃取溫度') >= 0;
+      var hasVal = c.text.indexOf('92度') >= 0;
+      if (hasKey && hasVal) hasFull = true;
+      var card = el('div', 'item');
+      var body = el('div');
+      highlightInto(body, c.text, ['萃取溫度', '92度']);
+      card.appendChild(el('small', null, '#' + c.id));
+      card.appendChild(body);
+      var tags = el('div', 'split-tags');
+      tags.appendChild(el('span', 'tagbit ' + (hasKey ? 'on' : 'off'), (hasKey ? '✓' : '✕') + ' 關鍵詞「萃取溫度」'));
+      tags.appendChild(el('span', 'tagbit ' + (hasVal ? 'on' : 'off'), (hasVal ? '✓' : '✕') + ' 答案值「92度」'));
+      card.appendChild(tags);
+      wrap.appendChild(card);
+    });
+
+    var ctx = buildMiniCtx(chunks);
+    var top = retrieve(SPLIT_QUERY, ctx, 'sparse', 1)[0];
+    var picked = top ? extractAnswer(SPLIT_QUERY, chunks[top.i].text) : { sentence: '' };
+    var verdict = $('#split-verdict');
+    if (verdict) {
+      verdict.textContent = '';
+      var line1 = el('p', 'sv-line');
+      line1.appendChild(el('strong', null, hasFull ? '有完整答案的 chunk 存在' : '沒有任何 chunk 同時含關鍵詞與答案值'));
+      var line2 = el('p', 'sv-line', '對問題「' + SPLIT_QUERY + '」，稀疏檢索抓到 chunk '
+        + (top ? top.i : '—') + '，抽取出：「' + (picked.sentence || '（空）') + '」。');
+      var line3 = el('p', 'sv-note', hasFull
+        ? '加了重疊（overlap＝10）後，答案被縫回同一塊，抽取式就能回出「92度」。'
+        : '切太小又沒有重疊，答案被切在邊界兩側——檢索到含「萃取溫度」的塊，卻少了「92度」，答案救不回來。');
+      verdict.appendChild(line1); verdict.appendChild(line2); verdict.appendChild(line3);
+    }
+  }
+  function buildMiniCtx(chunks) {
+    var chunkToks = chunks.map(function (c) { return tokenize(c.text); });
+    return {
+      chunks: chunks, chunkToks: chunkToks, idx: buildIndex(chunkToks),
+      chunkEmb: chunks.map(function (c) { return embed(charTokens(c.text), LSA); }), lsa: LSA
+    };
+  }
+  var MOREK_QA = { q: '候鳥M2的保固期是多久？', answer: '24個月' };
+  function renderMoreK() {
+    if (!CTX) rebuildContext();
+    var k = state.moreK;
+    var ranked = rankSparse(MOREK_QA.q, CTX, 'bm25').slice(0, k);
+    var signal = 0;
+    ranked.forEach(function (r) { if (CTX.chunks[r.i].text.indexOf(MOREK_QA.answer) >= 0) signal++; });
+    var noise = k - signal;
+    var barSig = $('#morek-signal'), barNoise = $('#morek-noise');
+    if (barSig) barSig.style.setProperty('--v', signal / k);
+    if (barNoise) barNoise.style.setProperty('--v', noise / k);
+    var sigNum = $('#morek-signal-n'), noiseNum = $('#morek-noise-n');
+    if (sigNum) sigNum.textContent = String(signal);
+    if (noiseNum) noiseNum.textContent = String(noise);
+    var list = $('#morek-list');
+    if (list) {
+      list.textContent = '';
+      ranked.forEach(function (r, i) {
+        var isSig = CTX.chunks[r.i].text.indexOf(MOREK_QA.answer) >= 0;
+        var row = el('div', 'mk-row ' + (isSig ? 'sig' : 'noise'));
+        row.appendChild(el('span', null, '#' + (i + 1)));
+        row.appendChild(el('b', null, isSig ? '相關' : '雜訊'));
+        var snip = CTX.chunks[r.i].text;
+        row.appendChild(el('span', null, snip.length > 34 ? snip.slice(0, 34) + '…' : snip));
+        list.appendChild(row);
+      });
+    }
+    var verdict = $('#morek-verdict');
+    if (verdict) {
+      verdict.textContent = k <= 2
+        ? '目前 top-k 精準：檢索到的幾乎都是相關內容。'
+        : '把 top-k 拉大，雜訊 chunk 開始混入上下文——它們看起來相關卻不含答案，會稀釋訊號、甚至誤導生成（hard negatives）。';
+    }
+    var kEl = $('#morek-kval'); if (kEl) kEl.textContent = String(k);
+  }
+  function bindControls() {
+    var qi = $('#qa-input');
+    function mirror(id, v) { $(id).textContent = v; }
+    function recut() { mirror('#ctrl-size-val', state.size); mirror('#ctrl-overlap-val', state.overlap); rebuildContext(); renderChunks(); renderMoreK(); }
+    var ovl = PK.range('ctrl-overlap', function (v) { state.overlap = v; lsSet('overlap', v); recut(); });
+    function capOverlap() { ovl.el.max = Math.max(1, state.size - 1); ovl.set(state.overlap, true); }
+    PK.range('ctrl-size', function (v) {
+      state.size = v; state.overlap = Math.min(state.overlap, v - 1); lsSet('chunkSize', v); capOverlap(); recut();
+    }).set(state.size, true);
+    capOverlap(); mirror('#ctrl-size-val', state.size); mirror('#ctrl-overlap-val', state.overlap);
+    qi.value = state.query;
+    qi.addEventListener('input', function () { state.query = qi.value; lsSet('lastQuery', qi.value); });
+    qi.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); runQuery(); } });
+    $('#qa-run').addEventListener('click', runQuery);
+    PK.seg($('#qa-methods'), function (v) { state.method = v; lsSet('method', v); runQuery(); }).set(state.method, true);
+    PK.range('ctrl-topk', function (v) { state.topk = v; mirror('#ctrl-topk-val', v); lsSet('topk', v); runQuery(); }).set(state.topk, true);
+    mirror('#ctrl-topk-val', state.topk);
+    SAMPLE_QA.forEach(function (item) {
+      $('#qa-samples').appendChild(PK.el('button.pk-btn.is-ghost.is-small', { type: 'button', text: item.q, onclick: function () {
+        state.query = qi.value = item.q; lsSet('lastQuery', item.q); runQuery();
+      } }));
+    });
+    var litm = PK.range('ctrl-litm', function (v) { state.litmPos = v; lsSet('litmPos', v); drawLITM(); updateLITMReadout(); });
+    litm.set(state.litmPos, true);
+    $$('#litm-presets button').forEach(function (b) { b.addEventListener('click', function () { litm.set(+b.dataset.pos); }); });
+    PK.seg($('#split-toggle'), renderSplitDemo);
+    PK.range('ctrl-morek', function (v) { state.moreK = v; lsSet('moreK', v); renderMoreK(); }).set(state.moreK, true);
+    mirror('#morek-kval', state.moreK);
+  }
+  function init() {
+    rebuildContext();
+    renderKB();
+    renderChunks();
+    renderPipelineSkeleton();
+    renderLITMSlots();
+    buildLITM();
+    bindControls();
+    drawLITM(); updateLITMReadout();
+    renderSplitDemo('bad');
+    renderMoreK();
+    runQuery();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
+</script>
 </body>
 </html>

@@ -1,292 +1,167 @@
 <!DOCTYPE html>
-<html lang="zh-Hant">
+<html lang="zh-Hant" data-skin="lab">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>基因剪刀 CRISPR · 修一個字</title>
 <meta name="description" content="鐮刀型貧血只錯了一個 DNA 字母。用 CRISPR 當分子剪刀：讓 Cas9 認位、剪開、用模板把字補回來，看紅血球從鐮刀變回圓盤。再看不必剪斷的『鹼基編輯』——2025 年就是它救了 baby KJ。">
+<script src="../../../assets/kit/kit.js"></script>
 <style>
-  :root{
-    --bg:#08131c; --bg2:#0b1c2a; --card:#0e2233; --card2:#123049;
-    --line:#1e4863; --ink:#e9f6fb; --soft:#9fc2d4; --dim:#6c93a8;
-    --a:#57d1a8; --t:#f2a65a; --c:#5aa9f2; --g:#c98bf0;
-    --cas:#4bb3ff; --guide:#ffcf5a; --cut:#ff5a6e; --heal:#3ad07f;
-    --mono:"SFMono-Regular",ui-monospace,"Menlo","Consolas",monospace;
-    --r:16px; --shadow:0 24px 60px -30px rgba(0,0,0,.85);
-  }
-  *{box-sizing:border-box}
-  html{-webkit-text-size-adjust:100%}
-  body{margin:0;font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
-    color:var(--ink);line-height:1.65;overflow-x:hidden;
-    background:radial-gradient(1100px 640px at 76% -8%,#12374f 0%,rgba(18,55,79,0) 56%),
-      radial-gradient(820px 520px at 6% 108%,#0c2233 0%,rgba(12,34,51,0) 60%),var(--bg);
-    background-attachment:fixed}
-  body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;opacity:.5;
-    background-image:radial-gradient(rgba(120,190,220,.045) 1px,transparent 1px);background-size:5px 5px}
-  body>*{position:relative;z-index:1}
-  [data-anim]{opacity:0;transform:translateY(15px);animation:rise .7s cubic-bezier(.2,.75,.25,1) forwards;animation-delay:calc(var(--i,0)*90ms)}
-  @keyframes rise{to{opacity:1;transform:none}}
-  .home-link{position:fixed;top:16px;left:16px;z-index:30;font-size:.86rem;color:var(--soft);
-    text-decoration:none;background:rgba(14,34,51,.8);border:1px solid var(--line);padding:6px 12px;
-    border-radius:999px;backdrop-filter:blur(6px);transition:transform .2s,color .2s,box-shadow .2s}
-  .home-link:hover{transform:translateX(-3px);color:var(--cas);box-shadow:var(--shadow)}
-  .home-link:focus-visible{outline:2px solid var(--cas);outline-offset:2px}
-  .head{max-width:780px;margin:0 auto;padding:74px 22px 6px;text-align:center}
-  .eyebrow{margin:0 0 12px;letter-spacing:.32em;font-size:.66rem;font-weight:700;color:var(--a);
-    font-family:var(--mono);text-indent:.32em}
-  h1{margin:0;font-size:clamp(2.3rem,7vw,3.9rem);line-height:1.03;letter-spacing:.02em;
-    font-family:"Songti TC","Noto Serif TC",Georgia,serif;font-weight:800;
-    background:linear-gradient(180deg,#fff,#8fe3c6 76%,var(--a) 100%);
-    -webkit-background-clip:text;background-clip:text;color:transparent}
-  .head .sub{margin:16px auto 0;max-width:35em;color:var(--soft);font-size:1.02rem}
-  .wrap{max-width:780px;margin:0 auto;padding:20px 18px 40px}
+:root{ --pk-bg:#cbe5c8; --pk-ink:#12281a; --pk-accent:#8a1f5a; --blood:#b80f2a; --guide:#f5c400; --pk-good:#1c6238; --pk-hw:900; --pk-wide:1152px; --pk-h1:21.4vw; }
+h2{ word-break:keep-all; overflow-wrap:anywhere; }
+.bad{ color:var(--blood); } .good{ color:var(--pk-good); }
+.pk-hero{ padding:58px 0 30px; } .pk-hero h1{ line-height:1.1; margin-bottom:.16em; white-space:nowrap; }
+.pk-hero > .pk-wrap{ --pk-maxw:1152px; row-gap:26px; }
 
-  .stage{background:linear-gradient(180deg,var(--card),var(--bg2));border:1px solid var(--line);
-    border-radius:var(--r);padding:20px 16px;margin:16px 0;box-shadow:var(--shadow)}
-  .caseline{display:flex;align-items:center;gap:16px;flex-wrap:wrap;justify-content:center;margin-bottom:6px}
-  .rbc-wrap{text-align:center}
-  .rbc-wrap svg{width:104px;height:104px;display:block}
-  .rbc-wrap .rlbl{font-size:.72rem;color:var(--dim);margin-top:2px;transition:color .4s}
-  .rbc-wrap.fixed .rlbl{color:var(--heal)}
-  .rbc-sickle,.rbc-disc{transition:opacity .6s ease,transform .6s ease;transform-origin:50px 50px}
-  .rbc-disc{opacity:0;transform:scale(.55)}
-  .rbc-wrap.fixed .rbc-sickle{opacity:0;transform:scale(.55)}
-  .rbc-wrap.fixed .rbc-disc{opacity:1;transform:scale(1)}
-  .amino{font-family:var(--mono);text-align:center}
-  .amino .codon{font-size:1.4rem;font-weight:700;letter-spacing:.06em}
-  .amino .aa{font-size:.82rem;margin-top:2px}
-  .amino .bad{color:var(--cut)} .amino .good{color:var(--heal)}
+/* 病例：一個密碼子，一顆血球 */
+.case{ display:grid; grid-template-columns:1fr 1.15fr; align-items:end; gap:4px 18px; }
+.case p{ margin:0; line-height:1.5; }
+.codon{ grid-row:1; font:800 clamp(66px,9.4vw,128px)/1 var(--pk-mono); letter-spacing:-.04em; }
+.case svg{ grid-area:1/2; width:100%; max-height:320px; overflow:visible; }
+#aa{ font-size:clamp(20px,2.2vw,28px); font-weight:900; } #aa small{ display:block; white-space:nowrap; font-size:14.5px; font-weight:400; color:var(--pk-ink); }
+#aa{ grid-area:2/1; } #cell{ grid-area:2/2; text-align:center; align-self:start; }
+.case svg *{ fill:var(--blood); transform-origin:50px 50px; transition:opacity .6s,transform .6s; }
+.disc,[data-step="3"] .sickle{ opacity:0; transform:scale(.55); } [data-step="3"] .disc{ opacity:1; transform:none; }
+.disc circle + circle{ fill:color-mix(in oklab,var(--blood) 62%,#fff); }
 
-  .dna{margin:16px 0 6px;overflow-x:auto;padding-bottom:6px}
-  .strand{display:flex;gap:3px;justify-content:center;min-width:max-content;padding:0 6px}
-  .base{--bc:var(--dim);position:relative;width:26px;height:34px;border-radius:6px;display:flex;
-    align-items:center;justify-content:center;font-family:var(--mono);font-weight:700;font-size:1rem;
-    color:#06131c;background:var(--bc);transition:transform .3s,opacity .3s,background .3s,box-shadow .3s}
-  .base.A{--bc:var(--a)} .base.T{--bc:var(--t)} .base.C{--bc:var(--c)} .base.G{--bc:var(--g)}
-  .base.mut{box-shadow:0 0 0 2px var(--cut),0 0 16px var(--cut);animation:pulse 1.4s ease-in-out infinite}
-  @keyframes pulse{50%{box-shadow:0 0 0 3px var(--cut),0 0 22px var(--cut)}}
-  .base.pam{outline:2px solid var(--guide);outline-offset:1px}
-  .base.dim{opacity:.32}
-  .strand.cut .base.left{transform:translateX(-9px)} .strand.cut .base.right{transform:translateX(9px)}
-  .guideRow{display:flex;gap:3px;justify-content:center;min-width:max-content;padding:2px 6px 0;
-    opacity:0;transform:translateY(-6px);transition:opacity .4s,transform .4s}
-  .guideRow.show{opacity:1;transform:none}
-  .gbase{width:26px;height:26px;border-radius:6px;display:flex;align-items:center;justify-content:center;
-    font-family:var(--mono);font-weight:700;font-size:.82rem;color:#3a2600;background:var(--guide)}
-  .legend-dna{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:8px;font-size:.72rem;color:var(--soft)}
-  .legend-dna i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:middle}
+/* 十八個字母：十七個冷靜，一個錯 */
+.bench{ grid-column:1 / -1; }
+.dna{ position:relative; display:grid; grid-template-columns:repeat(18,1fr); gap:5px clamp(2px,.4vw,5px); font:800 clamp(15px,3.3vw,42px)/1 var(--pk-mono); }
+.dna span{ display:grid; place-items:center; height:clamp(40px,6.4vw,82px); background:var(--b); color:var(--f,var(--pk-ink)); transition:transform .3s,opacity .3s,background .3s; }
+.A{ --b:var(--pk-ink); --f:var(--pk-bg); } .T{ --b:color-mix(in oklab,var(--pk-ink) 66%,var(--pk-bg)); --f:#fff; }
+.C{ --b:color-mix(in oklab,var(--pk-ink) 24%,var(--pk-bg)); } .G{ --b:color-mix(in oklab,#fff 78%,var(--pk-bg)); }
+.mut{ --b:var(--blood); --f:#fff; } .fixed{ --b:var(--pk-good); }
+.dna :is(.mut,.fixed){ z-index:1; transform:scale(1.16); } .dna .mut{ animation:odd .8s ease-in-out infinite alternate; } @keyframes odd{ to{ transform:scale(1.28); } }
+.pam{ box-shadow:inset 0 0 0 clamp(3px,.5vw,6px) var(--guide); }
+.dna .rna{ grid-row:2; height:clamp(28px,4vw,50px); font-size:.8em; background:var(--guide); opacity:0; transform:translateY(-10px); }
+:is([data-step="1"],[data-step="2"]) .rna{ opacity:1; transform:none; }
+:is([data-step="1"],[data-step="2"]) .out{ opacity:.3; }
+[data-step="2"] .l{ transform:translateX(-1vw); } [data-step="2"] .r{ transform:translateX(1vw); } [data-step="2"] .mut{ animation:none; }
+.dna::after{ content:""; position:absolute; left:66.6%; top:-12px; bottom:-6px; border-left:4px dashed var(--blood); opacity:0; } [data-step="2"] .dna::after{ opacity:1; }
+.bench .pk-legend{ margin:10px 0 16px; } .bench i{ border-radius:0; background:var(--b); } .bench i.pam{ box-shadow:inset 0 0 0 3px var(--guide); }
+.bench .pk-out{ min-height:5.4em; margin:0; }
+#steps :disabled{ opacity:1; background:none; border-color:var(--pk-line); color:var(--pk-dim); }
 
-  .steps{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:14px}
-  .btn{font-family:inherit;font-size:.92rem;font-weight:700;cursor:pointer;color:var(--ink);
-    background:var(--card2);border:1px solid var(--line);padding:11px 18px;border-radius:999px;
-    transition:transform .16s,background .2s,box-shadow .2s,opacity .2s,border-color .2s}
-  .btn:hover:not(:disabled){transform:translateY(-2px);box-shadow:var(--shadow);border-color:var(--cas)}
-  .btn:focus-visible{outline:2px solid var(--cas);outline-offset:2px}
-  .btn.primary{background:linear-gradient(180deg,#6fd0ff,#2f8fd6);color:#04202f;border:none}
-  .btn.go{background:linear-gradient(180deg,#6ee3b0,#22a06b);color:#042318;border:none}
-  .btn:disabled{opacity:.38;cursor:default}
-  .status{margin:14px 2px 0;font-size:.96rem;color:var(--soft);min-height:1.6em;text-align:center}
-  .status b{color:var(--ink)}
-
-  .panel{background:linear-gradient(180deg,var(--card),var(--bg2));border:1px solid var(--line);
-    border-radius:var(--r);padding:16px 18px;margin:14px 0}
-  .panel h2{margin:0 0 8px;font-size:.82rem;letter-spacing:.06em;color:var(--dim);font-weight:700}
-  .panel p{margin:6px 0 0;font-size:.9rem;color:var(--soft)}
-  .panel b{color:var(--ink)}
-  .be-demo{display:flex;align-items:center;gap:10px;justify-content:center;margin-top:10px;font-family:var(--mono);flex-wrap:wrap}
-  .be-demo .cell{width:30px;height:38px;border-radius:6px;display:flex;align-items:center;justify-content:center;
-    font-weight:700;color:#06131c;background:var(--c);transition:background .5s,transform .3s}
-  .be-demo .cell.done{background:var(--a)}
-  .facts{display:grid;gap:10px}
-  .fact{background:linear-gradient(180deg,var(--card),var(--bg2));border:1px solid var(--line);
-    border-left:3px solid var(--a);border-radius:12px;padding:12px 15px;font-size:.88rem;color:var(--soft)}
-  .fact b{color:var(--ink)}
-  .foot{max-width:780px;margin:30px auto 26px;padding:0 18px;text-align:center}
-  .foot p{margin:0;font-size:.76rem;color:var(--dim)}
-  .live{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
-  @media (max-width:560px){.head{padding-top:62px}.base{width:22px;height:30px;font-size:.9rem}.gbase{width:22px;height:22px}}
-  @media (prefers-reduced-motion:reduce){[data-anim]{animation:none;opacity:1;transform:none}
-    .base,.guideRow,.be-demo .cell,.rbc-sickle,.rbc-disc{transition:none}.base.mut{animation:none}}
+#be{ --pk-bg:#8a1f5a; --pk-ink:#fdeef4; --pk-accent:#f5c400; padding-block:clamp(56px,11vh,110px); }
+.duo{ display:grid; gap:34px clamp(28px,5vw,80px); }
+.edit{ display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:14px 18px; font-weight:700; }
+.edit b{ display:grid; place-items:center; aspect-ratio:4/5; font:800 clamp(88px,13vw,180px)/1 var(--pk-mono); border:4px solid var(--pk-ink); transition:background .5s,color .5s; }
+#be1{ background:var(--blood); } .is-done b,.is-done #be1{ background:var(--pk-ink); color:var(--pk-bg); }
+.edit p{ grid-column:1 / -1; margin:0; } #beMsg{ min-height:1.9em; }
+@media (min-width:860px){
+  :root{ --pk-h1:min(11.6vw,160px); }
+  .pk-hero.is-split > .pk-wrap{ grid-template-columns:minmax(0,1.3fr) minmax(0,1fr); } .case svg{ width:118%; }
+  .act{ display:grid; grid-template-columns:auto minmax(0,1fr); gap:0 36px; align-items:start; }
+  .duo{ grid-template-columns:1fr 1fr; align-items:center; }
+}
+@media (max-width:859.9px){
+  .pk-hero > .pk-wrap > .bench{ display:flex; flex-direction:column; margin-top:18px; } .bench .pk-legend{ order:1; } .pk-hero .pk-lede{ margin-bottom:.5em; }
+  .case svg{ max-height:112px; } .act{ margin-top:14px; } .act .pk-row{ margin-bottom:10px; } .act .pk-btn{ padding:11px 13px; }
+}
 </style>
 </head>
 <body>
-<a class="home-link" href="../../../index.html">← 回首頁</a>
+<a class="pk-home" href="../../../index.html">← 回首頁</a>
 
-<header class="head">
-  <p class="eyebrow" data-anim style="--i:0">CRISPR · GENE EDITING</p>
-  <h1 data-anim style="--i:1">基因剪刀</h1>
-  <p class="sub" data-anim style="--i:2">鐮刀型貧血，只錯了一個 DNA 字母。<br>用 CRISPR 當分子剪刀，把它修回來——看紅血球從鐮刀變回圓盤。</p>
+<header class="pk-hero is-split" id="lab" data-step="0">
+  <div class="pk-wrap">
+    <div>
+      <p class="pk-kicker">CRISPR · Gene editing</p>
+      <h1>基因剪刀</h1>
+      <p class="pk-lede">鐮刀型貧血，只錯了一個 DNA 字母。<br>用 CRISPR 當分子剪刀，把它修回來——看紅血球從鐮刀變回圓盤。</p>
+    </div>
+    <div class="case">
+      <svg viewBox="18 10 66 76" role="img" aria-label="紅血球形狀">
+        <path class="sickle" d="M50 12 C74 16 86 40 78 60 C71 78 44 92 30 78 C44 78 60 66 60 50 C60 34 42 24 30 24 C38 16 44 12 50 12 Z"/>
+        <g class="disc"><circle cx="50" cy="50" r="32"/><circle cx="50" cy="50" r="15"/></g>
+      </svg>
+      <p id="cell">鐮刀狀紅血球</p>
+      <p class="codon">G<span id="mid"></span>G</p>
+      <p id="aa"><span></span><small>HBB 基因・第 6 個密碼子</small></p>
+    </div>
+    <div class="bench">
+      <div class="dna" id="dna" aria-hidden="true"></div>
+      <p class="pk-legend" aria-hidden="true">
+        <span><i class="A"></i>A</span><span><i class="T"></i>T</span><span><i class="C"></i>C</span><span><i class="G"></i>G</span>
+        <span><i class="pam"></i>PAM（Cas9 的門牌）</span><span><i class="mut"></i>致病的錯字</span>
+      </p>
+      <div class="act">
+        <div class="pk-row" id="steps">
+          <button class="pk-btn" type="button">① Cas9 認位（找 PAM）</button>
+          <button class="pk-btn" type="button">② 剪！</button>
+          <button class="pk-btn" type="button">③ 用模板修復</button>
+          <button class="pk-btn is-ghost" type="button">↺ 重來</button>
+        </div>
+        <p class="pk-out" id="status" aria-live="polite">病人的第 6 個密碼子是 <b>GTG</b>（纈胺酸），正常應是 <b>GAG</b>（麩胺酸）——一個字母之差，紅血球就被折成鐮刀。</p>
+      </div>
+    </div>
+  </div>
 </header>
 
-<main class="wrap">
-  <section class="stage" data-anim style="--i:3">
-    <div class="caseline">
-      <div class="rbc-wrap" id="rbcWrap">
-        <svg viewBox="0 0 100 100" role="img" aria-label="紅血球形狀">
-          <path class="rbc-sickle" d="M50 12 C74 16 86 40 78 60 C71 78 44 92 30 78 C44 78 60 66 60 50 C60 34 42 24 30 24 C38 16 44 12 50 12 Z" fill="#e63950"/>
-          <path class="rbc-disc" d="M50 22 C66 22 80 34 80 50 C80 66 66 78 50 78 C34 78 20 66 20 50 C20 34 34 22 50 22 Z M50 36 C58 36 65 42 65 50 C65 58 58 64 50 64 C42 64 35 58 35 50 C35 42 42 36 50 36 Z" fill="#e63950" fill-rule="evenodd"/>
-        </svg>
-        <div class="rlbl" id="rbcLbl">鐮刀狀紅血球</div>
-      </div>
-      <div class="amino">
-        <div class="codon" id="codon"><span class="good">G</span><span class="bad" id="midBase">T</span><span class="good">G</span></div>
-        <div class="aa" id="aa"><span class="bad">纈胺酸 Val</span></div>
-        <div style="font-size:.7rem;color:var(--dim);margin-top:3px">HBB 基因・第 6 個密碼子</div>
-      </div>
+<main>
+<section class="pk-theme" id="be">
+  <div class="pk-wrap is-wide duo">
+    <div class="rv">
+      <h2>不必剪斷：鹼基編輯（CRISPR 2.0）</h2>
+      <p>剪斷雙股風險較高。新一代<b>鹼基編輯器</b>像一支鉛筆，不切開 DNA，直接把<b>單一字母</b>改掉（A↔G、C↔T 這類）。2025 年，費城兒童醫院就用它替出生僅幾個月、患極罕見 CPS1 代謝病的 <b>baby KJ</b> 改寫了他獨有的致命錯字——史上第一個「為單一個人量身訂做」的基因療法。</p>
     </div>
+    <div class="edit" id="edit">
+      <p>致病錯字</p>
+      <b id="be1">C</b>
+      <button class="pk-btn" id="beBtn" type="button">鹼基編輯</button>
+      <b>T</b>
+      <p id="beMsg" aria-live="polite"></p>
+    </div>
+  </div>
+</section>
 
-    <div class="dna" aria-hidden="true">
-      <div class="strand" id="strand"></div>
-      <div class="guideRow" id="guideRow"></div>
-    </div>
-    <div class="legend-dna" aria-hidden="true">
-      <span><i style="background:var(--a)"></i>A</span><span><i style="background:var(--t)"></i>T</span>
-      <span><i style="background:var(--c)"></i>C</span><span><i style="background:var(--g)"></i>G</span>
-      <span><i style="outline:2px solid var(--guide);background:transparent"></i>PAM（Cas9 的門牌）</span>
-      <span><i style="background:var(--cut)"></i>致病的錯字</span>
-    </div>
-
-    <div class="steps">
-      <button class="btn primary" id="btnAim" type="button">① Cas9 認位（找 PAM）</button>
-      <button class="btn" id="btnCut" type="button" disabled>② 剪！</button>
-      <button class="btn go" id="btnFix" type="button" disabled>③ 用模板修復</button>
-      <button class="btn" id="btnReset" type="button">↺ 重來</button>
-    </div>
-    <p class="status" id="status" aria-live="polite">病人的第 6 個密碼子是 <b>GTG</b>（纈胺酸），正常應是 <b>GAG</b>（麩胺酸）——一個字母之差，紅血球就被折成鐮刀。</p>
-  </section>
-
-  <section class="panel" data-anim style="--i:4">
-    <h2>不必剪斷：鹼基編輯（CRISPR 2.0）</h2>
-    <p>剪斷雙股風險較高。新一代<b>鹼基編輯器</b>像一支鉛筆，不切開 DNA，直接把<b>單一字母</b>改掉（A↔G、C↔T 這類）。2025 年，費城兒童醫院就用它替出生僅幾個月、患極罕見 CPS1 代謝病的 <b>baby KJ</b> 改寫了他獨有的致命錯字——史上第一個「為單一個人量身訂做」的基因療法。</p>
-    <div class="be-demo" aria-hidden="true">
-      <span>致病錯字</span>
-      <span class="cell" id="beCell">C</span>
-      <button class="btn" id="beBtn" type="button" style="padding:8px 14px">✏️ 鹼基編輯</button>
-      <span class="cell" id="beCell2">T</span>
-      <span id="beMsg" style="font-size:.82rem;color:var(--soft)"></span>
-    </div>
-  </section>
-
-  <section class="facts" data-anim style="--i:5">
-    <div class="fact"><b>CRISPR 本來是細菌的免疫系統。</b> 細菌把病毒的 DNA 片段存起來當「通緝令」，下次入侵就用 Cas9 照著剪。2020 年，Doudna 與 Charpentier 因把它變成可程式化的編輯工具拿下諾貝爾化學獎。</div>
-    <div class="fact"><b>2023：第一個 CRISPR 療法上市。</b> Casgevy 獲美國 FDA 核准治療鐮刀型貧血與地中海貧血。它的巧思是不直接改壞掉的字，而是關掉 BCL11A、<b>重新開啟胎兒血紅素</b>——胎兒版本天生不會鐮刀化。</div>
-  </section>
+<section class="pk-wrap is-wide pk-beat duo">
+  <div class="rv"><h2>CRISPR 本來是細菌的免疫系統。</h2><p>細菌把病毒的 DNA 片段存起來當「通緝令」，下次入侵就用 Cas9 照著剪。2020 年，Doudna 與 Charpentier 因把它變成可程式化的編輯工具拿下諾貝爾化學獎。</p></div>
+  <div class="rv"><h2>2023：第一個 CRISPR 療法上市。</h2><p>Casgevy 獲美國 FDA 核准治療鐮刀型貧血與地中海貧血。它的巧思是不直接改壞掉的字，而是關掉 BCL11A、<b>重新開啟胎兒血紅素</b>——胎兒版本天生不會鐮刀化。</p></div>
+</section>
 </main>
 
-<div class="live" id="live" aria-live="polite"></div>
-
-<footer class="foot">
-  <p>資料來源：Nobel Prize 2020、FDA（Casgevy 2023）、NEJM／CHOP（baby KJ, 2025）</p>
-</footer>
+<footer class="pk-foot">資料來源：Nobel Prize 2020、FDA（Casgevy 2023）、NEJM／CHOP（baby KJ, 2025）</footer>
 
 <script>
-(function(){
-  'use strict';
-  var LS='crispr.';
-  var INIT='ACTCCTGTGGAGAAGGGA';
-  var SEQ=INIT.split('');
-  var MUT=7;             // 錯字（應為 A，現為 T）
-  var PAM=[15,16];       // NGG 的 GG（教學示意）
-  var PROTO=[3,12];      // protospacer 顯示範圍（示意）
-  var state={step:0};
-  try{ localStorage.getItem(LS+'cured'); }catch(e){}
+'use strict';
+const LS = 'crispr.', store = PK.store(LS), $ = PK.$, el = PK.el;
+/* HBB 第 6 密碼子附近的教學簡化版：第 7 格應為 A、現為 T；PAM 是 NGG 的 GG；PROTO 是嚮導 RNA 蓋住的範圍 */
+const SEQ = [...'ACTCCTGTGGAGAAGGGA'], MUT = 7, PAM = [15, 16], PROTO = [3, 12], CUT = 12;
+const RNA = { A: 'U', T: 'A', C: 'G', G: 'C' };                 // 配對；RNA 用 U 取代 T
+const SAY = [$('status').innerHTML,
+  'Cas9 靠 <b>嚮導 RNA</b> 認出這串字母、停在 <b>PAM</b>（門牌）旁。黃色那排就是配好對的嚮導 RNA（RNA 用 U 取代 T）。',
+  '喀嚓——Cas9 把雙股 DNA <b class="bad">剪斷</b>了。接下來細胞會啟動修復；只要給它一段<b>正確的模板</b>，就能照著補回來。',
+  '✓ 修好了！第 6 個密碼子回到 <b>GAG（麩胺酸）</b>，紅血球從鐮刀變回<b class="good">圓盤</b>。一個字母，就是疾病與健康的差別。'];
 
-  var strand=document.getElementById('strand');
-  var guideRow=document.getElementById('guideRow');
-  var comp={A:'T',T:'A',C:'G',G:'C'};
-  function buildStrand(){
-    strand.innerHTML='';
-    SEQ.forEach(function(b,i){
-      var d=document.createElement('div'); d.className='base '+b; d.textContent=b;
-      if(i===MUT) d.classList.add('mut');
-      if(i===PAM[0]||i===PAM[1]) d.classList.add('pam');
-      d.dataset.i=i; strand.appendChild(d);
-    });
-  }
-  function buildGuide(){
-    guideRow.innerHTML='';
-    for(var i=PROTO[0];i<=PROTO[1];i++){
-      var g=document.createElement('div'); g.className='gbase';
-      var base=comp[SEQ[i]]; g.textContent=(base==='T')?'U':base;
-      guideRow.appendChild(g);
-    }
-  }
-  buildStrand();
+const inside = i => i >= PROTO[0] && i <= PROTO[1];
+$('dna').append(
+  ...SEQ.map((b, i) => el(`span.${b}.${i < CUT ? 'l' : 'r'}${inside(i) ? '' : '.out'}${PAM.includes(i) ? '.pam' : ''}`, null, b)),
+  ...SEQ.map((b, i) => inside(i) && el('span.rna', { style: `grid-column:${i + 1}` }, RNA[b])).filter(Boolean));
 
-  var btnAim=document.getElementById('btnAim'), btnCut=document.getElementById('btnCut'),
-      btnFix=document.getElementById('btnFix'), btnReset=document.getElementById('btnReset');
-  var statusEl=document.getElementById('status'), live=document.getElementById('live');
-  var rbcWrap=document.getElementById('rbcWrap'), rbcLbl=document.getElementById('rbcLbl');
+/* 0 病人 → 1 認位 → 2 剪斷 → 3 修好；畫面全部由 data-step 決定 */
+const steps = PK.$$('#steps button'), odd = $('dna').children[MUT];
+function go(n) {
+  const ok = n === 3, tone = ok ? 'good' : 'bad';
+  $('lab').dataset.step = n;
+  odd.textContent = $('mid').textContent = ok ? 'A' : 'T';
+  odd.className = ok ? 'A l fixed' : 'T l mut';
+  $('mid').className = $('aa').className = tone;
+  $('aa').firstChild.textContent = ok ? '麩胺酸 Glu' : '纈胺酸 Val';
+  $('cell').textContent = ok ? '健康的圓盤紅血球 ✓' : '鐮刀狀紅血球';
+  $('status').innerHTML = SAY[n];
+  steps.forEach((b, i) => { b.disabled = i < 3 && i !== n; });
+  if (ok) store.set('cured', 1);
+}
+steps.forEach((b, i) => { b.onclick = () => { const n = (i + 1) % 4; go(n); steps[n].focus({ preventScroll: true }); }; });
+go(0);
 
-  function say(msg){ statusEl.innerHTML=msg; live.textContent=statusEl.textContent; }
-
-  btnAim.addEventListener('click', function(){
-    if(state.step!==0) return;
-    state.step=1;
-    Array.prototype.forEach.call(strand.children,function(d){
-      var i=+d.dataset.i; if(i<PROTO[0]||i>PROTO[1]) d.classList.add('dim');
-    });
-    buildGuide(); guideRow.classList.add('show');
-    btnAim.disabled=true; btnCut.disabled=false;
-    say('Cas9 靠 <b>嚮導 RNA</b> 認出這串字母、停在 <b>PAM</b>（門牌）旁。黃色那排就是配好對的嚮導 RNA（RNA 用 U 取代 T）。');
-  });
-
-  btnCut.addEventListener('click', function(){
-    if(state.step!==1) return;
-    state.step=2;
-    var cutAt=12;
-    Array.prototype.forEach.call(strand.children,function(d){
-      var i=+d.dataset.i; d.classList.add(i<cutAt?'left':'right');
-    });
-    strand.classList.add('cut');
-    btnCut.disabled=true; btnFix.disabled=false;
-    say('喀嚓——Cas9 把雙股 DNA <b style="color:var(--cut)">剪斷</b>了。接下來細胞會啟動修復；只要給它一段<b>正確的模板</b>，就能照著補回來。');
-  });
-
-  btnFix.addEventListener('click', function(){
-    if(state.step!==2) return;
-    state.step=3;
-    SEQ[MUT]='A';
-    var midCell=strand.children[MUT];
-    midCell.classList.remove('T','mut'); midCell.classList.add('A'); midCell.textContent='A';
-    strand.classList.remove('cut');
-    Array.prototype.forEach.call(strand.children,function(d){ d.classList.remove('left','right','dim'); });
-    guideRow.classList.remove('show');
-    document.getElementById('midBase').textContent='A';
-    document.getElementById('midBase').className='good';
-    document.getElementById('aa').innerHTML='<span class="good">麩胺酸 Glu</span>';
-    rbcWrap.classList.add('fixed');
-    rbcLbl.textContent='健康的圓盤紅血球 ✓';
-    btnFix.disabled=true;
-    try{ localStorage.setItem(LS+'cured','1'); }catch(e){}
-    say('✓ 修好了！第 6 個密碼子回到 <b>GAG（麩胺酸）</b>，紅血球從鐮刀變回<b style="color:var(--heal)">圓盤</b>。一個字母，就是疾病與健康的差別。');
-  });
-
-  btnReset.addEventListener('click', function(){
-    SEQ=INIT.split('');
-    state.step=0;
-    buildStrand(); guideRow.classList.remove('show'); guideRow.innerHTML='';
-    strand.classList.remove('cut');
-    rbcWrap.classList.remove('fixed');
-    rbcLbl.textContent='鐮刀狀紅血球';
-    document.getElementById('midBase').textContent='T'; document.getElementById('midBase').className='bad';
-    document.getElementById('aa').innerHTML='<span class="bad">纈胺酸 Val</span>';
-    btnAim.disabled=false; btnCut.disabled=true; btnFix.disabled=true;
-    say('病人的第 6 個密碼子是 <b>GTG</b>（纈胺酸），正常應是 <b>GAG</b>（麩胺酸）——一個字母之差，紅血球就被折成鐮刀。');
-  });
-
-  // 鹼基編輯 mini demo
-  var beBtn=document.getElementById('beBtn'), beCell=document.getElementById('beCell'),
-      beCell2=document.getElementById('beCell2'), beMsg=document.getElementById('beMsg');
-  var beDone=false;
-  beBtn.addEventListener('click', function(){
-    beDone=!beDone;
-    if(beDone){ beCell.classList.add('done'); beCell.textContent='T'; beCell2.classList.add('done');
-      beMsg.textContent='不剪斷，一個字母就地改好。'; beBtn.textContent='↺ 復原';
-    } else { beCell.classList.remove('done'); beCell.textContent='C'; beCell2.classList.remove('done');
-      beMsg.textContent=''; beBtn.textContent='✏️ 鹼基編輯'; }
-  });
-})();
+$('beBtn').onclick = () => {
+  const done = $('edit').classList.toggle('is-done');
+  $('be1').textContent = done ? 'T' : 'C';
+  $('beBtn').textContent = done ? '↺ 復原' : '鹼基編輯';
+  $('beMsg').textContent = done ? '不剪斷，一個字母就地改好。' : '';
+};
 </script>
 </body>
 </html>

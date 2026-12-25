@@ -1,90 +1,117 @@
 <!DOCTYPE html>
-<html lang="zh-Hant">
+<html lang="zh-Hant-TW" data-skin="toy">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>草莓的 R · 為什麼 AI 數不出 strawberry 有幾個 r</title>
 <meta name="description" content="在瀏覽器裡當場訓練一個真的 BPE tokenizer，親眼看見文字被切成 token，理解為什麼語言模型數不出草莓有幾個 r。">
-<link rel="stylesheet" href="style.css">
+<script src="../../../assets/kit/kit.js" data-use="range seg"></script>
+<style>
+:root{ --pk-bg:#ff8296; --pk-ink:#2e0710; --pk-accent:#0e4520; --pk-h1:clamp(42px,7.4vw,104px); --pk-wide:1060px; }
+.pk-hero h1{ line-height:1.15; }
+.r-accent{ font-size:2.2em; line-height:.6; color:var(--pk-accent); }
+.hero-demo{ rotate:1.6deg; margin:0; }
+.hd-row{ margin-bottom:18px; } .hd-label{ display:block; font-weight:700; margin-bottom:6px; }
+.hd-letters,.hd-tokens,.cc-letters,.cc-tokens{ display:flex; flex-wrap:wrap; gap:4px; }
+.ltr{ display:grid; place-items:center; min-width:1.35em; padding:3px 1px; font:700 clamp(17px,1.9vw,24px)/1.4 var(--pk-mono); border:2px solid var(--pk-ink); border-radius:8px; background:#fff; }
+.ltr.isr{ background:var(--pk-accent); color:#fff; }
+main .pk-panel{ margin:56px 0 0; }
+.sec-num{ font:900 56px/1 var(--pk-head); color:var(--pk-accent); }
+h2{ margin-top:8px; }
+textarea,#rWord{ display:block; width:100%; font:400 18px/1.6 var(--pk-mono); background:#fff; border:2px solid var(--pk-ink); border-radius:12px; padding:10px 14px; }
+.ctrl-label{ display:block; font-weight:700; margin:16px 0 6px; }
+.custom-corpus{ margin-top:10px; }
+#corpusPicker button[aria-checked=true]{ background:var(--pk-ink); color:var(--pk-bg); }
+.train-progress{ flex:1; min-width:140px; height:10px; border-radius:9px; background:var(--pk-line); overflow:hidden; }
+.train-progress span{ display:block; height:100%; background:var(--pk-accent); transform:scaleX(0); transform-origin:0 50%; }
+.merge-log{ height:250px; overflow:auto; margin:8px 0 0; padding:0; list-style:none; font:15px/1.6 var(--pk-mono); border-block:2px solid var(--pk-ink); }
+.merge-log li{ display:flex; gap:12px; align-items:center; padding:6px 0; border-bottom:1px solid var(--pk-line); }
+.ml-pair{ flex:1; display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+.ml-tok,.ml-res{ padding:1px 8px; border:1.5px solid var(--pk-ink); border-radius:6px; white-space:pre; background:#fff; }
+.ml-res{ background:var(--pk-accent); color:#fff; }
+.mlh-legend{ float:right; font-size:14px; }
+.chip-dot{ display:inline-block; width:12px; height:12px; border:1.5px solid var(--pk-ink); border-radius:4px; margin:0 5px 0 12px; background:#fff; } .chip-dot.merged{ background:var(--pk-accent); }
+.token-out{ display:flex; flex-wrap:wrap; gap:6px; align-content:flex-start; min-height:62px; margin-top:12px; }
+.tok{ display:inline-flex; flex-direction:column; align-items:center; padding:5px 10px; border:2px solid var(--pk-ink); border-radius:10px; background:hsl(var(--h) 70% 82%); color:#1d0a0f; font:700 17px/1.4 var(--pk-mono); white-space:pre; }
+.tok.is-space{ background:repeating-linear-gradient(45deg,hsl(var(--h) 50% 74%) 0 4px,hsl(var(--h) 50% 84%) 4px 8px); }
+.tid{ font-size:13px; font-weight:400; }
+.token-out.mini{ min-height:0; gap:4px; } .token-out.mini .tok{ padding:2px 6px; font-size:14px; } .token-out.mini .tid{ display:none; }
+.seg-stats{ display:flex; flex-wrap:wrap; gap:6px 24px; margin-top:10px; }
+.count-grid,.lc-grid{ display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr)); gap:24px; margin-top:20px; }
+.count-grid > div,.lc-grid > div{ border-top:3px solid var(--pk-ink); padding-top:12px; min-width:0; }
+.cc-head,.lc-cap{ font-weight:700; margin-bottom:8px; }
+.cc-big{ font:900 48px/1 var(--pk-head); }
+.lang-compare{ margin-top:36px; }
+.specimen-grid{ display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:18px; margin:1.4em 0; }
+.specimen{ border-top:3px solid var(--pk-ink); padding-top:10px; min-width:0; font-size:15px; }
+.spec-token{ display:inline-block; max-width:100%; overflow-wrap:anywhere; white-space:pre-wrap; font:700 17px var(--pk-mono); background:var(--pk-ink); color:var(--pk-bg); padding:2px 10px; border-radius:8px; margin-bottom:8px; }
+.honesty{ margin-top:2em; }
+.src-list{ padding-left:1.1em; }
+</style>
 </head>
 <body>
 
-<a class="backlink" href="../../../index.html" aria-label="回到每日小專案首頁">
-  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-  <span>回首頁</span>
-</a>
+<a class="pk-home" href="../../../index.html">← 回首頁</a>
 
-<div class="bg-decor" aria-hidden="true">
-  <span class="glow glow-a"></span>
-  <span class="glow glow-b"></span>
-  <span class="grid"></span>
-</div>
-
-<header class="hero">
-  <p class="eyebrow reveal" style="--i:0">學習新知 · Tokenizer 遊樂場</p>
-  <h1 class="reveal" style="--i:1">為什麼 AI<br>數不出草莓有幾個 <span class="r-accent">r</span></h1>
-  <p class="lede reveal" style="--i:2">
-    你問 ChatGPT「strawberry 有幾個 r」，它常常答錯。不是它笨——是它<strong>根本看不到字母</strong>。
-    語言模型讀到的不是一個個 char，而是被切好的 <em>token</em>。這頁讓你<strong>當場訓練一個真的 BPE tokenizer</strong>，
-    親眼看文字怎麼被切、又為什麼因此數不出那三個 r。
-  </p>
-
-  <div class="hero-demo reveal" style="--i:3" aria-hidden="true">
-    <div class="hd-row">
-      <span class="hd-label">你看到的</span>
-      <span class="hd-letters" id="heroLetters"></span>
+<header class="pk-hero is-split">
+  <div class="pk-wrap">
+    <div>
+      <p class="pk-kicker">學習新知 · Tokenizer 遊樂場</p>
+      <h1>為什麼 AI<br>數不出草莓<br>有幾個 <span class="r-accent">r</span></h1>
+      <p class="pk-lede">
+        你問 ChatGPT「strawberry 有幾個 r」，它常常答錯。不是它笨——是它<strong>根本看不到字母</strong>。
+        語言模型讀到的不是一個個 char，而是被切好的 <em>token</em>。這頁讓你<strong>當場訓練一個真的 BPE tokenizer</strong>，
+        親眼看文字怎麼被切、又為什麼因此數不出那三個 r。
+      </p>
     </div>
-    <div class="hd-row">
-      <span class="hd-label">模型看到的</span>
-      <span class="hd-tokens" id="heroTokens"></span>
+    <div class="pk-panel hero-demo" aria-hidden="true">
+      <div class="hd-row"><span class="hd-label">你看到的</span><span class="hd-letters" id="heroLetters"></span></div>
+      <div class="hd-row"><span class="hd-label">模型看到的</span><span class="hd-tokens" id="heroTokens"></span></div>
     </div>
   </div>
 </header>
 
-<main>
+<main class="pk-wrap is-wide">
 
   <!-- ===================== 訓練區 ===================== -->
-  <section class="panel reveal" id="train" aria-labelledby="train-h" style="--i:0">
-    <div class="sec-head">
-      <span class="sec-num">01</span>
-      <div>
+  <section class="pk-panel rv" id="train" aria-labelledby="train-h">
+    <span class="sec-num" aria-hidden="true">01</span>
         <h2 id="train-h">當場訓練一個 BPE</h2>
-        <p class="sec-sub">BPE（byte-pair encoding）的規則簡單到不可思議：<strong>找出最常相鄰的一對，把它們黏成一個新單位，重複 N 次。</strong>選一份語料，按下訓練，看合併一步步發生。</p>
-      </div>
-    </div>
+        <p>BPE（byte-pair encoding）的規則簡單到不可思議：<strong>找出最常相鄰的一對，把它們黏成一個新單位，重複 N 次。</strong>選一份語料，按下訓練，看合併一步步發生。</p>
 
-    <div class="controls">
+
+    <div class="pk-row">
       <div class="ctrl-block">
         <label class="ctrl-label" id="corpus-label">選擇語料</label>
-        <div class="segmented" role="radiogroup" aria-labelledby="corpus-label" id="corpusPicker"></div>
+        <div class="pk-seg" role="radiogroup" aria-labelledby="corpus-label" id="corpusPicker"></div>
         <details class="custom-corpus">
           <summary>或貼上你自己的文字</summary>
           <textarea id="customCorpus" rows="4" placeholder="貼上任何文字（中英文、emoji 都可）。上萬字也跑得動。" aria-label="自訂訓練語料"></textarea>
-          <p class="hint" id="corpusMeta">—</p>
+          <p class="pk-note" id="corpusMeta">—</p>
         </details>
       </div>
 
       <div class="ctrl-block">
-        <label class="ctrl-label" for="mergeSlider">合併次數（＝詞表大小）：<span class="ctrl-val" id="mergeVal">90</span> 次</label>
-        <input type="range" id="mergeSlider" min="0" max="300" step="5" value="90" aria-describedby="mergeHint">
-        <p class="hint" id="mergeHint">越多次合併，token 越長、數量越少。真實的 GPT 詞表是這裡的好幾千倍。</p>
+        <label class="pk-range">合併次數（＝詞表大小）<output id="mergeVal">90 次</output>
+          <input type="range" id="mergeSlider" min="0" max="300" step="5" value="90" aria-describedby="mergeHint"></label>
+        <p class="pk-note" id="mergeHint">越多次合併，token 越長、數量越少。真實的 GPT 詞表是這裡的好幾千倍。</p>
       </div>
 
-      <div class="ctrl-actions">
-        <button class="btn btn-primary" id="trainBtn" type="button">
-          <span class="btn-spark" aria-hidden="true"></span>訓練 tokenizer
+      <div class="ctrl-actions pk-row">
+        <button class="pk-btn" id="trainBtn" type="button">
+          訓練 tokenizer
         </button>
         <div class="train-progress" aria-hidden="true"><span id="trainBar"></span></div>
       </div>
     </div>
 
-    <p class="sr-status" id="trainStatus" role="status" aria-live="polite"></p>
+    <p class="pk-sr" id="trainStatus" role="status" aria-live="polite"></p>
 
-    <div class="stats-row" id="trainStats">
-      <div class="stat"><span class="stat-num" id="statBase" data-v="0">0</span><span class="stat-lab">基本字元</span></div>
-      <div class="stat"><span class="stat-num" id="statMerges" data-v="0">0</span><span class="stat-lab">已合併</span></div>
-      <div class="stat accent"><span class="stat-num" id="statVocab" data-v="0">0</span><span class="stat-lab">詞表大小</span></div>
-      <div class="stat"><span class="stat-num" id="statChars" data-v="0">0</span><span class="stat-lab">語料字元</span></div>
+    <div class="pk-facts" id="trainStats">
+      <div class="stat"><b id="statBase">0</b><span class="stat-lab">基本字元</span></div>
+      <div class="stat"><b id="statMerges">0</b><span class="stat-lab">已合併</span></div>
+      <div class="stat"><b id="statVocab">0</b><span class="stat-lab">詞表大小</span></div>
+      <div class="stat"><b id="statChars">0</b><span class="stat-lab">語料字元</span></div>
     </div>
 
     <div class="merge-log-wrap">
@@ -97,14 +124,11 @@
   </section>
 
   <!-- ===================== 切分區 ===================== -->
-  <section class="panel reveal" id="segment" aria-labelledby="seg-h" style="--i:0">
-    <div class="sec-head">
-      <span class="sec-num">02</span>
-      <div>
+  <section class="pk-panel rv" id="segment" aria-labelledby="seg-h">
+    <span class="sec-num" aria-hidden="true">02</span>
         <h2 id="seg-h">用你剛訓練的詞表切文字</h2>
-        <p class="sec-sub">輸入任何文字，馬上用剛訓練好的合併規則把它切成 token。每個色塊是一個 token，下面的小數字是它的 <em>id</em>。這就是模型真正吃進去的東西。</p>
-      </div>
-    </div>
+        <p>輸入任何文字，馬上用剛訓練好的合併規則把它切成 token。每個色塊是一個 token，下面的小數字是它的 <em>id</em>。這就是模型真正吃進去的東西。</p>
+
 
     <label class="ctrl-label" for="segInput">輸入文字</label>
     <textarea id="segInput" class="seg-input" rows="2" aria-describedby="segStats">strawberry 草莓 🍓</textarea>
@@ -116,18 +140,15 @@
       <span><b id="segCharCount">0</b> 個字元</span>
       <span>壓縮比 <b id="segRatio">1.0</b> 字元／token</span>
     </p>
-    <p class="hint">提示：同一個字在不同詞表下會被切得不一樣——這正是重點。切法是學出來的，不是固定的。</p>
+    <p class="pk-note">提示：同一個字在不同詞表下會被切得不一樣——這正是重點。切法是學出來的，不是固定的。</p>
   </section>
 
   <!-- ===================== 哇時刻：數 r ===================== -->
-  <section class="panel highlight reveal" id="count" aria-labelledby="count-h" style="--i:0">
-    <div class="sec-head">
-      <span class="sec-num">03</span>
-      <div>
+  <section class="pk-panel rv" id="count" aria-labelledby="count-h">
+    <span class="sec-num" aria-hidden="true">03</span>
         <h2 id="count-h">那個著名的失敗：數 r</h2>
-        <p class="sec-sub">你數 r，用的是<strong>字母</strong>。模型「數」r，手上只有幾個<strong>不透明的 id</strong>——字母早就被封進 token 裡看不見了。輸入一個字，兩邊同時數給你看。</p>
-      </div>
-    </div>
+        <p>你數 r，用的是<strong>字母</strong>。模型「數」r，手上只有幾個<strong>不透明的 id</strong>——字母早就被封進 token 裡看不見了。輸入一個字，兩邊同時數給你看。</p>
+
 
     <label class="ctrl-label" for="rWord">輸入一個字（試試 strawberry）</label>
     <input type="text" id="rWord" class="r-word" value="strawberry" autocomplete="off" spellcheck="false" aria-describedby="rPunch">
@@ -144,11 +165,11 @@
         <p class="cc-verdict">它看到 <span class="cc-big" id="rTokCount">0</span> 個 token，<b>沒有一個叫做「r」</b></p>
       </div>
     </div>
-    <p class="punch" id="rPunch" role="status" aria-live="polite">連字母在哪都看不到，是要它怎麼數？</p>
+    <p class="pk-pull" id="rPunch" role="status" aria-live="polite">連字母在哪都看不到，是要它怎麼數？</p>
 
     <div class="lang-compare">
       <h3>順帶一提：同一句話，中文比英文貴</h3>
-      <p class="sec-sub">GPT 的 BPE 主要在英文上訓練，所以英文被壓得很短、中文幾乎壓不動。用你目前（多半以英文訓練）的詞表切切看——中文字更少，token 反而更多。</p>
+      <p>GPT 的 BPE 主要在英文上訓練，所以英文被壓得很短、中文幾乎壓不動。用你目前（多半以英文訓練）的詞表切切看——中文字更少，token 反而更多。</p>
       <div class="lc-grid">
         <div class="lc-side">
           <div class="lc-cap">英文</div>
@@ -163,48 +184,42 @@
           <div class="lc-stat"><b id="lcZhTok">0</b> token · <span id="lcZhChar">0</span> 字元</div>
         </div>
       </div>
-      <p class="hint">想反過來？把上面的語料換成中文再訓練一次，中文就會變便宜、英文變貴。誰便宜，取決於詞表在誰身上學的。</p>
+      <p class="pk-note">想反過來？把上面的語料換成中文再訓練一次，中文就會變便宜、英文變貴。誰便宜，取決於詞表在誰身上學的。</p>
     </div>
   </section>
 
   <!-- ===================== glitch token ===================== -->
-  <section class="panel reveal" id="glitch" aria-labelledby="glitch-h" style="--i:0">
-    <div class="sec-head">
-      <span class="sec-num">04</span>
-      <div>
+  <section class="pk-panel rv" id="glitch" aria-labelledby="glitch-h">
+    <span class="sec-num" aria-hidden="true">04</span>
         <h2 id="glitch-h">詞表裡的幽靈：glitch token</h2>
-        <p class="sec-sub">
+        <p>
           既然 token 是統計出來的，就會出意外。2023 年 1 月，Jessica Rumbelow 與 Matthew Watkins 在 SERI-MATS
           研究 GPT 的嵌入空間時，挖出一批「幽靈 token」：它們<strong>在詞表裡存在</strong>，卻幾乎<strong>沒被訓練到</strong>，
           餵給模型就會語無倫次。原因是——這些字串（多為 Reddit 的 r/counting 版使用者名稱、爬蟲殘料）在<em>訓練 tokenizer 的語料</em>裡出現上萬次，
           卻在<em>訓練模型的語料</em>裡被濾掉了。有 id、有位置，卻從沒學過該說什麼。
         </p>
-      </div>
-    </div>
+
 
     <div class="specimen-grid" id="specimenGrid"></div>
 
-    <p class="hint">
+    <p class="pk-note">
       這幾個是查證過的真實例子（不需重現，OpenAI 後來也修掉了部分行為）。故事最早發表於 LessWrong〈SolidGoldMagikarp (plus, prompt generation)〉，見文末來源。
     </p>
   </section>
 
   <!-- ===================== 從壓縮到 GPT ===================== -->
-  <section class="panel reveal" id="history" aria-labelledby="hist-h" style="--i:0">
-    <div class="sec-head">
-      <span class="sec-num">05</span>
-      <div>
+  <section class="pk-panel rv" id="history" aria-labelledby="hist-h">
+    <span class="sec-num" aria-hidden="true">05</span>
         <h2 id="hist-h">從 1994 的壓縮術，到今天的 GPT</h2>
-        <p class="sec-sub">你剛剛跑的演算法，有一條清楚的血緣。</p>
-      </div>
-    </div>
+        <p>你剛剛跑的演算法，有一條清楚的血緣。</p>
 
-    <ol class="timeline" id="timeline">
-      <li><span class="tl-year">1994</span><div><b>BPE 誕生：一個壓縮演算法</b>Philip Gage 在《C Users Journal》發表〈A New Algorithm for Data Compression〉，用「把最常見的相鄰位元組對換成一個新符號」來壓縮資料，效果逼近當時的 LZW。跟語言毫無關係。</div></li>
-      <li><span class="tl-year">2016</span><div><b>被帶進 NLP</b>Sennrich、Haddow、Birch 在 ACL 論文〈Neural Machine Translation of Rare Words with Subword Units〉裡把 BPE 借來切「子詞」，解決機器翻譯的未登錄詞（OOV）問題——罕見字拆成常見的碎片就不怕沒看過。</div></li>
-      <li><span class="tl-year">2019</span><div><b>GPT-2 / GPT-3</b>採用 byte-level BPE，詞表 <b>50,257</b> 個 token（256 個位元組 ＋ 50,000 次合併 ＋ 1 個 <code>&lt;|endoftext|&gt;</code>）。英文平均約 4 個字元擠成 1 個 token。</div></li>
-      <li><span class="tl-year">2023</span><div><b>GPT-4</b>換用 <code>cl100k_base</code>，詞表約 <b>10 萬</b> 個 token，程式碼與多語言效率明顯變好。</div></li>
-      <li><span class="tl-year">2024</span><div><b>GPT-4o / o1 / o3</b>再換 <code>o200k_base</code>，詞表約 <b>20 萬</b>，對非英文（含中文、emoji）的壓縮再進一步。詞表越大，越多概念能塞進單一 token。</div></li>
+
+    <ol class="pk-timeline" id="timeline">
+      <li><time>1994</time><div><b>BPE 誕生：一個壓縮演算法</b>Philip Gage 在《C Users Journal》發表〈A New Algorithm for Data Compression〉，用「把最常見的相鄰位元組對換成一個新符號」來壓縮資料，效果逼近當時的 LZW。跟語言毫無關係。</div></li>
+      <li><time>2016</time><div><b>被帶進 NLP</b>Sennrich、Haddow、Birch 在 ACL 論文〈Neural Machine Translation of Rare Words with Subword Units〉裡把 BPE 借來切「子詞」，解決機器翻譯的未登錄詞（OOV）問題——罕見字拆成常見的碎片就不怕沒看過。</div></li>
+      <li><time>2019</time><div><b>GPT-2 / GPT-3</b>採用 byte-level BPE，詞表 <b>50,257</b> 個 token（256 個位元組 ＋ 50,000 次合併 ＋ 1 個 <code>&lt;|endoftext|&gt;</code>）。英文平均約 4 個字元擠成 1 個 token。</div></li>
+      <li><time>2023</time><div><b>GPT-4</b>換用 <code>cl100k_base</code>，詞表約 <b>10 萬</b> 個 token，程式碼與多語言效率明顯變好。</div></li>
+      <li><time>2024</time><div><b>GPT-4o / o1 / o3</b>再換 <code>o200k_base</code>，詞表約 <b>20 萬</b>，對非英文（含中文、emoji）的壓縮再進一步。詞表越大，越多概念能塞進單一 token。</div></li>
     </ol>
 
     <div class="honesty">
@@ -218,24 +233,556 @@
 
 </main>
 
-<footer class="site-foot">
-  <div class="foot-inner">
-    <div class="foot-col">
-      <h4>資料來源</h4>
-      <ul class="src-list">
+<footer class="pk-foot">
+  <b>資料來源</b>
+<ul class="src-list">
         <li><a href="https://www.derczynski.com/papers/archive/BPE_Gage.pdf" target="_blank" rel="noopener">Gage, P. (1994) A New Algorithm for Data Compression, C Users Journal</a></li>
         <li><a href="https://arxiv.org/abs/1508.07909" target="_blank" rel="noopener">Sennrich, Haddow &amp; Birch (2016) Neural Machine Translation of Rare Words with Subword Units, ACL</a></li>
         <li><a href="https://github.com/openai/tiktoken" target="_blank" rel="noopener">OpenAI tiktoken（GPT-2/3/4/4o 詞表：50,257 / cl100k / o200k）</a></li>
         <li><a href="https://www.lesswrong.com/posts/aPeJE8bSo6rAFoLqg/solidgoldmagikarp-plus-prompt-generation" target="_blank" rel="noopener">Rumbelow &amp; Watkins (2023) SolidGoldMagikarp (plus, prompt generation), LessWrong</a></li>
         <li><a href="https://en.wikipedia.org/wiki/Byte-pair_encoding" target="_blank" rel="noopener">Byte-pair encoding — Wikipedia</a></li>
       </ul>
-    </div>
-    <div class="foot-col">
-      <a class="foot-back" href="../../../index.html">← 回每日小專案</a>
-    </div>
-  </div>
+  <a href="../../../index.html">← 回每日小專案</a>
 </footer>
 
-<script src="app.js"></script>
+<script>
+/* =====================================================================
+ * 草莓的 R · BPE Tokenizer 遊樂場
+ * 純 JS，零外部資源。當場訓練 BPE、切分、數 r。
+ * BPE 演算法與 GPT 用的同一套：統計最高頻相鄰 pair → 合併 → 重複。
+ * ===================================================================== */
+(function () {
+  'use strict';
+
+  /* ---------------- 小工具 ---------------- */
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var LS = 'tok.';
+  function lsGet(k, d) { try { var v = localStorage.getItem(LS + k); return v === null ? d : v; } catch (e) { return d; } }
+  function lsSet(k, v) { try { localStorage.setItem(LS + k, v); } catch (e) {} }
+
+  var SEP = '\u0001'; // pair key 分隔字元（不會出現在正常文字裡）
+
+  /* ---------------- 內建語料 ---------------- */
+  // 英文語料刻意含大量 straw / berry / raw / 常見子詞，讓 strawberry 切成漂亮的碎片。
+  var CORPORA = {
+    en: {
+      name: '英文',
+      text: 'the strawberry is a small red berry. i love strawberries and raspberries and blueberries. ' +
+        'a strawberry grows on straw in the summer sun. raw sugar, raw honey, a raw deal. ' +
+        'she saw the straw and the raw berry by the river. berries and berries and more berries. ' +
+        'learning to read and learning to write and learning to count letters one by one. ' +
+        'running and reading and writing and singing and counting, again and again and again. ' +
+        'the quick brown fox jumps over the lazy dog near the strawberry farm every morning. ' +
+        'tokens are little pieces of text. a token is not a letter. models read tokens, not letters. ' +
+        'the cat sat on the mat. the rat ran to the bat. the fat cat sat and sat and sat. ' +
+        'international transportation information, unbelievable, understanding, reconstruction. ' +
+        'strawberry strawberries straw berry berries raw raspberry blueberry cranberry blackberry.'
+    },
+    zh: {
+      name: '中文',
+      text: '草莓是一種紅色的小漿果。我很喜歡吃草莓，也喜歡藍莓和覆盆莓。' +
+        '夏天的草莓最甜，草莓園裡到處都是草莓。你數得出草莓有幾個字嗎？' +
+        '語言模型看到的不是字，是一塊一塊的 token。token 不是字母，模型讀的是 token。' +
+        '學習、閱讀、書寫、計數，一次又一次，一遍又一遍。' +
+        '一隻貓坐在墊子上，一隻老鼠跑向蝙蝠。紅紅的草莓長在夏天的陽光下。' +
+        '草莓草莓草莓，漿果漿果漿果，甜甜的草莓和甜甜的漿果。'
+    },
+    mix: {
+      name: '中英混合＋emoji',
+      text: 'i love 草莓 strawberry 🍓 so much! 我愛 strawberry 和 草莓。' +
+        'tokens token 詞元 切分 subword 子詞 🍓🍓🍓 raw straw berry 漿果。' +
+        'the model reads tokens 模型讀的是 token 不是 letter 字母。' +
+        'strawberry 草莓 raspberry 覆盆莓 blueberry 藍莓 🍓 sweet 甜 red 紅。' +
+        'again 再一次 again 再一次 count 數 letters 字母 r r r 🍓.'
+    },
+    code: {
+      name: '程式碼',
+      text: 'function countLetters(word) {\n  let count = 0;\n  for (const ch of word) {\n    if (ch === "r") count = count + 1;\n  }\n  return count;\n}\n' +
+        'const berries = ["strawberry", "raspberry", "blueberry"];\n' +
+        'for (const berry of berries) { console.log(berry, countLetters(berry)); }\n' +
+        'const tokens = tokenizer.encode("strawberry"); // tokens, not letters\n' +
+        'function encode(text) { return bpe.merge(text); }\n' +
+        'let total = 0; for (let i = 0; i < berries.length; i = i + 1) { total = total + 1; }'
+    }
+  };
+
+  /* ---------------- 字元分類與前置切分 ---------------- */
+  // 用 code point 正確處理（含 surrogate pair / emoji）。
+  function classOf(cp) {
+    if (cp === ' ' || cp === '\t' || cp === '\n' || cp === '\r' || cp === '\f') return 'ws';
+    var c = cp.codePointAt(0);
+    if (c >= 48 && c <= 57) return 'num';
+    if ((c >= 65 && c <= 90) || (c >= 97 && c <= 122)) return 'lat';
+    if (c >= 0xC0 && c <= 0x24F) return 'lat';           // 拉丁擴充字母
+    if (c >= 0x3040 && c <= 0x30FF) return 'cjk';        // 日文假名
+    if (c >= 0x3400 && c <= 0x9FFF) return 'cjk';        // CJK 統一表意文字
+    if (c >= 0xF900 && c <= 0xFAFF) return 'cjk';        // CJK 相容
+    if (c >= 0x20000 && c <= 0x2FA1F) return 'cjk';      // 擴充 B~
+    return 'sym';                                        // 標點、emoji、其它符號各自成詞
+  }
+
+  // 把文字切成「詞」的陣列；每個詞是 code point 字串的陣列。
+  // 規則：空白往「後」黏（GPT 風格：" cat" 的空白屬於下一個 token）；
+  //       lat/num/cjk 同類相連成一個詞；sym（含 emoji）各自單獨成詞。
+  // 保證：所有詞串接起來 === 原文（無損，含空白）。
+  function preTokenize(text) {
+    var cps = Array.from(text);
+    var words = [];
+    var pendingWs = [];
+    var cur = null, curClass = null;
+    function flush() { if (cur) { words.push(cur); cur = null; curClass = null; } }
+    function drainWs(arr) { for (var i = 0; i < pendingWs.length; i++) arr.push(pendingWs[i]); pendingWs = []; }
+    for (var i = 0; i < cps.length; i++) {
+      var cp = cps[i], cl = classOf(cp);
+      if (cl === 'ws') { flush(); pendingWs.push(cp); continue; }
+      if (cl === 'sym') {
+        flush();
+        var w = []; drainWs(w); w.push(cp); words.push(w);
+        continue;
+      }
+      if (cur && curClass === cl) { cur.push(cp); }
+      else { flush(); cur = []; drainWs(cur); cur.push(cp); curClass = cl; }
+    }
+    flush();
+    if (pendingWs.length) { words.push(pendingWs.slice()); pendingWs = []; }
+    return words;
+  }
+
+  /* ---------------- BPE 訓練狀態機 ---------------- */
+  function createTrainer(text, maxMerges) {
+    var words = preTokenize(text);
+    // 頻率壓縮：相同的詞只存一份 + 次數（效能關鍵，上萬字也順）
+    var map = new Map();
+    var baseSet = new Set();
+    for (var i = 0; i < words.length; i++) {
+      var w = words[i];
+      for (var j = 0; j < w.length; j++) baseSet.add(w[j]);
+      var key = w.join(SEP);
+      var e = map.get(key);
+      if (e) e.count++;
+      else map.set(key, { syms: w.slice(), count: 1 });
+    }
+    var base = Array.from(baseSet).sort(function (a, b) { return a.codePointAt(0) - b.codePointAt(0); });
+    return {
+      entries: Array.from(map.values()),
+      base: base,
+      merges: [],          // { a, b, ab, count, index }
+      maxMerges: maxMerges,
+      charCount: Array.from(text).length,
+      done: false
+    };
+  }
+
+  // 走一步合併：回傳該次合併紀錄，或 null（沒得合併了）。
+  function mergeStep(state) {
+    if (state.merges.length >= state.maxMerges) { state.done = true; return null; }
+    // 統計所有相鄰 pair 的加權次數；用 [a,b,count] 存，避免拆 key（對任意字元都安全）
+    var pairs = new Map();
+    var best = null;
+    for (var qi = 0; qi < state.entries.length; qi++) {
+      var qs = state.entries[qi].syms, qc = state.entries[qi].count;
+      for (var qj = 0; qj < qs.length - 1; qj++) {
+        var qk = qs[qj] + SEP + qs[qj + 1];
+        var pr = pairs.get(qk);
+        if (pr) { pr[2] += qc; } else { pr = [qs[qj], qs[qj + 1], qc]; pairs.set(qk, pr); }
+        if (!best || pr[2] > best[2]) best = pr;
+      }
+    }
+    if (!best || best[2] < 2) { state.done = true; return null; }
+    var A = best[0], B = best[1], AB = A + B;
+    for (var i = 0; i < state.entries.length; i++) {
+      var s = state.entries[i].syms;
+      if (s.length < 2) continue;
+      var ns = [], p = 0;
+      while (p < s.length) {
+        if (p < s.length - 1 && s[p] === A && s[p + 1] === B) { ns.push(AB); p += 2; }
+        else { ns.push(s[p]); p++; }
+      }
+      state.entries[i].syms = ns;
+    }
+    var rec = { a: A, b: B, ab: AB, count: best[2], index: state.merges.length };
+    state.merges.push(rec);
+    return rec;
+  }
+
+  // 訓練完 → 建出 tokenizer（詞表 + 合併優先序 ranks）
+  function buildTokenizer(state) {
+    var vocabList = state.base.slice();
+    var idOf = new Map();
+    for (var i = 0; i < vocabList.length; i++) idOf.set(vocabList[i], i);
+    var ranks = new Map();
+    for (var m = 0; m < state.merges.length; m++) {
+      var rec = state.merges[m];
+      ranks.set(rec.a + SEP + rec.b, rec.index);
+      if (!idOf.has(rec.ab)) { idOf.set(rec.ab, vocabList.length); vocabList.push(rec.ab); }
+    }
+    return {
+      vocabList: vocabList, idOf: idOf, ranks: ranks,
+      baseSize: state.base.length,
+      mergeCount: state.merges.length,
+      trainedSize: vocabList.length   // 訓練後詞表大小（不含 encode 時臨時擴充）
+    };
+  }
+
+  /* ---------------- 切分（encode） ---------------- */
+  // 對一個詞套用合併：每次挑「學到最早（rank 最小）」的可合併 pair，直到不能再合。
+  function encodeWord(syms, tok) {
+    var parts = syms.slice();
+    while (parts.length > 1) {
+      var bestRank = Infinity, bestI = -1;
+      for (var i = 0; i < parts.length - 1; i++) {
+        var r = tok.ranks.get(parts[i] + SEP + parts[i + 1]);
+        if (r !== undefined && r < bestRank) { bestRank = r; bestI = i; }
+      }
+      if (bestI < 0) break;
+      parts.splice(bestI, 2, parts[bestI] + parts[bestI + 1]);
+    }
+    return parts;
+  }
+
+  function encode(text, tok) {
+    var words = preTokenize(text);
+    var cache = new Map();
+    var out = [];
+    for (var i = 0; i < words.length; i++) {
+      var key = words[i].join(SEP);
+      var parts = cache.get(key);
+      if (!parts) { parts = encodeWord(words[i], tok); cache.set(key, parts); }
+      for (var j = 0; j < parts.length; j++) {
+        var p = parts[j];
+        var id = tok.idOf.get(p);
+        if (id === undefined) { id = tok.vocabList.length; tok.idOf.set(p, id); tok.vocabList.push(p); } // OOV 基本字元臨時給 id
+        out.push({ text: p, id: id });
+      }
+    }
+    return out;
+  }
+
+  /* 匯出給 node 測試腳本用（瀏覽器下無害） */
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = { preTokenize: preTokenize, createTrainer: createTrainer, mergeStep: mergeStep, buildTokenizer: buildTokenizer, encode: encode, encodeWord: encodeWord, CORPORA: CORPORA };
+  }
+
+  /* 若不在瀏覽器（node 測試）就到此為止 */
+  if (typeof document === 'undefined') return;
+
+  /* ================================================================
+   *  以下為瀏覽器 UI
+   * ================================================================ */
+
+  var currentTok = null;
+
+  function fmt(n) { return (typeof n === 'number' && n >= 1000) ? n.toLocaleString('en-US') : String(n); }
+  function rollNumber(el, to) { PK.roll(el, to, { ms: 480, fmt: function (v) { return fmt(Math.round(v)); } }); }
+
+  /* ---- token 色塊渲染 ---- */
+  function hueOf(id) { return Math.round((id * 137.508) % 360); }
+  function displayText(t) {
+    // 讓空白 / 換行看得見，但底層字串不變（無損）
+    return t.replace(/ /g, '·').replace(/\n/g, '↵').replace(/\t/g, '→');
+  }
+  function isWhitespaceTok(t) { return /^\s+$/.test(t); }
+
+  function renderTokens(container, tokens, opts) {
+    opts = opts || {};
+    container.textContent = '';
+    var frag = document.createDocumentFragment();
+    var stagger = PK.reduced() ? 0 : Math.min(28, 420 / Math.max(1, tokens.length));
+    for (var i = 0; i < tokens.length; i++) {
+      var t = tokens[i];
+      var chip = document.createElement('span');
+      chip.className = 'tok' + (isWhitespaceTok(t.text) ? ' is-space' : '');
+      chip.style.setProperty('--h', hueOf(t.id));
+      if (!PK.reduced()) chip.style.setProperty('--d', Math.round(i * stagger) + 'ms');
+      var txt = document.createElement('span');
+      txt.className = 'ttext';
+      txt.textContent = displayText(t.text);
+      chip.appendChild(txt);
+      if (!opts.mini) {
+        var idEl = document.createElement('span');
+        idEl.className = 'tid';
+        idEl.textContent = t.id;
+        chip.appendChild(idEl);
+        chip.title = 'token「' + t.text + '」· id ' + t.id;
+      }
+      frag.appendChild(chip);
+    }
+    container.appendChild(frag);
+  }
+
+  /* ================= 訓練區 ================= */
+  var trainState = null, training = false;
+  var el = {
+    corpusPicker: $('#corpusPicker'), customCorpus: $('#customCorpus'), corpusMeta: $('#corpusMeta'),
+    mergeSlider: $('#mergeSlider'), mergeVal: $('#mergeVal'), trainBtn: $('#trainBtn'),
+    trainBar: $('#trainBar'), trainStatus: $('#trainStatus'), mergeLog: $('#mergeLog'),
+    statBase: $('#statBase'), statMerges: $('#statMerges'), statVocab: $('#statVocab'), statChars: $('#statChars')
+  };
+
+  var selectedCorpus = lsGet('corpus', 'en');
+  function buildCorpusPicker() {
+    var keys = Object.keys(CORPORA);
+    for (var i = 0; i < keys.length; i++) {
+      var k = keys[i];
+      var b = document.createElement('button');
+      b.type = 'button'; b.setAttribute('role', 'radio');
+      b.dataset.key = k; b.textContent = CORPORA[k].name;
+      b.setAttribute('aria-checked', k === selectedCorpus ? 'true' : 'false');
+      el.corpusPicker.appendChild(b);
+    }
+    el.corpusPicker.addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      selectCorpus(b.dataset.key);
+    });
+    el.corpusPicker.addEventListener('keydown', function (e) {
+      if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+      var btns = Array.prototype.slice.call(el.corpusPicker.querySelectorAll('button'));
+      var idx = btns.indexOf(document.activeElement);
+      if (idx < 0) return;
+      e.preventDefault();
+      var next = (idx + (e.key === 'ArrowRight' ? 1 : btns.length - 1)) % btns.length;
+      btns[next].focus(); selectCorpus(btns[next].dataset.key);
+    });
+  }
+  function selectCorpus(k) {
+    if (!CORPORA[k]) return;
+    selectedCorpus = k; lsSet('corpus', k);
+    var btns = el.corpusPicker.querySelectorAll('button');
+    for (var i = 0; i < btns.length; i++) btns[i].setAttribute('aria-checked', btns[i].dataset.key === k ? 'true' : 'false');
+    updateCorpusMeta();
+  }
+  function activeCorpusText() {
+    var custom = el.customCorpus.value.trim();
+    if (custom.length >= 12) return custom;    // 有貼夠長的自訂文字就用它
+    return CORPORA[selectedCorpus].text;
+  }
+  function updateCorpusMeta() {
+    var custom = el.customCorpus.value.trim();
+    if (custom.length >= 12) el.corpusMeta.textContent = '使用自訂語料：' + Array.from(custom).length + ' 字元';
+    else if (custom.length > 0) el.corpusMeta.textContent = '自訂語料太短（至少 12 字），先用「' + CORPORA[selectedCorpus].name + '」內建語料。';
+    else el.corpusMeta.textContent = '目前使用「' + CORPORA[selectedCorpus].name + '」內建語料。';
+  }
+
+  function startTraining() {
+    if (training) return;
+    PK.untick(stepLoop);
+    var text = activeCorpusText();
+    var maxMerges = parseInt(el.mergeSlider.value, 10);
+    trainState = createTrainer(text, maxMerges);
+    training = true;
+    el.trainBtn.disabled = true;
+    el.mergeLog.textContent = '';
+    el.trainStatus.textContent = '開始訓練，語料 ' + trainState.charCount + ' 字元，目標合併 ' + maxMerges + ' 次⋯';
+    rollNumber(el.statBase, trainState.base.length);
+    rollNumber(el.statChars, trainState.charCount);
+    rollNumber(el.statMerges, 0);
+    rollNumber(el.statVocab, trainState.base.length);
+    if (maxMerges === 0) { finishTraining(); return; }
+    PK.tick(stepLoop);
+  }
+
+  function stepLoop() {
+    var start = performance.now(), did = 0;
+    while (performance.now() - start < 8 && !trainState.done && did < 60) {
+      var rec = mergeStep(trainState);
+      if (!rec) break;
+      appendMergeRow(rec);
+      did++;
+    }
+    var prog = trainState.maxMerges ? trainState.merges.length / trainState.maxMerges : 1;
+    el.trainBar.style.transform = 'scaleX(' + Math.min(1, prog) + ')';
+    el.statMerges.textContent = String(trainState.merges.length);
+    el.statVocab.textContent = String(trainState.base.length + trainState.merges.length);
+    if (trainState.done) { PK.untick(stepLoop); finishTraining(); }
+  }
+
+  function appendMergeRow(rec) {
+    // 只保留最近 ~160 列 DOM，避免大量合併塞爆
+    while (el.mergeLog.childElementCount > 160) el.mergeLog.removeChild(el.mergeLog.firstChild);
+    var li = document.createElement('li');
+    if (!PK.reduced()) li.className = 'enter';
+    li.innerHTML =
+      '<span class="ml-idx">#' + (rec.index + 1) + '</span>' +
+      '<span class="ml-pair"><span class="ml-tok">' + esc(displayText(rec.a)) + '</span>' +
+      '<span class="ml-plus">＋</span><span class="ml-tok">' + esc(displayText(rec.b)) + '</span>' +
+      '<span class="ml-arrow">→</span><span class="ml-res">' + esc(displayText(rec.ab)) + '</span></span>' +
+      '<span class="ml-count">' + rec.count + ' 次</span>';
+    el.mergeLog.appendChild(li);
+    el.mergeLog.scrollTop = el.mergeLog.scrollHeight;
+  }
+  function esc(s) { return PK.esc(s); }
+
+  function finishTraining() {
+    training = false;
+    el.trainBtn.disabled = false;
+    el.trainBar.style.transform = 'scaleX(1)';
+    var vocabSize = trainState.base.length + trainState.merges.length;
+    rollNumber(el.statMerges, trainState.merges.length);
+    rollNumber(el.statVocab, vocabSize);
+    var note = trainState.merges.length < trainState.maxMerges ? '（語料已無更多重複的相鄰對，提早收斂）' : '';
+    el.trainStatus.textContent = '訓練完成：' + trainState.merges.length + ' 次合併，詞表 ' + vocabSize + ' 個 token。' + note;
+    if (el.mergeLog.childElementCount === 0) {
+      var li = document.createElement('li'); li.className = 'ml-empty';
+      li.textContent = '這份設定沒有產生任何合併（合併次數設為 0，或語料沒有重複的相鄰對）。';
+      el.mergeLog.appendChild(li);
+    }
+    currentTok = buildTokenizer(trainState);
+    refreshAllOutputs();
+  }
+
+  /* ================= 切分區 ================= */
+  var elSeg = { input: $('#segInput'), out: $('#segTokens'), tok: $('#segTokCount'), chr: $('#segCharCount'), ratio: $('#segRatio') };
+  function updateSegment() {
+    if (!currentTok) return;
+      var text = elSeg.input.value;
+      var toks = encode(text, currentTok);
+      renderTokens(elSeg.out, toks, {});
+      var chars = Array.from(text).length;
+      elSeg.tok.textContent = toks.length;
+      elSeg.chr.textContent = chars;
+      elSeg.ratio.textContent = toks.length ? (chars / toks.length).toFixed(1) : '0.0';
+  }
+
+  /* ================= 數 r 小遊戲 ================= */
+  var elR = { word: $('#rWord'), letters: $('#rLetters'), tokens: $('#rTokens'), count: $('#rCount'), tokCount: $('#rTokCount'), punch: $('#rPunch') };
+  function updateRGame() {
+    if (!currentTok) return;
+    var word = elR.word.value;
+    var cps = Array.from(word);
+    // 字元視角
+    elR.letters.textContent = '';
+    var frag = document.createDocumentFragment();
+    var rN = 0, stag = PK.reduced() ? 0 : Math.min(26, 380 / Math.max(1, cps.length));
+    for (var i = 0; i < cps.length; i++) {
+      var isR = cps[i].toLowerCase() === 'r';
+      if (isR) rN++;
+      var d = document.createElement('span');
+      d.className = 'ltr' + (isR ? ' isr' : '');
+      if (!PK.reduced()) d.style.setProperty('--d', Math.round(i * stag) + 'ms');
+      d.textContent = cps[i] === ' ' ? '·' : cps[i];
+      frag.appendChild(d);
+    }
+    elR.letters.appendChild(frag);
+    rollNumber(elR.count, rN);
+    // token 視角
+    var toks = encode(word, currentTok);
+    renderTokens(elR.tokens, toks, { mini: false });
+    rollNumber(elR.tokCount, toks.length);
+    // 結語
+    var msg;
+    if (cps.length === 0) msg = '打幾個字看看⋯';
+    else if (rN === 0) msg = '這個字沒有 r。但重點是：模型看到 ' + toks.length + ' 個 id，它連要找什麼都不知道。';
+    else msg = '你一眼看到 ' + rN + ' 個 r；模型只有 ' + toks.length + ' 個不透明 token——字母被封在裡面，它要怎麼數？';
+    elR.punch.textContent = msg;
+  }
+
+  /* ================= 語言成本對照 ================= */
+  var elLC = {
+    enText: $('#lcEnText'), zhText: $('#lcZhText'),
+    enTok: $('#lcEnTokens'), zhTok: $('#lcZhTokens'),
+    enTokN: $('#lcEnTok'), zhTokN: $('#lcZhTok'), enChar: $('#lcEnChar'), zhChar: $('#lcZhChar')
+  };
+  function updateLangCompare() {
+    if (!currentTok) return;
+    var en = elLC.enText.textContent, zh = elLC.zhText.textContent;
+    var te = encode(en, currentTok), tz = encode(zh, currentTok);
+    renderTokens(elLC.enTok, te, { mini: true });
+    renderTokens(elLC.zhTok, tz, { mini: true });
+    rollNumber(elLC.enTokN, te.length); rollNumber(elLC.zhTokN, tz.length);
+    elLC.enChar.textContent = Array.from(en).length;
+    elLC.zhChar.textContent = Array.from(zh).length;
+  }
+
+  function refreshAllOutputs() { updateSegment(); updateRGame(); updateLangCompare(); updateHeroFromTok(); }
+
+  /* ================= glitch specimens ================= */
+  var GLITCH = [
+    { t: ' SolidGoldMagikarp', n: '最有名的一個。來自 Reddit「r/counting」數數版一位使用者的名稱，被模型讀出時常變成「distribute」。' },
+    { t: ' petertodd', n: '行為最詭異者之一，會吐出陰暗、破碎、近乎胡言亂語的字串，讓研究者印象深刻。' },
+    { t: ' TheNitromeFan', n: '同樣來自 r/counting。要模型複述時，它常固執地回答「182」。' },
+    { t: ' davidjl', n: 'Reddit 使用者 davidjl123 的名稱被切分殘留下來的碎片，也成了幽靈 token。' },
+    { t: 'cloneembedreportprint', n: '像是從程式碼或網頁模板爬來的殘料，在正常文字裡幾乎不會出現。' },
+    { t: ' guiActiveUn', n: '爬蟲殘料型的 token，被模型讀成毫不相干的「reception」。' }
+  ];
+  function buildSpecimens() {
+    var grid = $('#specimenGrid'); if (!grid) return;
+    var frag = document.createDocumentFragment();
+    for (var i = 0; i < GLITCH.length; i++) {
+      var card = document.createElement('div'); card.className = 'specimen';
+      var tk = document.createElement('code'); tk.className = 'spec-token'; tk.textContent = GLITCH[i].t;
+      var nt = document.createElement('p'); nt.className = 'spec-note'; nt.textContent = GLITCH[i].n;
+      card.appendChild(tk); card.appendChild(nt); frag.appendChild(card);
+    }
+    grid.appendChild(frag);
+  }
+
+  /* ================= Hero 迷你示範 ================= */
+  function buildHero() {
+    var word = 'strawberry';
+    var lt = $('#heroLetters'), tk = $('#heroTokens');
+    if (lt) {
+      var cps = Array.from(word), frag = document.createDocumentFragment();
+      for (var i = 0; i < cps.length; i++) {
+        var s = document.createElement('span');
+        s.className = 'ltr' + (cps[i] === 'r' ? ' isr' : '');
+        s.textContent = cps[i]; frag.appendChild(s);
+      }
+      lt.appendChild(frag);
+    }
+    // hero 的 token 示範用一個固定 demo 切法（等訓練好會被真結果取代）
+    if (tk) renderHeroTokens(tk, [{ text: 'st', id: 5 }, { text: 'raw', id: 42 }, { text: 'berry', id: 88 }]);
+  }
+  function renderHeroTokens(container, toks) {
+    container.textContent = '';
+    for (var i = 0; i < toks.length; i++) {
+      var chip = document.createElement('span');
+      chip.className = 'tok'; chip.style.setProperty('--h', hueOf(toks[i].id));
+      var t = document.createElement('span'); t.textContent = toks[i].text; chip.appendChild(t);
+      var id = document.createElement('span'); id.className = 'tid'; id.textContent = toks[i].id; chip.appendChild(id);
+      container.appendChild(chip);
+    }
+  }
+  function updateHeroFromTok() {
+    if (!currentTok) return;
+    var tk = $('#heroTokens'); if (!tk) return;
+    renderTokens(tk, encode('strawberry', currentTok), {});
+  }
+
+  /* ================= 綁定事件 ================= */
+  function init() {
+    buildCorpusPicker();
+    buildSpecimens();
+    buildHero();
+
+    // 還原 localStorage
+    var savedMerges = lsGet('merges', '90');
+    var mergeRange = PK.range(el.mergeSlider, null, { fmt: function (v) { return v + ' 次'; } });
+    mergeRange.set(savedMerges, true);
+    var savedCustom = lsGet('customCorpus', '');
+    if (savedCustom) el.customCorpus.value = savedCustom;
+    var savedSeg = lsGet('segText', null);
+    if (savedSeg !== null) elSeg.input.value = savedSeg;
+    var savedR = lsGet('rWord', null);
+    if (savedR !== null) elR.word.value = savedR;
+    updateCorpusMeta();
+
+    el.mergeSlider.addEventListener('input', function () {
+      lsSet('merges', el.mergeSlider.value);
+    });
+    el.customCorpus.addEventListener('input', function () { updateCorpusMeta(); lsSet('customCorpus', el.customCorpus.value); });
+    el.trainBtn.addEventListener('click', startTraining);
+
+    elSeg.input.addEventListener('input', function () { lsSet('segText', elSeg.input.value); updateSegment(); });
+    elR.word.addEventListener('input', function () { lsSet('rWord', elR.word.value); updateRGame(); });
+
+    // 首次自動訓練，讓頁面一載入就是活的（訓練完 refreshAllOutputs 會更新所有輸出，含 hero）
+    startTraining();
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+
+})();
+</script>
 </body>
 </html>

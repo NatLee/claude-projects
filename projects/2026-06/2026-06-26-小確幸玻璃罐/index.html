@@ -1,106 +1,258 @@
 <!DOCTYPE html>
-<html lang="zh-Hant">
+<html lang="zh-Hant-TW" data-skin="card" data-look="split">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>小確幸玻璃罐 · Jar of Small Joys</title>
-<link rel="stylesheet" href="static/style.css">
+<script src="../../../assets/kit/kit.js" data-use="seg field paper toast"></script>
+<style>
+:root{ --pk-bg:#fbd9a8; --pk-ink:#3a220d; --pk-accent:#9c430f; --pk-h1:clamp(44px,6.6vw,96px); }
+.pk-hero{ align-items:flex-start; padding-top:62px; }
+.pk-hero h1{ margin-bottom:.15em; }
+.jarBtn{ display:block; position:relative; width:250px; margin:8px auto 0; padding:0; border:0; background:none; cursor:pointer; }
+.lid{ display:block; width:170px; height:34px; margin:0 auto; border-radius:10px 10px 4px 4px; background:repeating-linear-gradient(90deg,#b57b3c 0 8px,#9a6330 8px 16px); }
+.neck{ display:block; width:150px; height:18px; margin:0 auto; background:rgba(255,255,255,.55); border-inline:3px solid rgba(255,255,255,.95); }
+.glass{ display:block; position:relative; height:230px; overflow:hidden; border-radius:46px 46px 40px 40px; background:rgba(255,255,255,.42); border:4px solid rgba(255,255,255,.95); box-shadow:0 24px 40px -26px rgba(90,50,10,.6); }
+.glass i{ position:absolute; width:96px; height:20px; border-radius:4px; box-shadow:0 1px 3px rgba(0,0,0,.2); }
+.glass i.drop{ animation:drop .7s cubic-bezier(.3,.8,.4,1.2); }
+.label{ position:absolute; left:50%; top:44%; translate:-50% -50%; padding:8px 22px; background:#fffaf0; border:1.5px dashed var(--pk-accent); font:700 22px/1.4 var(--pk-head); text-align:center; white-space:nowrap; }
+.label small{ display:block; font-size:13px; font-weight:400; }
+.shaking{ animation:wig .6s; }
+@keyframes drop{ from{ translate:0 -320px; } }
+@keyframes wig{ 20%,60%{ rotate:-4deg; } 40%,80%{ rotate:4deg; } }
+#content{ display:block; width:100%; resize:vertical; }
+#timeline li{ grid-template-columns:auto minmax(0,1fr) auto; }
+#timeline li > span{ font-size:26px; }
+#timeline p{ white-space:pre-wrap; overflow-wrap:anywhere; }
+@media (max-width:859px){ .pk-hero h1{ font-size:42px; } .pk-hero .pk-lede{ font-size:15px; } .jarBtn{ width:220px; } .glass{ height:230px; } }
+</style>
 </head>
 <body>
+<a class="pk-home" href="../../../index.html">← 回首頁</a>
 
-<canvas class="ambient" id="ambient" aria-hidden="true"></canvas>
-
-<a class="home-link" href="../../../index.html" aria-label="回到首頁">
-  <span class="home-arrow" aria-hidden="true">←</span> 回首頁
-</a>
-
-<div class="page">
-
-  <header class="site-head">
-    <div class="logo reveal" style="--d:0s" aria-hidden="true">🫙</div>
-    <h1 class="reveal" style="--d:.07s">小確幸玻璃罐</h1>
-    <p class="tagline reveal" style="--d:.14s">把每天那些「微小但確切的幸福」投進來，看著它一點一點裝滿。</p>
-    <p class="today reveal" id="today" style="--d:.2s"></p>
-  </header>
-
-  <main class="layout">
-
-    <!-- 左：玻璃罐 -->
-    <section class="jar-panel">
-      <div class="jar-stage reveal" style="--d:.28s">
-        <div class="jar" id="jar" role="button" tabindex="0" aria-label="搖一搖，隨機回味一則小確幸">
-          <div class="jar-lid" aria-hidden="true"></div>
-          <div class="jar-neck" aria-hidden="true"></div>
-          <div class="jar-glass">
-            <div class="jar-fill" id="jarFill" aria-hidden="true"></div>
-            <div class="jar-shine" aria-hidden="true"></div>
-            <div class="slips" id="slips" aria-hidden="true"></div>
-            <div class="jar-label" aria-hidden="true">小確幸<br><span>since today</span></div>
-          </div>
-        </div>
-        <div class="spark-layer" id="sparkLayer" aria-hidden="true"></div>
-      </div>
-      <button class="shake-btn reveal" id="shakeBtn" style="--d:.44s">🤲 搖一搖，回味一則</button>
-      <p class="jar-hint reveal" style="--d:.5s">罐子裡收藏了 <b id="jarCount">0</b> 份美好</p>
-    </section>
-
-    <!-- 右：投入 + 統計 -->
-    <section class="control-panel">
-
-      <div class="card add-card reveal" style="--d:.34s">
+<main>
+<header class="pk-hero is-split">
+  <div class="pk-wrap">
+    <div>
+      <h1>小確幸<br>玻璃罐</h1>
+      <p class="pk-lede">把每天那些「微小但確切的幸福」投進來，看著它一點一點裝滿。</p>
+      <p class="pk-kicker" id="today"></p>
+      <button type="button" class="jarBtn" id="jar" aria-label="搖一搖，隨機回味一則小確幸">
+        <span class="lid"></span><span class="neck"></span>
+        <span class="glass"><span id="slips" aria-hidden="true"></span><span class="label" aria-hidden="true">小確幸<small>since today</small></span></span>
+      </button>
+      <p style="text-align:center"><button type="button" class="pk-btn is-ghost" id="shakeBtn">🤲 搖一搖，回味一則</button><br>罐子裡收藏了 <b id="jarCount">0</b> 份美好</p>
+    </div>
+    <div>
+      <div class="pk-panel">
         <h2>投一則進去</h2>
-        <textarea id="content" maxlength="200" rows="3"
-          aria-label="寫下今天的一則小確幸，最多 200 字"
-          placeholder="今天有什麼小小的好事？&#10;例如：午後的咖啡剛剛好、收到久違的訊息、路邊的貓願意給摸…"></textarea>
-        <div class="mood-row" id="moodRow" role="group" aria-label="選擇當下的心情">
-          <span class="mood-hint">心情：</span>
-          <!-- 心情按鈕由 JS 生成 -->
-        </div>
-        <div class="add-actions">
-          <span class="counter"><span id="charCount">0</span>/200</span>
-          <button class="add-btn" id="addBtn">投進罐子 ✨</button>
-        </div>
-        <p class="toast" id="toast" role="status" aria-live="polite"></p>
+        <textarea class="pk-field" id="content" maxlength="200" rows="4" aria-label="寫下今天的一則小確幸，最多 200 字" placeholder="今天有什麼小小的好事？&#10;例如：午後的咖啡剛剛好、收到久違的訊息、路邊的貓願意給摸…"></textarea>
+        <p style="margin:14px 0 8px">心情：</p>
+        <div class="pk-seg" id="moodRow" role="group" aria-label="選擇當下的心情"></div>
+        <div class="pk-row" style="justify-content:space-between;margin-top:16px"><span class="pk-note"><span id="charCount">0</span>/200</span><button type="button" class="pk-btn" id="addBtn">投進罐子 ✨</button></div>
       </div>
-
-      <div class="card stats-card reveal" style="--d:.44s">
-        <h2>罐子狀態</h2>
-        <div class="stats-grid">
-          <div class="stat"><b id="statTotal">0</b><span>累積總數</span></div>
-          <div class="stat"><b id="statMonth">0</b><span>本月收集</span></div>
-          <div class="stat"><b id="statStreak">0</b><span>連續天數</span></div>
-          <div class="stat"><b id="statMood">—</b><span>最常心情</span></div>
-        </div>
-      </div>
-
-    </section>
-  </main>
-
-  <!-- 隨機回味卡 -->
-  <div class="featured" id="featured" aria-live="polite" hidden>
-    <div class="featured-inner">
-      <span class="featured-quote" aria-hidden="true">“</span>
-      <p class="featured-text" id="featuredText"></p>
-      <p class="featured-meta" id="featuredMeta"></p>
+      <div class="pk-paper" id="featured" aria-live="polite" hidden><p class="pk-pull" style="margin:0" id="featuredText"></p><p class="pk-note" style="margin:8px 0 0" id="featuredMeta"></p></div>
+      <h2>罐子狀態</h2>
+      <ul class="pk-facts pk-num">
+        <li><b id="statTotal">0</b>累積總數</li><li><b id="statMonth">0</b>本月收集</li><li><b id="statStreak">0</b>連續天數</li><li><b id="statMood">—</b>最常心情</li>
+      </ul>
     </div>
   </div>
+</header>
 
-  <!-- 時間軸 -->
-  <section class="timeline-section reveal" style="--d:.54s">
-    <div class="timeline-head">
-      <h2>罐子裡的回憶</h2>
-      <span class="timeline-count" id="timelineCount"></span>
-    </div>
-    <ul class="timeline" id="timeline"></ul>
-    <p class="empty-hint" id="emptyHint" hidden>罐子還空空的，投第一則小確幸進去吧。</p>
-  </section>
+<section class="pk-beat pk-wrap">
+  <h2>罐子裡的回憶 <span class="pk-note" id="timelineCount"></span></h2>
+  <ul class="pk-timeline" id="timeline"></ul>
+  <p id="emptyHint" hidden>罐子還空空的，投第一則小確幸進去吧。</p>
+</section>
+</main>
 
-  <footer class="site-foot">
-    「小確幸」一詞源自村上春樹，指生活中微小而確切的幸福。<br>
-    每天記下一則，是溫柔對待自己的小練習。
-  </footer>
+<footer class="pk-foot">「小確幸」一詞源自村上春樹，指生活中微小而確切的幸福。<br>每天記下一則，是溫柔對待自己的小練習。</footer>
 
-</div>
-<script src="static/app.js"></script>
+<script>
+"use strict";
+/* 資料只存在本機（key：jar.state） */
+// 心情對照表（原後端 app.py 的 MOODS 已合併於此，五種心情一筆不少）
+const MOODS = {
+  warm:     { label: "溫暖",   emoji: "☀️", color: "#f3a45c" },
+  calm:     { label: "平靜",   emoji: "🌿", color: "#88bd84" },
+  surprise: { label: "小驚喜", emoji: "✨", color: "#ef9ab9" },
+  lucky:    { label: "幸運",   emoji: "🍀", color: "#5cb6b0" },
+  proud:    { label: "有成就", emoji: "🌟", color: "#b89ce0" },
+};
+const $ = PK.$, store = PK.store("jar.");
+let joys = [];          // 全部小確幸（新到舊）
+let selectedMood = "warm";
+let justAddedId = null; // 剛投入的那則，用來播放掉落動畫
+let state = { joys: [], nextId: 1 };
+
+function loadState() {
+  const s = store.get("state");
+  if (!s || !Array.isArray(s.joys)) return;
+  const cleaned = s.joys.filter((j) => j && typeof j.content === "string" && typeof j.created_at === "string")
+    .map((j) => ({ id: Number(j.id) || 0, content: j.content, mood: MOODS[j.mood] ? j.mood : "warm", created_at: j.created_at }));
+  const maxId = cleaned.reduce((m, j) => Math.max(m, j.id), 0);
+  state = { joys: cleaned, nextId: Number.isInteger(s.nextId) && s.nextId > maxId ? s.nextId : maxId + 1 };
+}
+function saveState() { store.set("state", state); }
+function nowIso() {   // 本地時間，到秒
+  return new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 19);
+}
+
+// 等同原後端「統計」：總數、本月、連續天數、最常心情
+function storeStats() {
+  const total = state.joys.length;
+  const now = new Date();
+  let thisMonth = 0;
+  const days = new Set();
+  const moodCount = {};
+
+  state.joys.forEach((j) => {
+    const dayStr = String(j.created_at).slice(0, 10); // YYYY-MM-DD
+    const parts = dayStr.split("-").map(Number);
+    if (parts.length !== 3 || parts.some((n) => isNaN(n))) return;
+    if (parts[0] === now.getFullYear() && parts[1] === now.getMonth() + 1) thisMonth += 1;
+    days.add(dayStr);
+    moodCount[j.mood] = (moodCount[j.mood] || 0) + 1;
+  });
+
+  // 連續天數：從今天（若今天沒有就從最近一筆那天）往回數，連續有紀錄的天數
+  let streak = 0;
+  if (days.size) {
+    const p = (n) => String(n).padStart(2, "0");
+    const key = (d) => `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+    let cursor = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    if (!days.has(key(cursor))) {
+      const latest = Array.from(days).sort().pop();
+      const q = latest.split("-").map(Number);
+      cursor = new Date(q[0], q[1] - 1, q[2]);
+    }
+    while (days.has(key(cursor))) {
+      streak += 1;
+      cursor.setDate(cursor.getDate() - 1);
+    }
+  }
+
+  let topMood = null;
+  const moodKeys = Object.keys(moodCount);
+  if (moodKeys.length) {
+    let topKey = moodKeys[0];
+    moodKeys.forEach((k) => { if (moodCount[k] > moodCount[topKey]) topKey = k; });
+    topMood = MOODS[topKey] ? MOODS[topKey].label : topKey;
+  }
+
+  return { total: total, this_month: thisMonth, streak: streak, top_mood: topMood };
+}
+
+// 讓顏色加深一點，做出紙的層次
+function shade(hex, amt) {
+  const n = parseInt(hex.slice(1), 16);
+  let r = (n >> 16) + amt, g = ((n >> 8) & 0xff) + amt, b = (n & 0xff) + amt;
+  r = Math.max(0, Math.min(255, r));
+  g = Math.max(0, Math.min(255, g));
+  b = Math.max(0, Math.min(255, b));
+  return "#" + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1);
+}
+
+function fmtDate(iso) {
+  const d = new Date(iso);
+  if (isNaN(d)) return iso;
+  const p = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()} 年 ${d.getMonth() + 1} 月 ${d.getDate()} 日（週${"日一二三四五六"[d.getDay()]}）${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+// 玻璃罐紙條：取最近 48 則，舊的在下、新的在上
+function renderJar() {
+  const box = $("slips");
+  box.textContent = "";
+  const visible = joys.slice(0, 48).slice().reverse();
+  const step = Math.min(9, 170 / Math.max(visible.length, 1));
+  visible.forEach((j, i) => {
+    const m = MOODS[j.mood] || MOODS.warm;
+    const left = PK.clamp(70 + ((j.id * 53) % 81) - 40, 8, 132) * 0.85;
+    box.appendChild(PK.el("i" + (j.id === justAddedId ? ".drop" : ""), {
+      title: `${m.emoji} ${j.content}`,
+      style: `left:${left}px;bottom:${10 + i * step + ((j.id * 29) % 5)}px;rotate:${((j.id * 47) % 21) - 10}deg;background:linear-gradient(${m.color},${shade(m.color, -12)})`,
+    }));
+  });
+  justAddedId = null;
+}
+
+function renderTimeline() {
+  const ul = $("timeline");
+  ul.textContent = "";
+  $("timelineCount").textContent = joys.length ? `共 ${joys.length} 則` : "";
+  $("emptyHint").hidden = joys.length > 0;
+  joys.forEach((j) => {
+    const m = MOODS[j.mood] || MOODS.warm;
+    ul.appendChild(PK.el("li", null,
+      PK.el("span", { "aria-hidden": true, text: m.emoji }),
+      PK.el("div", null, PK.el("p", { text: j.content }), PK.el("p.pk-note", { text: `${fmtDate(j.created_at)} · ${m.label}` })),
+      PK.el("button.pk-btn.is-ghost.is-small", { type: "button", title: "從罐子裡拿走", "aria-label": "移除這則小確幸", text: "×", onclick: () => removeJoy(j.id) })));
+  });
+}
+
+function refreshStats() {
+  const s = storeStats();
+  PK.roll($("statTotal"), s.total);
+  PK.roll($("statMonth"), s.this_month);
+  PK.roll($("statStreak"), s.streak);
+  PK.roll($("jarCount"), s.total);
+  $("statMood").textContent = s.top_mood || "—";
+}
+function refresh() { renderJar(); renderTimeline(); refreshStats(); }
+
+function addJoy() {
+  const ta = $("content");
+  const content = ta.value.trim().slice(0, 200);
+  if (!content) { PK.toast("先寫下一則小確幸吧 🙂"); ta.focus(); return; }
+  const joy = { id: state.nextId, content, mood: MOODS[selectedMood] ? selectedMood : "warm", created_at: nowIso() };
+  state.nextId += 1;
+  state.joys.push(joy);
+  saveState();
+  joys.unshift(joy);
+  justAddedId = joy.id;
+  ta.value = "";
+  $("charCount").textContent = 0;
+  refresh();
+  wiggle();
+  PK.toast("投進罐子了，今天又多了一份美好 ✨");
+}
+function removeJoy(id) {
+  state.joys = state.joys.filter((j) => j.id !== id);
+  saveState();
+  joys = joys.filter((j) => j.id !== id);
+  refresh();
+}
+function shake() {
+  wiggle();
+  if (!state.joys.length) { PK.toast("罐子還是空的，先投一則進去吧 ✨"); return; }
+  const j = state.joys[Math.floor(Math.random() * state.joys.length)], m = MOODS[j.mood] || MOODS.warm, f = $("featured");
+  f.hidden = false; // 先讓 aria-live 區域可見，再更新內容以確保朗讀
+  $("featuredText").textContent = j.content;
+  $("featuredMeta").textContent = `${m.emoji} ${m.label} · ${fmtDate(j.created_at)}`;
+  f.scrollIntoView({ behavior: PK.reduced() ? "auto" : "smooth", block: "nearest" });
+}
+function wiggle() {
+  const jar = $("jar");
+  PK.replay(jar, 'shaking');
+}
+
+$("moodRow").innerHTML = Object.keys(MOODS).map((k) =>
+  `<button type="button" value="${k}" aria-pressed="${k === selectedMood}" aria-label="心情：${MOODS[k].label}">${MOODS[k].emoji} ${MOODS[k].label}</button>`).join("");
+PK.seg("moodRow", (k) => { selectedMood = k; });
+$("addBtn").onclick = addJoy;
+$("shakeBtn").onclick = shake;
+$("jar").onclick = shake;
+$("content").addEventListener("input", () => { $("charCount").textContent = $("content").value.length; });
+$("content").addEventListener("keydown", (e) => { if ((e.metaKey || e.ctrlKey) && e.key === "Enter") addJoy(); });
+
+const now = new Date();
+$("today").textContent = `${now.getFullYear()} 年 ${now.getMonth() + 1} 月 ${now.getDate()} 日 · 星期${"日一二三四五六"[now.getDay()]}`;
+loadState();
+// 新到舊（時間相同者 id 大的在前）
+joys = state.joys.slice().sort((a, b) => a.created_at !== b.created_at ? (a.created_at < b.created_at ? 1 : -1) : b.id - a.id);
+refresh();
+</script>
 </body>
 </html>

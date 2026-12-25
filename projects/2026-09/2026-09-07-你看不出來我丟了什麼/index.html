@@ -5,273 +5,186 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>你看不出來我丟了什麼｜每日小專案</title>
 <meta name="description" content="上傳失敗：檔案不得超過 2 MB。接下來你會親手丟掉這張照片九成的資料，然後認不出被丟掉的是什麼——最後我們把它撈回來給你看。">
-<link rel="stylesheet" href="../../../assets/page-kit.css">
+<script src="../../../assets/kit/kit.js" data-use="range seg field"></script>
 <style>
-:root{
-  --pk-bg:#0b0d11; --pk-ink:#e9ecf2; --pk-dim:#8b93a3; --pk-accent:#5fd3c4;
-  --pk-line:rgba(255,255,255,.10);
-  --red:#ff5f49; --pk-maxw:680px;
-}
-body{ background:
-  radial-gradient(120% 70% at 50% -10%, #131826 0%, transparent 60%),
-  var(--pk-bg); }
-
-h2{ font-family:var(--pk-serif); font-weight:600; font-size:clamp(20px,4.4vw,26px);
-    line-height:1.55; margin:0 0 14px; letter-spacing:.01em; }
-p{ margin:0 0 18px; }
-main section{ margin:0 0 78px; }
-.lead{ font-size:17px; }
-.dim{ color:var(--pk-dim); }
-.big{ font-family:var(--pk-serif); font-size:clamp(22px,5.2vw,30px); line-height:1.6; }
-.mono{ font-family:ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace; font-variant-numeric:tabular-nums; }
-
-/* ── 第一屏：那個失敗的上傳框 ── */
-.pk-hero{ text-align:left; }
-.dlg{
-  border:1px solid var(--pk-line); border-radius:14px; padding:20px 20px 18px;
-  background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.015));
-  box-shadow:0 24px 60px rgba(0,0,0,.5); max-width:420px; margin:0 0 34px;
-}
-.dlg-row{ display:flex; align-items:center; gap:11px; font-size:14px; }
-.dlg-thumb{ width:38px; height:38px; border-radius:7px; flex:0 0 auto;
-  background:linear-gradient(150deg,#f0a24a,#c2496b 55%,#2b3f7a); }
-.dlg-name{ min-width:0; }
-.dlg-name b{ font-weight:600; display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.bar{ height:5px; border-radius:99px; background:rgba(255,255,255,.10); margin:15px 0 9px; overflow:hidden; }
-.bar i{ display:block; height:100%; width:0; border-radius:99px; background:var(--pk-accent);
-  transform-origin:left; transition:background .3s; }
-.dlg.fail .bar i{ background:var(--red); }
-.dlg-msg{ font-size:13px; color:var(--pk-dim); min-height:1.6em; }
-.dlg.fail .dlg-msg{ color:var(--red); }
-.dlg.done .bar i{ background:var(--pk-accent); }
+:root{ --pk-bg:#cfd6ee; --pk-ink:#161a2c; --pk-accent:#a8285a; --red:#aa0000; --pk-h1:clamp(32px,4.8vw,64px); }
+.dlg{ background:#fff; color:#161a2c; padding:clamp(18px,3vw,32px); border:3px solid var(--pk-ink); border-radius:18px; box-shadow:10px 10px 0 var(--pk-ink); }
+.dlg-row{ display:flex; align-items:flex-end; gap:16px; }
+.dlg-thumb{ width:72px; height:72px; border-radius:10px; flex:none; background:linear-gradient(150deg,#f0a24a,#8d4a63 55%,#1b2350); }
+.dlg-size{ display:block; font:900 clamp(56px,9vw,120px)/1.2 var(--pk-head); white-space:nowrap; }
+.dlg.fail .dlg-size,.dlg.fail .dlg-msg{ color:var(--red); }
 .dlg.done .dlg-msg{ color:var(--pk-accent); }
-
-/* ── 泛用小元件 ── */
-.panel{ border:1px solid var(--pk-line); border-radius:14px; padding:16px;
-  background:rgba(255,255,255,.025); }
-.ctl{ display:flex; align-items:center; gap:12px; margin:12px 0; flex-wrap:wrap; }
-.ctl label{ font-size:13.5px; color:var(--pk-dim); flex:0 0 auto; }
-input[type=range]{ -webkit-appearance:none; appearance:none; flex:1 1 150px; min-width:130px;
-  height:22px; background:transparent; cursor:pointer; }
-input[type=range]::-webkit-slider-runnable-track{ height:3px; border-radius:99px; background:rgba(255,255,255,.16); }
-input[type=range]::-moz-range-track{ height:3px; border-radius:99px; background:rgba(255,255,255,.16); }
-input[type=range]::-webkit-slider-thumb{ -webkit-appearance:none; width:17px; height:17px; margin-top:-7px;
-  border-radius:50%; background:var(--pk-accent); border:0; box-shadow:0 0 0 4px rgba(95,211,196,.16); }
-input[type=range]::-moz-range-thumb{ width:17px; height:17px; border:0; border-radius:50%;
-  background:var(--pk-accent); box-shadow:0 0 0 4px rgba(95,211,196,.16); }
-select{ font:inherit; font-size:13.5px; color:var(--pk-ink); background:#151a23;
-  border:1px solid var(--pk-line); border-radius:8px; padding:6px 9px; }
-.seg{ display:inline-flex; border:1px solid var(--pk-line); border-radius:999px; overflow:hidden; }
-.seg button{ appearance:none; border:0; background:transparent; color:var(--pk-dim); font:inherit;
-  font-size:13.5px; padding:7px 15px; cursor:pointer; transition:background .2s,color .2s; }
-.seg button[aria-pressed=true]{ background:var(--pk-accent); color:#08131a; }
-.stage{ position:relative; border-radius:11px; overflow:hidden; background:#05070a;
-  border:1px solid var(--pk-line); line-height:0; }
-.stage canvas{ display:block; width:100%; height:auto; }
-.stage .over{ position:absolute; inset:0; }
-.tagline{ font-size:13px; color:var(--pk-dim); margin:9px 0 0; line-height:1.7; }
-.verdict{ font-size:15px; margin:12px 0 0; min-height:1.7em; }
-.verdict b{ color:var(--pk-accent); font-weight:600; }
-.verdict.bad b{ color:var(--red); }
-
-/* ── 比較滑桿 ── */
-.cmp{ position:relative; }
+.dlg.fail{ --pk-accent:var(--red); }
+#bar{ display:block; height:100%; width:0; background:var(--pk-accent); }
+.dlg .pk-meter{ margin:10px 0; height:16px; }
+.dlg-msg{ font-size:16px; font-weight:700; min-height:1.8em; }
+.mono{ font-family:var(--pk-mono); font-variant-numeric:tabular-nums; }
+.view{ position:relative; line-height:0; }
+.view canvas{ display:block; width:100%; height:auto; }
+.ctl{ margin:14px 0; }
+.ctl .pk-range{ flex:1 1 100%; }
+.verdict b{ color:var(--pk-accent); }
+.verdict.bad,.verdict.bad b{ color:var(--red); }
 .cmp .top{ position:absolute; inset:0; clip-path:inset(0 var(--cut,50%) 0 0); }
-.cmp .handle{ position:absolute; top:0; bottom:0; left:calc(100% - var(--cut,50%)); width:2px;
-  background:rgba(255,255,255,.85); transform:translateX(-1px); pointer-events:none; }
-.cmp .handle::after{ content:""; position:absolute; top:50%; left:50%; width:34px; height:34px;
-  margin:-17px 0 0 -17px; border-radius:50%; border:2px solid rgba(255,255,255,.85);
-  background:rgba(0,0,0,.35); }
-.cmp .lab{ position:absolute; top:8px; font-size:11px; letter-spacing:.1em; color:rgba(255,255,255,.8);
-  background:rgba(0,0,0,.45); padding:3px 8px; border-radius:99px; line-height:1.6; }
-.cmp .lab.l{ left:8px } .cmp .lab.r{ right:8px }
-
-/* ── 拖放區 ── */
-.drop{ border:1px dashed rgba(255,255,255,.22); border-radius:12px; padding:18px;
-  text-align:center; font-size:14px; color:var(--pk-dim); transition:border-color .2s,background .2s; }
-.drop.hot{ border-color:var(--pk-accent); background:rgba(95,211,196,.07); }
-.drop button{ margin-top:10px }
-
-/* ── 數字 ── */
-.nums{ display:flex; gap:22px; flex-wrap:wrap; margin:14px 0 0; }
-.num{ flex:1 1 110px }
-.num span{ display:block; font-size:11.5px; letter-spacing:.1em; color:var(--pk-dim) }
-.num b{ font-weight:600; font-size:clamp(19px,4.6vw,23px) }
-
-/* ── 鬼影段 ── */
-#ghost{ transition:opacity .6s ease }
-#ghost[hidden]{ display:none }
-.pull{ font-family:var(--pk-serif); font-size:clamp(19px,4.6vw,25px); line-height:1.7;
-  border-left:2px solid var(--pk-accent); padding-left:18px; margin:34px 0; }
-
-@media (max-width:560px){ .dlg{ padding:16px } .nums{ gap:14px } }
-
-@media (prefers-reduced-motion:reduce){
-  .bar i{ transition:none !important }
-}
+.handle{ position:absolute; inset:0 auto 0 calc(100% - var(--cut,50%)); width:3px; margin-left:-1.5px; background:#fff; pointer-events:none; }
+.lab{ position:absolute; top:8px; left:8px; font-size:13px; line-height:1.6; padding:3px 10px; background:#000a; color:#fff; }
+.lab.r{ left:auto; right:8px; }
+#drop{ border:2px dashed var(--pk-bd); padding:12px; margin-bottom:14px; text-align:center; }
+#drop.hot{ border-color:var(--pk-accent); background:var(--pk-panel); }
+.nums b{ font-size:clamp(20px,2.6vw,30px); }
 </style>
 </head>
 <body>
 <a class="pk-home" href="../../../index.html">← 回首頁</a>
 
-<header class="pk-hero">
+<header class="pk-hero is-split">
   <div class="pk-wrap">
+    <div>
+      <h1 class="rv">你只要丟掉九成，<br>就沒有人會發現。</h1>
+      <p class="rv pk-lede">1986 年有一群工程師開了一個會，賭的是你的眼睛沒有你以為的那麼好。
+        這一頁請你親手贏一次那場賭局——然後，我們把你丟掉的東西撈回來給你看。</p>
+    </div>
     <div class="dlg" id="dlg" aria-hidden="true">
       <div class="dlg-row">
         <div class="dlg-thumb"></div>
-        <div class="dlg-name"><b>IMG_4417.jpg</b><span class="dim mono" style="font-size:12.5px">4.7 MB</span></div>
+        <b class="mono">IMG_4417.jpg</b>
       </div>
-      <div class="bar"><i id="bar"></i></div>
+      <span class="dlg-size">4.7 MB</span>
+      <div class="pk-meter"><i id="bar"></i></div>
       <div class="dlg-msg mono" id="dlgmsg">上傳中…</div>
     </div>
-    <h1 class="rv">你只要丟掉九成，<br>就沒有人會發現。</h1>
-    <p class="rv lead dim">1986 年有一群工程師開了一個會，賭的是你的眼睛沒有你以為的那麼好。
-      這一頁請你親手贏一次那場賭局——然後，我們把你丟掉的東西撈回來給你看。</p>
   </div>
 </header>
 
-<main class="pk-wrap">
+<main>
 
-  <section class="rv">
+  <section class="pk-beat pk-wrap">
     <h2>他們押的不是壓縮，是知覺</h2>
     <p>把照片存成檔案，笨方法是老實記下每一個點的紅綠藍。一張一千兩百萬畫素的相片，老實記要三十幾 MB。
       沒有人在一九九〇年代想寄一張三十幾 MB 的檔案。</p>
     <p>那群人想的不是「怎麼記得更精簡」，而是一個近乎作弊的問題：
       <b>哪些東西可以直接不要，而你不會發現？</b></p>
-    <p class="dim">他們翻的是眼球的規格書。視網膜上負責感光暗弱與細節的細胞，數量遠遠多過負責辨色的；
+    <p class="pk-dim">他們翻的是眼球的規格書。視網膜上負責感光暗弱與細節的細胞，數量遠遠多過負責辨色的；
       換句話說，你對「明暗的邊界」極度敏感，對「顏色的邊界」則相當隨便。
       於是他們把照片拆成兩層：一層亮度，一層顏色——然後只對其中一層下手。</p>
-    <p class="big" style="margin-top:26px">先確認一下你的眼睛，是不是真的那麼好騙。</p>
+    <p class="pk-pull">先確認一下你的眼睛，是不是真的那麼好騙。</p>
   </section>
 
   <!-- ══ 互動一：亮度 vs 顏色 ══ -->
-  <section class="rv" id="s-sep">
-    <div class="panel">
-      <div class="stage"><canvas id="cvA" width="640" height="400" role="img"
-           aria-label="示範照片：黃昏海邊，畫面左側有彩色細條紋與黑白細條紋各一塊"></canvas></div>
-      <div class="ctl">
-        <label id="lb-which">把哪一層打糊</label>
-        <div class="seg" role="group" aria-labelledby="lb-which">
-          <button id="bChroma" aria-pressed="true">顏色</button>
-          <button id="bLuma" aria-pressed="false">亮度</button>
+  <section class="pk-beat pk-wrap is-wide pk-duo" id="s-sep">
+    <div>
+      <div class="pk-row ctl">
+        <span id="lb-which">把哪一層打糊</span>
+        <div class="pk-seg" role="group" aria-labelledby="lb-which" id="which">
+          <button value="chroma" aria-pressed="true">顏色</button>
+          <button value="luma" aria-pressed="false">亮度</button>
         </div>
       </div>
-      <div class="ctl">
-        <label for="rBlock">解析度砍到</label>
-        <input type="range" id="rBlock" min="1" max="16" step="1" value="1"
-               aria-describedby="sepOut">
-        <span class="mono" id="sepOut" style="flex:0 0 auto">1 ⁄ 1</span>
-      </div>
-      <p class="verdict" id="sepSay">拉拉看。左邊那條彩色細紋是重點。</p>
+      <label class="pk-range ctl">解析度砍到 <output class="mono" id="sepOut">1 ⁄ 1</output>
+        <input type="range" id="rBlock" min="1" max="16" step="1" value="1"></label>
+      <p class="pk-out verdict" id="sepSay">拉拉看。左邊那條彩色細紋是重點。</p>
+      <p class="pk-note">示範圖為本頁即時繪製，非外部素材。</p>
     </div>
-    <p class="tagline">示範圖為本頁即時繪製，非外部素材。</p>
+    <div class="pk-view view"><canvas id="cvA" width="640" height="400" role="img"
+      aria-label="示範照片：黃昏海邊，畫面左側有彩色細條紋與黑白細條紋各一塊"></canvas></div>
   </section>
 
-  <section class="rv">
+  <section class="pk-beat pk-wrap">
     <p>你大概已經看到了：<b>顏色</b>那一層可以糊到八分之一、十六分之一，遠看幾乎沒事，
       只有那幾條彩色細紋開始滲血；換成<b>亮度</b>，砍到二分之一你就受不了了。</p>
     <p>所以規格書就這樣寫了。最普遍的那個模式叫 <span class="mono">4:2:0</span>：
       每一個 16×16 的區塊裡，亮度全部保留，顏色橫豎各砍一半——
       <b>四分之三的色彩資訊，在你打開檔案之前就已經不在了。</b></p>
-    <p class="dim">剩下的部分再切成 8×8 的小方塊，把每一塊拆成「粗輪廓」到「細紋路」的一疊圖樣，
+    <p class="pk-dim">剩下的部分再切成 8×8 的小方塊，把每一塊拆成「粗輪廓」到「細紋路」的一疊圖樣，
       然後按著一張表，把最細的那些一路歸零。那張表可以調鬆調緊——鬆一點檔案小一點，
       而你要親手決定鬆到哪裡。</p>
   </section>
 
   <!-- ══ 互動二（高潮）：你的照片 ══ -->
-  <section class="rv" id="s-lab">
+  <section class="pk-beat pk-wrap" id="s-lab">
     <h2>換你動手：把那 4.7 MB 塞進去</h2>
     <p>下面這張是剛剛那張示範圖。也可以放你自己的照片進來——
       它不會離開這台電腦，只是被讀進畫布裡。</p>
-
-    <div class="panel">
-      <div class="drop" id="drop">
+  </section>
+  <div class="pk-wrap is-wide pk-duo">
+    <div>
+      <div id="drop">
         把照片拖進來，或
-        <br><button class="pk-btn" id="pick" type="button">選一張照片</button>
+        <button class="pk-btn is-ghost is-small" id="pick" type="button">選一張照片</button>
         <input type="file" id="file" accept="image/*" class="pk-sr">
       </div>
-
-      <div class="stage cmp" id="cmp" style="margin-top:16px">
-        <canvas id="cvOut" width="1280" height="800" role="img" aria-label="壓縮後的照片"></canvas>
-        <div class="over top"><canvas id="cvSrc" width="1280" height="800" role="img" aria-label="原始照片"></canvas></div>
-        <div class="handle" aria-hidden="true"></div>
-        <span class="lab l" aria-hidden="true">原圖</span>
-        <span class="lab r" aria-hidden="true">壓縮後</span>
-      </div>
-      <div class="ctl">
-        <label for="rCut">左右比較</label>
-        <input type="range" id="rCut" min="0" max="100" step="1" value="50" aria-label="左右比較分界線位置">
-      </div>
-
-      <div class="ctl">
-        <label for="rQ">品質</label>
-        <input type="range" id="rQ" min="5" max="96" step="1" value="80" aria-describedby="qOut">
-        <span class="mono" id="qOut" style="flex:0 0 auto">80</span>
-      </div>
-      <div class="ctl">
-        <label for="selMax">最長邊</label>
+      <label class="pk-range ctl">左右比較
+        <input type="range" id="rCut" min="0" max="100" step="1" value="50" aria-label="左右比較分界線位置"></label>
+      <label class="pk-range ctl">品質 <output class="mono" id="qOut">80</output>
+        <input type="range" id="rQ" min="5" max="96" step="1" value="80"></label>
+      <div class="pk-row ctl">
+        <label class="pk-field is-row">最長邊
         <select id="selMax">
           <option value="0">原尺寸</option>
           <option value="2048">2048 px</option>
           <option value="1600">1600 px</option>
           <option value="1080">1080 px</option>
-        </select>
-        <label for="selLim" style="margin-left:6px">上限</label>
+        </select></label>
+        <label class="pk-field is-row">上限
         <select id="selLim">
           <option value="1048576">1 MB</option>
           <option value="2097152" selected>2 MB</option>
           <option value="5242880">5 MB</option>
-        </select>
-        <button class="pk-btn" id="bAuto" type="button" style="padding:8px 16px;font-size:13.5px">自動壓到剛好</button>
+        </select></label>
+        <button class="pk-btn is-small" id="bAuto" type="button">自動壓到剛好</button>
       </div>
-
-      <div class="nums">
-        <div class="num"><span>原始</span><b class="mono" id="nSrc">—</b></div>
-        <div class="num"><span>壓縮後</span><b class="mono" id="nOut">—</b></div>
-        <div class="num"><span>丟掉了</span><b class="mono" id="nCut">—</b></div>
-      </div>
-      <p class="verdict" id="labSay">拉「品質」看看檔案掉多快，再拉一下上面那條分界線找差別。</p>
-      <div class="ctl" style="margin-top:14px">
+      <ul class="pk-facts nums">
+        <li>原始<b class="mono" id="nSrc">—</b></li>
+        <li>壓縮後<b class="mono" id="nOut">—</b></li>
+        <li>丟掉了<b class="mono" id="nCut">—</b></li>
+      </ul>
+      <p class="pk-out verdict" id="labSay">拉「品質」看看檔案掉多快，再拉一下上面那條分界線找差別。</p>
+      <div class="pk-row ctl">
         <button class="pk-btn" id="bSend" type="button" disabled>重新上傳</button>
-        <button class="pk-btn" id="bDl" type="button" disabled>下載壓好的檔案</button>
+        <button class="pk-btn is-ghost" id="bDl" type="button" disabled>下載壓好的檔案</button>
       </div>
     </div>
-  </section>
+    <div class="pk-view">
+      <div class="view cmp" id="cmp">
+        <canvas id="cvOut" width="1280" height="800" role="img" aria-label="壓縮後的照片"></canvas>
+        <div class="top"><canvas id="cvSrc" width="1280" height="800" role="img" aria-label="原始照片"></canvas></div>
+        <div class="handle" aria-hidden="true"></div>
+        <span class="lab" aria-hidden="true">原圖</span>
+        <span class="lab r" aria-hidden="true">壓縮後</span>
+      </div>
+    </div>
+  </div>
 
   <!-- ══ 回馬槍 ══ -->
-  <section class="rv" id="s-ghost">
-    <p class="big">寄出去了。收信的人看到的，和你眼前這張，在你看來是同一張照片。</p>
+  <section class="pk-beat pk-wrap" id="s-ghost">
+    <p class="pk-pull">寄出去了。收信的人看到的，和你眼前這張，在你看來是同一張照片。</p>
     <p>但它們不是同一張。剛才那幾百萬個被歸零的數字，去了某個地方。
       把兩張圖逐點相減，差值放大——那些消失的東西，會自己浮出來。</p>
     <p><button class="pk-btn" id="bGhost" type="button">看看你丟掉了什麼</button></p>
 
     <div id="ghost" hidden>
-      <div class="panel">
-        <div class="stage"><canvas id="cvGhost" width="1280" height="800" role="img"
+      <div>
+        <div class="view"><canvas id="cvGhost" width="1280" height="800" role="img"
              aria-label="原圖與壓縮圖的差值影像，放大後呈現輪廓鬼影"></canvas></div>
-        <div class="ctl">
-          <label for="rAmp">放大</label>
-          <input type="range" id="rAmp" min="2" max="40" step="1" value="14" aria-describedby="ampOut">
-          <span class="mono" id="ampOut" style="flex:0 0 auto">×14</span>
-        </div>
-        <p class="tagline" id="ghostSay">幾乎全黑的地方，是它完整保留下來的；越亮，代表那裡被改得越多。</p>
+        <label class="pk-range ctl">放大 <output class="mono" id="ampOut">×14</output>
+          <input type="range" id="rAmp" min="2" max="40" step="1" value="14" ></label>
+        <p class="pk-note" id="ghostSay">幾乎全黑的地方，是它完整保留下來的；越亮，代表那裡被改得越多。</p>
       </div>
-      <p class="pull">它沒有平均地偷。它專挑邊緣、皺褶、細紋——
+      <p class="pk-pull">它沒有平均地偷。它專挑邊緣、皺褶、細紋——
         專挑那些你眼睛掃過去，來不及停下來的地方。</p>
       <p>一九九二年九月十八日，這套辦法成為標準，編號 T.81。
         三十幾年來，它安靜地待在你每一張自拍、每一張截圖、每一次「已讀」上面的大頭貼裡，
         每天替全世界丟掉幾兆個你沒打算看的細節。</p>
-      <p class="big" style="margin-top:26px">你剛剛才第一次，看見它偷走的東西。<br>
-        <span class="dim">而你到現在都還沒想把它要回來。</span></p>
+      <p class="pk-pull">你剛剛才第一次，看見它偷走的東西。<br>
+        <span class="pk-dim">而你到現在都還沒想把它要回來。</span></p>
     </div>
   </section>
 </main>
 
-<footer class="pk-foot pk-wrap">
+<footer class="pk-foot">
   規格與時間依 ITU-T T.81／ISO/IEC 10918-1。壓縮由你的瀏覽器內建編碼器完成，品質對應各家實作略有差異。
 </footer>
 
-<script src="../../../assets/page-kit.js"></script>
 <script>
 'use strict';
 var LS = 'jpegq.';
@@ -395,7 +308,6 @@ if (typeof module !== 'undefined' && module.exports) {
 (function () {
   if (typeof document === 'undefined') return;
 
-  PK.reveal();
 
   /* ── 第一屏：失敗的上傳 ── */
   var dlg = document.getElementById('dlg'), bar = document.getElementById('bar'),
@@ -407,8 +319,8 @@ if (typeof module !== 'undefined' && module.exports) {
   }
   if (PK.reduced()) { failUpload(); }
   else {
-    bar.style.transition = 'width 1.5s cubic-bezier(.2,.8,.3,1), background .3s';
-    requestAnimationFrame(function () { bar.style.width = '97%'; });
+    bar.style.transition = 'width 1.5s cubic-bezier(.2,.8,.3,1)';
+    setTimeout(function () { bar.style.width = '97%'; }, 30);
     setTimeout(failUpload, 1750);
   }
 
@@ -482,8 +394,7 @@ if (typeof module !== 'undefined' && module.exports) {
   var origA = new Uint8ClampedArray(baseA.data);
   var which = 'chroma', pend = 0;
   var rBlock = document.getElementById('rBlock'), sepOut = document.getElementById('sepOut'),
-      sepSay = document.getElementById('sepSay'),
-      bChroma = document.getElementById('bChroma'), bLuma = document.getElementById('bLuma');
+      sepSay = document.getElementById('sepSay');
 
   function drawSep() {
     var f = +rBlock.value;
@@ -504,18 +415,15 @@ if (typeof module !== 'undefined' && module.exports) {
   }
   function queueSep() {
     if (pend) return;
-    pend = requestAnimationFrame(function () { pend = 0; drawSep(); });
+    pend = setTimeout(function () { pend = 0; drawSep(); }, 16);
   }
   rBlock.addEventListener('input', queueSep);
   function setWhich(v) {
     which = v;
-    bChroma.setAttribute('aria-pressed', String(v === 'chroma'));
-    bLuma.setAttribute('aria-pressed', String(v === 'luma'));
     drawSep();
     PK.announce(v === 'chroma' ? '現在打糊顏色層' : '現在打糊亮度層');
   }
-  bChroma.addEventListener('click', function () { setWhich('chroma'); });
-  bLuma.addEventListener('click', function () { setWhich('luma'); });
+  PK.seg('which', setWhich);
   drawSep();
 
   /* ── 互動二：壓縮實驗室 ── */
@@ -541,7 +449,8 @@ if (typeof module !== 'undefined' && module.exports) {
   rQ.value = store.get('q', 80);
   selLim.value = store.get('lim', '2097152');
   selMax.value = store.get('max', '0');
-  rCut.value = store.get('cut', 50);
+  PK.range(rCut).set(store.get('cut', 50));
+  PK.range.paint(rQ);
 
   function renderSource() {
     var W, H;
@@ -605,9 +514,9 @@ if (typeof module !== 'undefined' && module.exports) {
     clearTimeout(qTail);
     qTail = setTimeout(function () { qLast = Date.now(); update(false); }, 140);
     if (qPend || now - qLast < 110) return;
-    qPend = requestAnimationFrame(function () {
+    qPend = setTimeout(function () {
       qPend = 0; qLast = Date.now(); update(false);
-    });
+    }, 16);
   }
   rQ.addEventListener('input', queueUpdate);
   rQ.addEventListener('change', function () { update(true); });
@@ -619,7 +528,7 @@ if (typeof module !== 'undefined' && module.exports) {
   bAuto.addEventListener('click', function () {
     var lim = +selLim.value;
     var q = bestQuality(function (qq) { return dataUrlBytes(encode(qq)); }, lim, 5, 96);
-    rQ.value = q; update(true);
+    rQ.value = q; PK.range.paint(rQ); update(true);
     labSay.innerHTML = '剛剛好：品質 <b>' + q + '</b>，' + fmtBytes(lastBytes) + '。再高一格就超過了。';
   });
 
@@ -694,7 +603,7 @@ if (typeof module !== 'undefined' && module.exports) {
   var gPend = 0;
   rAmp.addEventListener('input', function () {
     if (gPend) return;
-    gPend = requestAnimationFrame(function () { gPend = 0; drawGhost(); });
+    gPend = setTimeout(function () { gPend = 0; drawGhost(); }, 16);
   });
   document.getElementById('bGhost').addEventListener('click', function () {
     ghostShown = true;

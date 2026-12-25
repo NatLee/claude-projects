@@ -1,91 +1,613 @@
 <!DOCTYPE html>
-<html lang="zh-Hant">
+<html lang="zh-Hant-TW" data-skin="card">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>時光錯位 · 你以為的先後</title>
 <meta name="description" content="61 張歷史卡片，插進時間軸的正確位置。你會發現：傳真機比麻醉早、任天堂和艾菲爾鐵塔同年、第一通手機通話比蘋果公司還早，而斷頭台的最後一次行刑晚於《星際大戰》上映。">
-<link rel="stylesheet" href="style.css">
+<script src="../../../assets/kit/kit.js" data-use="burst"></script>
+<style>
+:root{ --pk-bg:#c0d5e6; --pk-ink:#122333; --pk-accent:#7a1f5a; --right:#14613f; --wrong:#a3241c; --pk-h1:clamp(52px,8vw,112px); }
+main{ padding-top:44px; text-align:center; }
+h1{ font-size:var(--pk-h1); line-height:1.1; margin:0; letter-spacing:.02em; }
+.tagline{ font-size:clamp(17px,2vw,22px); margin:0; }
+#hud{ grid-template-columns:repeat(4,1fr); max-width:660px; margin:14px auto; padding-inline:20px; gap:12px; text-align:left; }
+#hud b.bump{ animation:bump .35s; } #livesEl,#lives{ color:var(--wrong); } #lives.lost{ animation:shake .4s; }
+@keyframes bump{ 40%{ transform:scale(1.2) } } @keyframes shake{ 25%{ translate:-6px } 75%{ translate:6px } }
+.rail-wrap{ background:var(--pk-ink); padding:14px 0; }
+.rail{ display:flex; align-items:stretch; gap:8px; overflow-x:auto; padding:4px max(16px,calc(50% - 300px)); justify-content:safe center; }
+.card{ flex:0 0 152px; background:var(--pk-panel); border-radius:14px; padding:10px 10px 12px; font-size:14px; line-height:1.55; display:flex; flex-direction:column; gap:4px; border:3px solid transparent; }
+.card .emoji{ font-size:30px; line-height:1.3; } .card .name{ font-weight:700; font-size:15px; } .card .pk-note{ font-size:14px; line-height:1.5; margin:0; }
+.card .year{ margin-top:auto; font:900 24px/1.4 var(--pk-head); font-variant-numeric:tabular-nums; }
+.card.right{ border-color:var(--right); } .card.wrong{ border-color:var(--wrong); } .card.wrong .year{ color:var(--wrong); }
+.slot{ flex:0 0 54px; appearance:none; cursor:pointer; border:2px dashed color-mix(in oklab,var(--pk-bg) 70%,var(--pk-ink)); background:none; color:var(--pk-bg); border-radius:12px; font:600 14px/1.5 var(--pk-font); writing-mode:vertical-rl; letter-spacing:.2em; min-height:150px; }
+.slot:hover,.slot.hot,.slot:focus-visible{ background:var(--pk-bg); color:var(--pk-ink); border-style:solid; }
+.reveal-line{ min-height:2em; font-weight:700; padding:0 16px; } .good{ color:var(--right); } .bad{ color:var(--wrong); }
+.hand-hint{ font-size:clamp(16px,2vw,20px); margin:0 0 10px; padding:0 16px; }
+.hand-slot{ display:flex; justify-content:center; min-height:190px; }
+#hud li{ padding-top:4px; } #hud b{ font-size:30px; }
+.reveal-line{ margin-block:6px; }
+.hand-slot .card{ flex-basis:auto; width:250px; cursor:grab; touch-action:none; box-shadow:0 18px 30px -20px var(--pk-ink); border-color:var(--pk-accent); }
+.hand-slot .card .emoji{ font-size:46px; } .hand-slot .card .name{ font-size:22px; }
+.hand-slot .card.shake{ animation:shake .4s; } .card.dragging{ opacity:.35; }
+.card.is-ghost{ position:fixed; z-index:40; pointer-events:none; rotate:4deg; }
+.tools{ justify-content:center; margin-top:18px; }
+.howto{ max-width:560px; margin:20px auto 0; text-align:left; }
+.shock{ position:fixed; left:12px; right:12px; bottom:14px; z-index:35; max-width:620px; margin:auto; background:var(--pk-ink); color:var(--pk-bg); padding:16px 22px; border-radius:16px; line-height:1.75; transition:opacity .4s, translate .4s; pointer-events:none; }
+.shock.out{ opacity:0; translate:0 20px; } .shock p{ margin:0; }
+.over{ position:fixed; inset:0; z-index:50; display:grid; place-items:center; padding:16px; background:color-mix(in srgb,var(--pk-ink) 70%,transparent); }
+.over .pk-panel{ background:var(--pk-bg); max-width:560px; max-height:90svh; overflow:auto; margin:0; }
+#overScore{ color:var(--pk-accent); }
+</style>
 </head>
 <body>
-<a class="home-link" href="../../../index.html">← 回首頁</a>
+<a class="pk-home" href="../../../index.html">← 回首頁</a>
 
-<main class="stage">
-  <header class="head">
-    <h1 class="title enter d1">時光錯位</h1>
-    <p class="tagline enter d2">你以為的先後，時間並不同意。</p>
+<main>
+  <header>
+    <h1>時光錯位</h1>
+    <p class="tagline">你以為的先後，時間並不同意。</p>
 
-    <div class="hud enter d3" role="group" aria-label="遊戲狀態">
-      <div class="hud-cell">
-        <span class="hud-label">命</span>
-        <span class="hud-value hearts" id="lives" aria-label="剩餘生命">♥♥♥</span>
-      </div>
-      <div class="hud-cell">
-        <span class="hud-label">連對</span>
-        <span class="hud-value" id="streak">0</span>
-      </div>
-      <div class="hud-cell">
-        <span class="hud-label">已排入</span>
-        <span class="hud-value" id="score">0</span>
-      </div>
-      <div class="hud-cell">
-        <span class="hud-label">最佳</span>
-        <span class="hud-value" id="best">0</span>
-      </div>
-    </div>
+    <ul class="pk-facts" id="hud" role="group" aria-label="遊戲狀態">
+      <li><b id="lives" aria-label="剩餘生命">♥♥♥</b>命</li>
+      <li><b id="streak">0</b>連對</li>
+      <li><b id="score">0</b>已排入</li>
+      <li><b id="best">0</b>最佳</li>
+    </ul>
   </header>
 
-  <section class="rail-wrap enter d4" aria-label="時間軸">
-    <div class="rail-inner-line" aria-hidden="true"></div>
-    <div class="rail-fade rail-fade-l" aria-hidden="true"></div>
-    <div class="rail-fade rail-fade-r" aria-hidden="true"></div>
+  <section class="rail-wrap" aria-label="時間軸">
     <div class="rail" id="rail"></div>
   </section>
 
   <div class="reveal-line" id="revealLine" role="status" aria-live="polite"></div>
 
-  <section class="hand enter d5" aria-label="手上的卡片">
+  <section class="hand" aria-label="手上的卡片">
     <p class="hand-hint" id="handHint">把這張卡片放進時間軸——它發生在哪兩件事之間？</p>
     <div class="hand-slot" id="handSlot"></div>
   </section>
 
-  <div class="tools">
-    <button class="btn ghost" id="restart" type="button">重新開始</button>
-    <button class="btn ghost" id="howto" type="button" aria-expanded="false">怎麼玩？</button>
+  <div class="pk-row tools">
+    <button class="pk-btn is-ghost is-small" id="restart" type="button">重新開始</button>
   </div>
 
-  <div class="howto-panel" id="howtoPanel" hidden>
+  <details class="pk-fold howto"><summary>怎麼玩？</summary>
     <p><strong>拖曳</strong>手上的卡片，丟進時間軸上任一個空隙；或用<strong>點擊／鍵盤</strong>（Tab 選空隙、Enter 放下）。</p>
     <p>放對了，卡片會翻面亮出年份、留在時間軸上。放錯了，時間會把它<strong>搬回正確的位置</strong>並扣你一條命——但那張卡仍然留著，替你把真相攤在桌上。</p>
     <p>三條命用完就結束。</p>
-  </div>
+  </details>
 </main>
 
 <div class="shock" id="shock" role="status" aria-live="polite" hidden>
-  <div class="shock-inner">
-    <span class="shock-tag">時光錯位</span>
-    <p class="shock-text" id="shockText"></p>
-  </div>
+  <strong>時光錯位</strong>
+  <p id="shockText"></p>
 </div>
 
 <div class="over" id="over" hidden>
-  <div class="over-card" role="dialog" aria-modal="true" aria-labelledby="overTitle">
+  <div class="pk-panel" role="dialog" aria-modal="true" aria-labelledby="overTitle">
     <h2 id="overTitle">時間收工了</h2>
-    <p class="over-stat"><span id="overScore">0</span> <em>張卡片排進了正確的位置</em></p>
-    <p class="over-sub" id="overSub"></p>
+    <p class="pk-pull"><span id="overScore">0</span> 張卡片排進了正確的位置</p>
+    <p class="pk-note" id="overSub"></p>
     <div class="deep-time">
       <h3>離場前，再錯位一次</h3>
       <p>暴龍距離<strong>你</strong>（約 6,600 萬年），比牠距離<strong>劍龍</strong>（約 8,300 萬年）還近。<br>
       對暴龍來說，劍龍就是牠的恐龍化石。</p>
     </div>
-    <button class="btn solid" id="again" type="button">再排一次時間軸</button>
+    <button class="pk-btn" id="again" type="button">再排一次時間軸</button>
   </div>
 </div>
 
-<footer class="foot">
+<footer class="pk-foot">
   <p>61 張卡片皆經查證。資料來源：Wikipedia、Smithsonian Magazine、HISTORY、Britannica、CNN、Mass General、Natural History Museum、EarthSky、CleanTechnica。</p>
 </footer>
 
-<script src="app.js"></script>
+<script>
+/* 時光錯位 · 2026-07-14
+   把卡片插進時間軸的正確位置。年份皆經查證（見 說明.md）。
+   localStorage 前綴：chrono.
+*/
+(() => {
+  'use strict';
+
+  // ── 卡片：year 為顯示與判定用的整數年（負數＝西元前），k 為精確排序鍵 ──
+  const DECK = [
+    { id: 'pyramid',  y: -2560, k: -2560, e: '🔺', n: '吉薩大金字塔完工',      t: '古夫王的陵墓，蓋了約 26 年。' },
+    { id: 'mammoth',  y: -1650, k: -1650, e: '🦣', n: '最後的長毛象消失',      t: '弗蘭格爾島上的孤島族群。' },
+    { id: 'cleo',     y: -30,   k: -30,   e: '👑', n: '克麗奧佩脫拉之死',      t: '托勒密王朝就此告終。' },
+    { id: 'colos',    y: 80,    k: 80,    e: '🏟️', n: '羅馬競技場落成',        t: '啟用時舉行了百日競技。' },
+    { id: 'oxford',   y: 1096,  k: 1096,  e: '🎓', n: '牛津大學開始授課',      t: '英語世界最古老的大學。' },
+    { id: 'aztec',    y: 1325,  k: 1325,  e: '🏝️', n: '阿茲特克建立特諾奇提特蘭', t: '湖中之城，日後的墨西哥城。' },
+    { id: 'press',    y: 1440,  k: 1440,  e: '🖨️', n: '古騰堡發明活字印刷',    t: '知識第一次可以大量複製。' },
+    { id: 'harvard',  y: 1636,  k: 1636,  e: '🏛️', n: '哈佛學院創立',          t: '比微積分還早問世。' },
+    { id: 'bastille', y: 1789,  k: 1789,  e: '🗝️', n: '巴士底獄陷落',          t: '法國大革命的第一天。' },
+    { id: 'fax',      y: 1843,  k: 1843,  e: '📠', n: '傳真機取得專利',        t: '蘇格蘭人 Alexander Bain 的鐘擺裝置。' },
+    { id: 'civilwar', y: 1861,  k: 1861,  e: '⚔️', n: '美國南北戰爭爆發',      t: '桑特堡的第一聲砲響。' },
+    { id: 'nokia',    y: 1865,  k: 1865,  e: '📱', n: '諾基亞創立',            t: '當時它是一間木漿造紙廠。' },
+    { id: 'phone',    y: 1876,  k: 1876,  e: '☎️', n: '貝爾取得電話專利',      t: '「華生先生，過來一下。」' },
+    { id: 'coke',     y: 1886,  k: 1886,  e: '🥤', n: '可口可樂問世',          t: '起初在藥局當提神飲料賣。' },
+    { id: 'eiffel',   y: 1889,  k: 1889.25, e: '🗼', n: '艾菲爾鐵塔落成',      t: '3 月 31 日，為萬國博覽會而建。' },
+    { id: 'nintendo', y: 1889,  k: 1889.72, e: '🎴', n: '任天堂創立',          t: '山內房治郎在京都做花札紙牌。' },
+    { id: 'wright',   y: 1903,  k: 1903,  e: '✈️', n: '萊特兄弟首次動力飛行',  t: '第一趟只飛了 12 秒。' },
+    { id: 'titanic',  y: 1912,  k: 1912,  e: '🚢', n: '鐵達尼號沉沒',          t: '首航第四天撞上冰山。' },
+    { id: 'pigeon',   y: 1914,  k: 1914,  e: '🕊️', n: '最後一隻旅鴿瑪莎死去',  t: '曾經多達數十億隻的鳥，滅絕於動物園。' },
+    { id: 'suffrage', y: 1920,  k: 1920,  e: '🗳️', n: '美國女性取得投票權',    t: '憲法第十九修正案通過。' },
+    { id: 'pluto',    y: 1930,  k: 1930,  e: '🪐', n: '冥王星被發現',          t: '24 歲的湯博在閃視比較儀前找到它。' },
+    { id: 'emu',      y: 1932,  k: 1932,  e: '🦤', n: '澳洲「鴯鶓戰爭」',      t: '軍隊帶機槍去對付鴯鶓——然後輸了。' },
+    { id: 'sputnik',  y: 1957,  k: 1957,  e: '🛰️', n: '史普尼克一號升空',      t: '人類第一顆人造衛星。' },
+    { id: 'slavery',  y: 1962,  k: 1962,  e: '⛓️', n: '沙烏地阿拉伯正式廢奴',  t: '國王下令禁止人口買賣。' },
+    { id: 'moon',     y: 1969,  k: 1969,  e: '🌕', n: '阿波羅 11 號登陸月球',  t: '「這是我個人的一小步。」' },
+    { id: 'swiss',    y: 1971,  k: 1971.10, e: '🇨🇭', n: '瑞士女性取得聯邦投票權', t: '2 月公投通過；最後一州要等到 1990。' },
+    { id: 'email',    y: 1971,  k: 1971.85, e: '✉️', n: '第一封 @ 電子郵件',    t: 'Tomlinson 選了鍵盤上沒人要的符號。' },
+    { id: 'apple',    y: 1976,  k: 1976,  e: '🍎', n: '蘋果公司創立',          t: '車庫裡的 Apple I。' },
+    { id: 'starwars', y: 1977,  k: 1977.40, e: '🌌', n: '《星際大戰》上映',     t: '5 月 25 日，只在 32 家戲院。' },
+    { id: 'guillo',   y: 1977,  k: 1977.69, e: '🗡️', n: '法國最後一次斷頭台行刑', t: '9 月 10 日，馬賽的清晨四點四十分。' },
+    { id: 'web',      y: 1991,  k: 1991,  e: '🌐', n: '世界第一個網站上線',    t: 'CERN 的 info.cern.ch。' },
+    { id: 'google',   y: 1998,  k: 1998,  e: '🔍', n: 'Google 創立',           t: '從史丹佛的一個研究計畫開始。' },
+    { id: 'youtube',  y: 2005,  k: 2005,  e: '📹', n: 'YouTube 第一支影片',    t: '19 秒，內容是動物園的大象。' },
+    { id: 'demote',   y: 2006,  k: 2006,  e: '💔', n: '冥王星被降級為矮行星',  t: '國際天文聯合會投票除名。' },
+    { id: 'iphone',   y: 2007,  k: 2007,  e: '📲', n: '初代 iPhone 發表',      t: '「一台 iPod、一支電話、一個上網裝置。」' },
+    { id: 'vcr',      y: 2016,  k: 2016,  e: '📼', n: '世界最後一台錄影機出廠', t: '船井電機停產 VCR，錄影帶時代正式結束。' },
+    { id: 'antikyth', y: -100, k: -100, ly: '約前 100', e: '⚙️', n: '安提基特拉機械',  t: '古希臘的齒輪「電腦」，能推算日月食。' },
+    { id: 'vending',  y: 50,   k: 50,   ly: '約 50',    e: '⛲', n: '世界第一台自動販賣機', t: '亞歷山卓的希羅：投一枚幣，流出聖水。' },
+    { id: 'kongo',    y: 578,  k: 578,  e: '🏯', n: '金剛組創立',              t: '蓋四天王寺的日本建築商，世界最老的公司。' },
+    { id: 'vikings',  y: 1000, k: 1000, ly: '約 1000', e: '⛵', n: '維京人踏上北美',      t: '紐芬蘭的蘭塞奧茲牧草地。' },
+    { id: 'magna',    y: 1215, k: 1215, e: '📜', n: '《大憲章》簽署',          t: '英王約翰在草地上蓋了印。' },
+    { id: 'plague',   y: 1347, k: 1347, e: '🐀', n: '黑死病抵達歐洲',          t: '幾年內帶走三分之一的人口。' },
+    { id: 'machu',    y: 1450, k: 1450, ly: '約 1450', e: '🏔️', n: '印加人蓋起馬丘比丘',  t: '兩千四百公尺高的雲端石城。' },
+    { id: 'columbus', y: 1492, k: 1492, e: '🧭', n: '哥倫布抵達美洲',          t: '他到死都以為那是印度。' },
+    { id: 'goldi',    y: 1782, k: 1782, e: '🔥', n: '歐洲最後一名「女巫」被處決', t: '瑞士的安娜·戈爾迪，2008 年才獲平反。' },
+    { id: 'megalo',   y: 1824, k: 1824, e: '🦕', n: '第一隻恐龍被命名',        t: '巨齒龍——那時「恐龍」這個詞還沒發明。' },
+    { id: 'photo',    y: 1826, k: 1826, e: '📷', n: '世界第一張照片',          t: '曝光八小時，拍的是自家窗外。' },
+    { id: 'ether',    y: 1846, k: 1846, e: '😷', n: '外科麻醉首次公開示範',    t: '在這之前，手術是清醒著做的。' },
+    { id: 'zanzibar', y: 1896, k: 1896, e: '💥', n: '史上最短的戰爭',          t: '英國對尚吉巴，38 分鐘結束。' },
+    { id: 'ev1900',   y: 1900, k: 1900, e: '🔋', n: '電動車佔美國汽車 38%',     t: '汽油車那時只有 22%。' },
+    { id: 'monalisa', y: 1911, k: 1911, e: '🖼️', n: '蒙娜麗莎被偷',            t: '被偷之後，她才變成世界名畫。' },
+    { id: 'bread',    y: 1928, k: 1928, e: '🍞', n: '切片麵包上市',            t: '密蘇里的小鎮麵包店，第一次用機器切。' },
+    { id: 'z3',       y: 1941, k: 1941, e: '💾', n: '第一台可程式電腦 Z3',      t: 'Zuse 在柏林的公寓客廳裡做出來。' },
+    { id: 'duncan',   y: 1944, k: 1944, e: '🔮', n: '英國最後一次「巫術罪」定罪', t: '靈媒海倫·鄧肯，依 1735 年的法律入獄。' },
+    { id: 'lego',     y: 1958, k: 1958, e: '🧱', n: '樂高積木取得專利',        t: '今天的積木仍扣得上 1958 年的那一顆。' },
+    { id: 'heart',    y: 1967, k: 1967, e: '🫀', n: '世界第一次心臟移植',      t: '南非，Barnard 醫師，病人活了 18 天。' },
+    { id: 'cell',     y: 1973, k: 1973, e: '📞', n: '第一通手機通話',          t: 'Motorola 的 Cooper 打去跟對手炫耀。' },
+    { id: 'elvis',    y: 1977, k: 1977.62, e: '🎤', n: '貓王去世',              t: '8 月 16 日，孟菲斯，享年 42 歲。' },
+    { id: 'spam',     y: 1978, k: 1978, e: '📧', n: '世界第一封垃圾郵件',      t: '一次寄給 ARPANET 上 393 個人。' },
+    { id: 'gameboy',  y: 1989, k: 1989.31, e: '🕹️', n: 'Game Boy 上市',        t: '4 月 21 日，一塊灰色的磚。' },
+    { id: 'wall',     y: 1989, k: 1989.86, e: '🚧', n: '柏林圍牆倒塌',          t: '11 月 9 日，一場記者會口誤引爆的夜晚。' }
+  ];
+
+  // ── 時光錯位：所有 need 的卡片都在時間軸上、且剛放下的那張在其中，就揭示 ──
+  const SHOCKS = [
+    { need: ['fax', 'phone'],       html: '<strong>傳真機（1843）比電話（1876）早了 33 年。</strong>它也早於美國南北戰爭——那台機器用鐘擺掃描金屬板，把圖案「拍」過電報線。' },
+    { need: ['oxford', 'aztec'],    html: '<strong>牛津大學開課時（1096），阿茲特克人還沒建城。</strong>特諾奇提特蘭要到 229 年後（1325）才在湖中立起第一根木樁。' },
+    { need: ['eiffel', 'nintendo'], html: '<strong>任天堂和艾菲爾鐵塔同一年（1889）誕生。</strong>那年它做的是手繪花札紙牌——比福特汽車（1903）還老 14 歲。' },
+    { need: ['starwars', 'guillo'], html: '<strong>《星際大戰》上映四個月後，法國還在用斷頭台。</strong>1977 年 5 月銀幕上有光劍，同年 9 月 10 日馬賽監獄的鍘刀落下——西方世界最後一次。' },
+    { need: ['moon', 'swiss'],      html: '<strong>人類先登上月球（1969），瑞士女性才拿到聯邦投票權（1971）。</strong>最後一個州（內阿彭策爾）被聯邦法院逼著點頭，已是 1990 年。' },
+    { need: ['sputnik', 'slavery'], html: '<strong>人造衛星已經在繞地球（1957），沙烏地阿拉伯才正式廢奴（1962）。</strong>太空時代與奴隸制，重疊了整整五年。' },
+    { need: ['pyramid', 'mammoth'], html: '<strong>金字塔蓋好的時候（前 2560），長毛象還活著。</strong>弗蘭格爾島上的最後一群又撐了 900 年，到前 1650 年才消失。' },
+    { need: ['pluto', 'demote'],    html: '<strong>冥王星從被發現（1930）到被除名（2006），連繞太陽一圈都還沒走完。</strong>它的一年是 248 個地球年——它只走了大約 30%。' },
+    { need: ['youtube', 'vcr'],     html: '<strong>YouTube 上線 11 年後，世界才做出最後一台錄影機。</strong>2016 年 7 月船井電機停產 VCR——那一年，錄影帶和 4K 串流在同一個貨架上共存。' },
+    { need: ['nokia', 'phone'],     html: '<strong>諾基亞（1865）比電話（1876）還老。</strong>它創立時是芬蘭河邊的一間木漿廠，離「手機」還有 116 年。' },
+    { need: ['cleo', 'pyramid', 'moon'], html: '<strong>克麗奧佩脫拉離登月，比離金字塔完工還近。</strong>她（前 30）與金字塔（前 2560）隔了 2530 年，與阿波羅 11 號（1969）只隔 1999 年。' },
+    { need: ['harvard', 'press'],   html: '<strong>哈佛（1636）創校時，牛頓還沒出生。</strong>它比微積分、比蒸汽機、比美國本身都早——校園裡最老的，是時間本身。' },
+    { need: ['fax', 'ether'],       html: '<strong>人類先學會傳真（1843），才學會讓病人不痛（1846）。</strong>在乙醚麻醉首次公開示範以前，開刀是清醒著挨的——而傳真機的專利，比那早了三年。' },
+    { need: ['kongo', 'oxford'],    html: '<strong>金剛組（578）比牛津（1096）還老五百年。</strong>這家日本建築商為了蓋四天王寺而生，然後一路營業到 21 世紀——世界上最老的公司。' },
+    { need: ['vikings', 'columbus'],html: '<strong>維京人約在西元 1000 年就踏上北美。</strong>比哥倫布（1492）早了將近 500 年，紐芬蘭的蘭塞奧茲牧草地是實證——他們來了、看了，然後回家了。' },
+    { need: ['antikyth', 'vending'],html: '<strong>古希臘人有齒輪「電腦」，也有投幣販賣機。</strong>安提基特拉機械（約前 100）能推算日月食；亞歷山卓的希羅（約公元 50）做出投一枚幣就流出聖水的機器。' },
+    { need: ['magna', 'oxford'],    html: '<strong>《大憲章》（1215）簽下去的時候，牛津已經開課 119 年。</strong>那所大學看著英國憲政從一張羊皮紙開始。' },
+    { need: ['plague', 'aztec'],    html: '<strong>黑死病橫掃歐洲（1347）時，特諾奇提特蘭才剛蓋好 22 年。</strong>兩個世界正在同一個世紀裡，各自走向自己的災難。' },
+    { need: ['machu', 'press'],     html: '<strong>馬丘比丘（約 1450）和古騰堡印刷術（約 1440）幾乎同時誕生。</strong>一邊在雲端疊石頭，一邊在萊茵河畔排鉛字——彼此都不知道對方存在。' },
+    { need: ['goldi', 'bastille'],  html: '<strong>歐洲最後一名「女巫」被處決是 1782 年。</strong>距離法國大革命（1789）只剩七年，美國獨立宣言已經簽了六年——啟蒙時代還在砍女巫的頭。' },
+    { need: ['duncan', 'z3'],       html: '<strong>1941 年德國做出第一台可程式電腦，1944 年英國還在用 1735 年的《巫術法》抓人。</strong>靈媒海倫·鄧肯被關了九個月——理由是她「洩漏軍機」。' },
+    { need: ['megalo', 'photo'],    html: '<strong>人類先給恐龍取了名字（1824），兩年後才拍出第一張照片（1826）。</strong>所以最早的古生物學，全部靠手繪。' },
+    { need: ['ev1900', 'wright'],   html: '<strong>萊特兄弟起飛前三年，美國路上有 33,842 台電動車。</strong>1900 年電動車佔 38%、蒸汽車 40%、汽油車只有 22%——電動車不是新東西，是被淘汰過一次的東西。' },
+    { need: ['monalisa', 'titanic'],html: '<strong>蒙娜麗莎是先被偷走，才變成世界名畫的。</strong>1911 年她從羅浮宮消失，全歐洲的報紙追了兩年——鐵達尼號（1912）沉沒時，她還下落不明。' },
+    { need: ['bread', 'suffrage'],  html: '<strong>切片麵包（1928）比美國女性投票權（1920）還晚。</strong>所以「自從切片麵包以來最棒的發明」這句話，其實年輕得很。' },
+    { need: ['heart', 'moon'],      html: '<strong>人類先換了一顆心臟（1967），兩年後才踏上月球（1969）。</strong>南非的 Barnard 醫師動手時，阿波羅 11 號還沒發射。' },
+    { need: ['cell', 'apple'],      html: '<strong>第一通手機通話（1973）比蘋果公司（1976）還早三年。</strong>Cooper 站在紐約街頭，打給對手公司的工程師說：我正用一支「行動電話」跟你講話。' },
+    { need: ['spam', 'web'],        html: '<strong>第一封垃圾郵件（1978）比第一個網站（1991）早了 13 年。</strong>廣告永遠比內容先抵達。' },
+    { need: ['gameboy', 'wall'],    html: '<strong>Game Boy 上市（1989 年 4 月）七個月後，柏林圍牆倒了（11 月）。</strong>俄羅斯方塊就這樣跟著冷戰的結束一起出現在全世界的手上。' },
+    { need: ['starwars', 'elvis', 'guillo'], html: '<strong>1977 這一年：5 月《星際大戰》上映，8 月貓王去世，9 月法國最後一次用斷頭台。</strong>同一年、同一個世界。' },
+    { need: ['zanzibar', 'coke'],   html: '<strong>史上最短的戰爭只打了 38 分鐘（1896）。</strong>那時可口可樂（1886）已經賣了十年——這場仗的時間，還不夠喝完兩瓶再散步回家。' }
+  ];
+
+  const LS = 'chrono.';
+
+  const $ = PK.$;
+  const rail = $('rail');
+  const handSlot = $('handSlot');
+  const revealLine = $('revealLine');
+  const livesEl = $('lives');
+  const streakEl = $('streak');
+  const scoreEl = $('score');
+  const bestEl = $('best');
+  const shockEl = $('shock');
+  const shockText = $('shockText');
+  const overEl = $('over');
+  const overScore = $('overScore');
+  const overSub = $('overSub');
+  const handHint = $('handHint');
+
+  const store = PK.store(LS);
+
+  const state = {
+    pool: [],
+    placed: [],     // 依年份排序的卡片（含 wrong 標記）
+    current: null,
+    lives: 3,
+    score: 0,
+    streak: 0,
+    fired: new Set(),
+    queue: [],
+    over: false
+  };
+
+  const yearText = (y) => (y < 0 ? '前 ' + Math.abs(y) : String(y));
+  const label = (c) => c.ly || yearText(c.y);
+
+  // ── 建卡 ──
+  function cardEl(card, opts) {
+    const o = opts || {};
+    const el = document.createElement('div');
+    el.className = 'card';
+    if (o.state) el.classList.add(o.state);
+    el.dataset.id = card.id;
+
+    const emoji = document.createElement('div');
+    emoji.className = 'emoji';
+    emoji.textContent = card.e;
+    emoji.setAttribute('aria-hidden', 'true');
+
+    const name = document.createElement('div');
+    name.className = 'name';
+    name.textContent = card.n;
+
+    const note = document.createElement('div');
+    note.className = 'pk-note';
+    note.textContent = card.t;
+
+    el.append(emoji, name, note);
+
+    if (o.showYear) {
+      const year = document.createElement('div');
+      year.className = 'year';
+      year.textContent = label(card);
+      el.appendChild(year);
+      el.setAttribute('aria-label', card.n + '，' + label(card) + ' 年');
+      if (o.roll && !PK.reduced() && !card.ly) rollYear(year, card.y);
+    } else {
+      el.setAttribute('aria-label', '手上的卡片：' + card.n + '。' + card.t);
+    }
+    return el;
+  }
+
+  // 年份滾動
+  function rollYear(el, target) {
+    PK.roll(el, Math.abs(target), { from: 0, ms: 620, fmt: (v) => yearText((target < 0 ? -1 : 1) * Math.round(v)) });
+  }
+
+  // ── 畫時間軸 ──
+  function renderRail(focusId) {
+    // FLIP：先量舊位置
+    const before = new Map();
+    rail.querySelectorAll('.card').forEach((el) => {
+      before.set(el.dataset.id, el.getBoundingClientRect().left);
+    });
+
+    rail.textContent = '';
+
+    state.placed.forEach((card, i) => {
+      rail.appendChild(slotEl(i));
+      const el = cardEl(card, {
+        showYear: true,
+        state: card.wrong ? 'wrong' : (card.id === focusId ? 'right' : ''),
+        roll: card.id === focusId
+      });
+      if (card.id === focusId) el.classList.add('placed');
+      rail.appendChild(el);
+    });
+    rail.appendChild(slotEl(state.placed.length));
+
+    // FLIP：把舊位置的差距補回去，再讓它滑到新位置
+    if (!PK.reduced()) {
+      rail.querySelectorAll('.card').forEach((el) => {
+        const old = before.get(el.dataset.id);
+        if (old === undefined) return;
+        const dx = old - el.getBoundingClientRect().left;
+        if (Math.abs(dx) < 1) return;
+        el.style.transition = 'none';
+        el.style.transform = 'translateX(' + dx + 'px)';
+        void el.offsetWidth;
+        el.style.transition = 'transform .5s cubic-bezier(.22,.8,.28,1)';
+        el.style.transform = '';
+      });
+    }
+
+    if (focusId) {
+      const target = rail.querySelector('.card[data-id="' + focusId + '"]');
+      if (target && typeof target.scrollIntoView === 'function') {
+        target.scrollIntoView({ behavior: PK.reduced() ? 'auto' : 'smooth', inline: 'center', block: 'nearest' });
+      }
+    }
+  }
+
+  function slotEl(index) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'slot';
+    b.dataset.index = String(index);
+    b.textContent = '放這裡';
+    const prev = state.placed[index - 1];
+    const next = state.placed[index];
+    const where = prev && next ? (label(prev) + ' 與 ' + label(next) + ' 之間')
+      : prev ? (label(prev) + ' 之後')
+      : next ? (label(next) + ' 之前')
+      : '時間軸起點';
+    b.setAttribute('aria-label', '放在' + where);
+    b.addEventListener('click', () => place(index));
+    return b;
+  }
+
+  // ── 發牌 ──
+  function deal() {
+    handSlot.textContent = '';
+    if (state.pool.length === 0) { finish(true); return; }
+    state.current = state.pool.pop();
+    const el = cardEl(state.current, { showYear: false });
+    el.tabIndex = 0;
+    makeDraggable(el);
+    handSlot.appendChild(el);
+    handHint.textContent = '「' + state.current.n + '」發生在哪兩件事之間？';
+  }
+
+  // ── 判定與放置 ──
+  function place(index) {
+    if (state.over || !state.current) return;
+    const card = state.current;
+    const prev = state.placed[index - 1];
+    const next = state.placed[index];
+    const ok = (!prev || prev.y <= card.y) && (!next || card.y <= next.y);
+
+    state.current = null;
+
+    if (ok) {
+      state.placed.splice(index, 0, card);
+      state.score++;
+      state.streak++;
+      scoreEl.textContent = String(state.score);
+      streakEl.textContent = String(state.streak);
+      pop(scoreEl); pop(streakEl);
+      revealLine.className = 'reveal-line good';
+      revealLine.textContent = '正確 · ' + card.n + '：' + label(card) + ' 年'
+        + (state.streak >= 3 ? '（連對 ' + state.streak + '）' : '');
+      renderRail(card.id);
+      PK.burst(rail.querySelector('.card.right') || document.body, { n: 14, r: 120, y: .5 });
+      const b = Number(store.get('best', 0)) || 0;
+      if (state.score > b) { store.set('best', state.score); bestEl.textContent = String(state.score); pop(bestEl); }
+    } else {
+      const el = handSlot.querySelector('.card');
+      if (el) { el.classList.add('shake'); }
+      state.lives--;
+      state.streak = 0;
+      streakEl.textContent = '0';
+      livesEl.textContent = '♥'.repeat(Math.max(0, state.lives)) || '—';
+      PK.replay(livesEl, 'lost');
+
+      const correctIndex = correctSlot(card);
+      const marked = Object.assign({}, card, { wrong: true });
+      state.placed.splice(correctIndex, 0, marked);
+      revealLine.className = 'reveal-line bad';
+      revealLine.textContent = '錯位 · ' + card.n + '其實是 ' + label(card) + ' 年——時間把它搬回去了。';
+      renderRail(card.id);
+    }
+
+    setTimeout(() => {
+      const fired = tellShock(card.id);
+      if (state.lives <= 0) { finish(false); return; }
+      if (state.pool.length === 0) { finish(true); return; }
+      setTimeout(deal, fired ? 260 : 60);
+    }, ok ? 520 : 620);
+  }
+
+  function correctSlot(card) {
+    let i = 0;
+    while (i < state.placed.length && state.placed[i].k < card.k) i++;
+    return i;
+  }
+
+  function pop(el) {
+    PK.replay(el, 'bump');
+  }
+
+  // ── 時光錯位橫幅 ──
+  let shockTimer = null;
+  function tellShock(justPlacedId) {
+    const ids = new Set(state.placed.map((c) => c.id));
+    // 同一次放置可能同時湊齊多則——全部排進佇列，之後一則一則放，不漏掉任何一個揭示
+    SHOCKS.forEach((s) => {
+      const key = s.need.join('|');
+      if (state.fired.has(key)) return;
+      if (!s.need.includes(justPlacedId)) return;
+      if (!s.need.every((id) => ids.has(id))) return;
+      state.fired.add(key);
+      state.queue.push(s);
+    });
+    const hit = state.queue.shift();
+    if (!hit) return false;
+
+    shockText.innerHTML = hit.html;
+    shockEl.hidden = false;
+    shockEl.classList.remove('out');
+    clearTimeout(shockTimer);
+    shockTimer = setTimeout(() => {
+      shockEl.classList.add('out');
+      setTimeout(() => { shockEl.hidden = true; }, 460);
+    }, 7000);
+    return true;
+  }
+
+  // ── 光點（節制：8 顆、一次性） ──
+  // ── 拖曳（pointer events，滑鼠／觸控通用） ──
+  function makeDraggable(el) {
+    let ghost = null;
+    let hot = null;
+    let dragging = false;
+    let startX = 0, startY = 0;
+
+    const slots = () => Array.from(rail.querySelectorAll('.slot'));
+
+    const hitSlot = (x, y) => {
+      let best = null, bestD = 90; // 容錯半徑
+      slots().forEach((s) => {
+        const r = s.getBoundingClientRect();
+        const dx = Math.max(r.left - x, 0, x - r.right);
+        const dy = Math.max(r.top - y, 0, y - r.bottom);
+        const d = Math.hypot(dx, dy);
+        if (d < bestD) { bestD = d; best = s; }
+      });
+      return best;
+    };
+
+    const onMove = (ev) => {
+      if (!dragging) {
+        if (Math.hypot(ev.clientX - startX, ev.clientY - startY) < 6) return;
+        dragging = true;
+        el.classList.add('dragging');
+        ghost = el.cloneNode(true);
+        ghost.classList.add('is-ghost');
+        ghost.classList.remove('dragging');
+        ghost.style.width = el.getBoundingClientRect().width + 'px';
+        document.body.appendChild(ghost);
+      }
+      if (ghost) {
+        ghost.style.left = (ev.clientX - 76) + 'px';
+        ghost.style.top = (ev.clientY - 88) + 'px';
+      }
+      const s = hitSlot(ev.clientX, ev.clientY);
+      if (s !== hot) {
+        if (hot) hot.classList.remove('hot');
+        hot = s;
+        if (hot) hot.classList.add('hot');
+      }
+    };
+
+    const onUp = (ev) => {
+      el.releasePointerCapture && safeRelease(el, ev.pointerId);
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+      if (ghost) { ghost.remove(); ghost = null; }
+      el.classList.remove('dragging');
+      if (hot) {
+        const idx = Number(hot.dataset.index);
+        hot.classList.remove('hot');
+        hot = null;
+        if (dragging) { place(idx); return; }
+      }
+      dragging = false;
+    };
+
+    el.addEventListener('pointerdown', (ev) => {
+      if (state.over || !state.current) return;
+      ev.preventDefault();
+      startX = ev.clientX; startY = ev.clientY;
+      safeCapture(el, ev.pointerId);
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+      window.addEventListener('pointercancel', onUp);
+    });
+
+    el.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Enter' || ev.key === ' ') {
+        ev.preventDefault();
+        const first = rail.querySelector('.slot');
+        if (first) first.focus();
+      }
+    });
+  }
+
+  function safeCapture(el, id) { try { el.setPointerCapture(id); } catch (_) { /* noop */ } }
+  function safeRelease(el, id) { try { el.releasePointerCapture(id); } catch (_) { /* noop */ } }
+
+  // ── 結束 ──
+  function finish(cleared) {
+    state.over = true;
+    handSlot.textContent = '';
+    handHint.textContent = cleared ? '整副牌全部進了時間軸。' : '時間軸暫時關門。';
+    overScore.textContent = String(state.score);
+    const best = Number(store.get('best', 0)) || 0;
+    const plays = (Number(store.get('plays', 0)) || 0) + 1;
+    store.set('plays', plays);
+    overSub.textContent = cleared
+      ? '你把整副牌都排完了——最佳紀錄 ' + best + '，這是你第 ' + plays + ' 次上工。'
+      : '最佳紀錄 ' + best + ' 張 · 這是你第 ' + plays + ' 次上工。';
+    // 佇列裡還沒放完的錯位揭示，一次補在結束畫面上
+    const card = overEl.querySelector ? overEl.querySelector('.over-card') : null;
+    const stale = overEl.querySelector ? overEl.querySelector('.left-over') : null;
+    if (stale) stale.remove();
+    if (card && state.queue.length) {
+      const box = document.createElement('div');
+      box.className = 'deep-time left-over';
+      const h = document.createElement('h3');
+      h.textContent = '還沒來得及告訴你';
+      box.appendChild(h);
+      state.queue.forEach((s) => {
+        const p = document.createElement('p');
+        p.innerHTML = s.html;
+        box.appendChild(p);
+      });
+      const deep = card.querySelector('.deep-time');
+      if (deep && deep.parent !== undefined) card.appendChild(box);
+      else card.appendChild(box);
+    }
+    state.queue = [];
+
+    overEl.hidden = false;
+    setTimeout(() => { const b = $('again'); if (b) b.focus(); }, 60);
+  }
+
+  // ── 開局 ──
+  function start() {
+    state.pool = PK.shuffle(DECK.slice());
+    state.placed = [];
+    state.current = null;
+    state.lives = 3;
+    state.score = 0;
+    state.streak = 0;
+    state.fired = new Set();
+    state.queue = [];
+    state.over = false;
+
+    // 先送一張當錨點（已知年份）
+    state.placed.push(state.pool.pop());
+
+    livesEl.textContent = '♥♥♥';
+    streakEl.textContent = '0';
+    scoreEl.textContent = '0';
+    bestEl.textContent = String(Number(store.get('best', 0)) || 0);
+    revealLine.className = 'reveal-line';
+    revealLine.textContent = '時間軸上先擺好一張——其餘 ' + state.pool.length + ' 張，交給你。';
+    overEl.hidden = true;
+    shockEl.hidden = true;
+
+    renderRail(null);
+    deal();
+  }
+
+  $('restart').addEventListener('click', start);
+  $('again').addEventListener('click', start);
+
+  // 鍵盤：在空隙之間用左右鍵移動
+  rail.addEventListener('keydown', (ev) => {
+    if (ev.key !== 'ArrowLeft' && ev.key !== 'ArrowRight') return;
+    const slots = Array.from(rail.querySelectorAll('.slot'));
+    const i = slots.indexOf(document.activeElement);
+    if (i < 0) return;
+    ev.preventDefault();
+    const j = ev.key === 'ArrowLeft' ? Math.max(0, i - 1) : Math.min(slots.length - 1, i + 1);
+    slots[j].focus();
+  });
+
+  start();
+})();
+</script>
 </body>
 </html>

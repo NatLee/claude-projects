@@ -17,17 +17,6 @@ const statsEl = $('#stats');
 const liveEl  = $('#live');
 const nameEl  = $('#cityname');
 
-/* ---------- 動態偵聽 prefers-reduced-motion ---------- */
-let RM = false;
-const rmq = window.matchMedia('(prefers-reduced-motion: reduce)');
-function syncRM() {
-  RM = rmq.matches;
-  if (RM) { stopLoop(); scheduleRender(); }
-  else kickLoop();
-}
-if (rmq.addEventListener) rmq.addEventListener('change', syncRM);
-else if (rmq.addListener) rmq.addListener(syncRM);
-
 /* ---------- 狀態 ---------- */
 let W = 0, H = 0, DPR = 1;
 let phase = 'draw';            // draw | reveal | alive
@@ -42,26 +31,15 @@ let boosted = new Set();       // 被點亮整棟的建築 index
 let stars = [], rain = [], meteors = [];
 let plane = null;
 let nextMeteor = 0, nextPlane = 0, nextLife = 0;
-let raf = 0, prevT = 0;
-let pageVisible = !document.hidden, onScreen = true;
+let onScreen = true;
 let renderQueued = false;
 
 /* ---------- 小工具 ---------- */
-const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-const lerp  = (a, b, t) => a + (b - a) * t;
+const clamp = PK.clamp, lerp = PK.lerp;
 const rand  = (a, b) => a + Math.random() * (b - a);
 const fmt   = (n) => Math.round(n).toLocaleString('zh-Hant-TW');
 
-function lsGet(k, fb) {
-  try { const v = localStorage.getItem(LS + k); return v === null ? fb : v; }
-  catch (e) { return fb; }
-}
-function lsSet(k, v) {
-  try { localStorage.setItem(LS + k, v); } catch (e) { /* 私密模式無妨 */ }
-}
-function lsDel(k) {
-  try { localStorage.removeItem(LS + k); } catch (e) {}
-}
+const store = PK.store(LS);
 
 function announce(msg) { liveEl.textContent = msg; }
 
@@ -222,7 +200,7 @@ function renderScene(view) {
   /* 星星 */
   if (nk > 0.02) {
     for (const s of view.stars) {
-      const tw = (RM || isStatic) ? 0.8 : 0.55 + 0.45 * Math.sin(now / 1400 + s.ph);
+      const tw = (PK.reduced() || isStatic) ? 0.8 : 0.55 + 0.45 * Math.sin(now / 1400 + s.ph);
       c.globalAlpha = nk * tw * s.a;
       c.fillStyle = '#dfe8ff';
       c.fillRect(s.x * w, s.y * (g ? g.gy : h) * 0.85, s.r, s.r);
@@ -305,7 +283,7 @@ function renderScene(view) {
       c.moveTo(b.x + b.w / 2, byTop);
       c.lineTo(b.x + b.w / 2, byTop - 14);
       c.stroke();
-      const on = isStatic || RM ? true : Math.sin(now / 700 + bi) > 0;
+      const on = isStatic || PK.reduced() ? true : Math.sin(now / 700 + bi) > 0;
       if (on) {
         c.fillStyle = '#ff5d5d';
         c.beginPath(); c.arc(b.x + b.w / 2, byTop - 15.5, 1.8, 0, Math.PI * 2); c.fill();
@@ -318,7 +296,7 @@ function renderScene(view) {
       let a = win.lit;
       if (isStatic) a = boost ? 1 : win.target;
       if (a <= 0.01) continue;
-      if (win.flick && !RM && !isStatic && !boost) a *= 0.72 + 0.28 * Math.sin(now / 260 + win.ph);
+      if (win.flick && !PK.reduced() && !isStatic && !boost) a *= 0.72 + 0.28 * Math.sin(now / 260 + win.ph);
       c.globalAlpha = 0.92 * a;
       c.fillStyle = '#ffc98f';
       c.fillRect(win.x, win.y, 3.6, 5);
@@ -339,7 +317,7 @@ function renderScene(view) {
     c.beginPath();
     for (const s of g.waterSpans) c.rect(s[0], gy, s[1] - s[0], h - gy);
     c.clip();
-    const wob = (RM || isStatic) ? 0 : 1;
+    const wob = (PK.reduced() || isStatic) ? 0 : 1;
     for (let bi = 0; bi < g.buildings.length; bi++) {
       const b = g.buildings[bi];
       const boost = boosted.has(bi);
@@ -374,7 +352,7 @@ function renderScene(view) {
 
   /* 雨 */
   if (weather === 'rain') {
-    if (!RM && !isStatic) {
+    if (!PK.reduced() && !isStatic) {
       c.strokeStyle = 'rgba(170,190,230,0.34)';
       c.lineWidth = 1;
       c.beginPath();
@@ -414,7 +392,7 @@ function renderStroke(c) {
 function step(now, dt) {
   /* 天色過渡 */
   if (Math.abs(skyT - skyTarget) > 0.001) {
-    const k = RM ? 1 : 1 - Math.exp(-dt / 550);
+    const k = PK.reduced() ? 1 : 1 - Math.exp(-dt / 550);
     skyT = lerp(skyT, skyTarget, k);
     if (Math.abs(skyT - skyTarget) <= 0.001) skyT = skyTarget;
   }
@@ -428,7 +406,7 @@ function step(now, dt) {
       for (const win of b.windows) {
         let target = boost ? 1 : win.target;
         if (phase === 'reveal' && now < revealAt + bDelay + win.delay) target = 0;
-        const rate = RM ? 1 : clamp(dt / 340, 0, 1);
+        const rate = PK.reduced() ? 1 : clamp(dt / 340, 0, 1);
         win.lit += (target - win.lit) * rate;
       }
     }
@@ -439,7 +417,7 @@ function step(now, dt) {
     }
 
     /* 城市的呼吸：偶爾有人回家 / 關燈 */
-    if (phase === 'alive' && !RM && now > nextLife) {
+    if (phase === 'alive' && !PK.reduced() && now > nextLife) {
       nextLife = now + rand(2200, 5200);
       const b = geo.buildings[Math.floor(Math.random() * geo.buildings.length)];
       if (b && b.windows.length && !boosted.size) {
@@ -450,7 +428,7 @@ function step(now, dt) {
   }
 
   /* 流星 / 飛機 / 雨（減速模式全部跳過） */
-  if (!RM && phase === 'alive' && nightK(skyT) > 0.4) {
+  if (!PK.reduced() && phase === 'alive' && nightK(skyT) > 0.4) {
     if (now > nextMeteor) {
       nextMeteor = now + rand(16000, 38000);
       meteors.push({ x: rand(W * 0.2, W * 0.9), y: rand(20, H * 0.3), vx: -rand(320, 480), vy: rand(120, 200), life: 0 });
@@ -471,7 +449,7 @@ function step(now, dt) {
     plane.x += plane.v * dt / 1000;
     if (plane.x > W + 20) plane = null;
   }
-  if (weather === 'rain' && !RM) {
+  if (weather === 'rain' && !PK.reduced()) {
     for (const d of rain) {
       d.y += d.v * dt / 1000;
       d.x -= d.v * 0.16 * dt / 1000;
@@ -486,44 +464,30 @@ function render(now) {
   if (phase === 'draw') renderStroke(ctx);
 }
 
-function loop(now) {
-  raf = 0;
-  const dt = Math.min(64, now - prevT || 16);
-  prevT = now;
-  step(now, dt);
+function loop(dt, now) {
+  step(now, Math.min(64, dt * 1000 || 16));
   render(now);
-  if (!RM && pageVisible && onScreen) raf = requestAnimationFrame(loop);
 }
 function kickLoop() {
-  if (RM || raf || !pageVisible || !onScreen) return;
-  prevT = performance.now();
-  raf = requestAnimationFrame(loop);
+  if (PK.reduced() || !onScreen) return;
+  PK.tick(loop);
 }
-function stopLoop() {
-  if (raf) { cancelAnimationFrame(raf); raf = 0; }
-}
+function stopLoop() { PK.untick(loop); }
 /* 減速模式：事件驅動、單張渲染 */
 function scheduleRender() {
-  if (!RM) { kickLoop(); return; }
+  if (!PK.reduced()) { kickLoop(); return; }
   if (renderQueued) return;
   renderQueued = true;
-  requestAnimationFrame((now) => {
+  setTimeout(() => {
     renderQueued = false;
+    const now = performance.now();
     step(now, 1000);          // RM 下所有過渡一步到位
     render(now);
-  });
+  }, 16);
 }
 
-document.addEventListener('visibilitychange', () => {
-  pageVisible = !document.hidden;
-  if (pageVisible) kickLoop(); else stopLoop();
-});
-if (window.IntersectionObserver) {
-  new window.IntersectionObserver((es) => {
-    onScreen = es[0].isIntersecting;
-    if (onScreen) kickLoop(); else stopLoop();
-  }).observe(canvas);
-}
+PK.seen(canvas, (v) => { onScreen = v; if (v) kickLoop(); else stopLoop(); });
+PK.onMotionChange((r) => { if (r) { stopLoop(); scheduleRender(); } else kickLoop(); });
 
 /* ============================================================
    建城 & 揭幕
@@ -545,10 +509,10 @@ function buildCity(norm, opts) {
 
   phase = 'reveal';
   revealAt = performance.now();
-  revealEnd = revealAt + (RM ? 0 : maxD + 400);
+  revealEnd = revealAt + (PK.reduced() ? 0 : maxD + 400);
   skyTarget = 0.5;
   syncSkyButtons();
-  if (RM) {
+  if (PK.reduced()) {
     phase = 'alive';
     skyT = 0.5;
     canvas.classList.add('alive');
@@ -575,34 +539,36 @@ function cityStats() {
 }
 
 /* 數字滾動 */
-let statTween = 0;
+let statTween = null;
 const shown = { n: 0, lit: 0, pop: 0 };
 function refreshStats(announceIt) {
   const s = cityStats();
+  PK.untick(statTween);
   if (!s) { statsEl.textContent = '畫下第一筆，城市就會醒來。'; return; }
   const draw = () => {
     statsEl.innerHTML =
-      `<span class="num">${fmt(shown.n)}</span> 棟樓 · ` +
-      `<span class="num">${fmt(shown.lit)}</span> 扇窗亮著 · ` +
-      `人口約 <span class="num">${fmt(shown.pop)}</span> 人` +
+      `<span class="pk-num">${fmt(shown.n)}</span> 棟樓 · ` +
+      `<span class="pk-num">${fmt(shown.lit)}</span> 扇窗亮著 · ` +
+      `人口約 <span class="pk-num">${fmt(shown.pop)}</span> 人` +
       (s.harbor ? ' · 有一座海港' : '');
   };
-  if (RM) {
+  if (PK.reduced()) {
     shown.n = s.n; shown.lit = s.lit; shown.pop = s.pop;
     draw();
   } else {
-    cancelAnimationFrame(statTween);
-    const from = { ...shown }, t0 = performance.now();
-    const tick = (now) => {
-      const k = clamp((now - t0) / 550, 0, 1);
-      const e = 1 - Math.pow(1 - k, 3);
+    PK.untick(statTween);
+    const from = { ...shown };
+    let t = 0;
+    statTween = (dt) => {
+      t += dt * 1000;
+      const k = clamp(t / 550, 0, 1), e = PK.ease(k);
       shown.n = lerp(from.n, s.n, e);
       shown.lit = lerp(from.lit, s.lit, e);
       shown.pop = lerp(from.pop, s.pop, e);
       draw();
-      if (k < 1) statTween = requestAnimationFrame(tick);
+      if (k >= 1) PK.untick(statTween);
     };
-    statTween = requestAnimationFrame(tick);
+    PK.tick(statTween);
   }
   if (announceIt) {
     announce(`城市建成：${s.n} 棟樓、${s.lit} 扇窗亮著、人口約 ${s.pop} 人` + (s.harbor ? '，還有一座海港。' : '。'));
@@ -636,7 +602,7 @@ canvas.addEventListener('pointerdown', (e) => {
 canvas.addEventListener('pointermove', (e) => {
   if (drawing) {
     drawPts.push(evPos(e));
-    if (RM) scheduleRender();
+    if (PK.reduced()) scheduleRender();
     return;
   }
   if (phase !== 'alive' || !geo) return;
@@ -644,7 +610,7 @@ canvas.addEventListener('pointermove', (e) => {
   const before = hoverI;
   hoverI = hitBuilding(p.x, p.y);
   canvas.style.cursor = hoverI >= 0 ? 'pointer' : 'default';
-  if (hoverI !== before && RM) scheduleRender();
+  if (hoverI !== before && PK.reduced()) scheduleRender();
 });
 canvas.addEventListener('pointerup', (e) => {
   if (!drawing) return;
@@ -659,7 +625,7 @@ canvas.addEventListener('pointerup', (e) => {
     return;
   }
   pointsNorm = decimate(drawPts).map((p) => [p.x / W, p.y / H]);
-  lsSet('points', JSON.stringify(pointsNorm.map((p) => [Math.round(p[0] * 1000) / 1000, Math.round(p[1] * 1000) / 1000])));
+  store.set('points', pointsNorm.map((p) => [Math.round(p[0] * 1000) / 1000, Math.round(p[1] * 1000) / 1000]));
   drawPts = [];
   buildCity(pointsNorm, {});
 });
@@ -742,7 +708,7 @@ document.querySelectorAll('[data-weather]').forEach((btn) => {
   btn.addEventListener('click', () => {
     document.querySelectorAll('[data-weather]').forEach((b) => b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'));
     weather = btn.dataset.weather;
-    lsSet('weather', weather);
+    store.set('weather', weather);
     if (weather === 'rain') initRain();
     scheduleRender();
   });
@@ -757,7 +723,7 @@ $('#redraw').addEventListener('click', () => {
   hoverI = selI = -1;
   meteors = []; plane = null;
   canvas.classList.remove('alive');
-  lsDel('points');
+  store.del('points');
   skyTarget = 0.15;
   syncSkyButtons();
   hintEl.classList.remove('gone');
@@ -784,13 +750,13 @@ $('#dice').addEventListener('click', () => {
     pts.push([x, clamp(y, 0.15, 0.95)]);
   }
   pointsNorm = pts;
-  lsSet('points', JSON.stringify(pts.map((p) => [Math.round(p[0] * 1000) / 1000, Math.round(p[1] * 1000) / 1000])));
+  store.set('points', pts.map((p) => [Math.round(p[0] * 1000) / 1000, Math.round(p[1] * 1000) / 1000]));
   buildCity(pts, {});
 });
 
 /* ---------- 城市命名 ---------- */
 nameEl.addEventListener('input', () => {
-  lsSet('name', nameEl.value.slice(0, 10));
+  store.set('name', nameEl.value.slice(0, 10));
   updateCanvasLabel();
 });
 
@@ -854,8 +820,8 @@ $('#postcard').addEventListener('click', () => {
     setTimeout(() => URL.revokeObjectURL(url), 4000);
   }, 'image/png');
 
-  const sent = Number(lsGet('postcards', '0')) + 1;
-  lsSet('postcards', String(sent));
+  const sent = Number(store.get('postcards', 0)) + 1;
+  store.set('postcards', sent);
   btn.classList.add('sent');
   btn.textContent = '已寄出 ✓';
   announce(`明信片已存成圖片，這是第 ${sent} 張。`);
@@ -883,7 +849,7 @@ let resizeTimer = 0;
 function resize() {
   const r = frame.getBoundingClientRect();
   const cw = Math.max(280, r.width - 20);
-  const ch = Math.round(clamp(cw * 0.56, 220, window.innerHeight * 0.62));
+  const ch = Math.round(clamp(cw * 0.56, 320, window.innerHeight * 0.58));
   DPR = Math.min(2, window.devicePixelRatio || 1);
   const pw = Math.round(cw * DPR), ph = Math.round(ch * DPR);
   if (canvas.width === pw && canvas.height === ph && W === cw && H === ch) return; // 尺寸沒變就不重設、不重生星空與雨
@@ -913,17 +879,15 @@ window.addEventListener('resize', () => {
    啟動：讀回上次的城市
    ============================================================ */
 function init() {
-  syncRM();
-  nameEl.value = lsGet('name', '');
-  weather = lsGet('weather', 'clear');
+  nameEl.value = String(store.get('name', ''));
+  weather = store.get('weather', 'clear');
   document.querySelectorAll('[data-weather]').forEach((b) =>
     b.setAttribute('aria-pressed', b.dataset.weather === weather ? 'true' : 'false'));
 
   resize();
   if (weather === 'rain') initRain();
 
-  let saved = null;
-  try { saved = JSON.parse(lsGet('points', 'null')); } catch (e) { saved = null; }
+  const saved = store.get('points', null);
   if (Array.isArray(saved) && saved.length > 8) {
     pointsNorm = saved;
     buildCity(pointsNorm, { quick: true });

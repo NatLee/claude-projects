@@ -1,245 +1,151 @@
 <!DOCTYPE html>
-<html lang="zh-Hant">
+<html data-look="split" lang="zh-Hant-TW" data-skin="card">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>專家會診 — 兆級參數，每次只醒來一小撮</title>
 <meta name="description" content="很多人以為大模型每算一個字都動用全部參數。其實像 Mixtral、DeepSeek 這類 Mixture of Experts（MoE）模型，每個 token 只被路由器送去少數幾個專家——上兆參數，卻只啟動一小撮。這頁把稀疏啟動與路由做成看得見的互動，底下真的在跑一個小型 MoE。純靜態、零外部資源、不呼叫任何 AI API。">
-<link rel="stylesheet" href="style.css">
+<script src="../../../assets/kit/kit.js" data-use="seg bars field"></script>
+<style>
+:root{ --pk-bg:#cbe3de; --pk-ink:#12282a; --pk-accent:#0c5d5e; --pk-h1:clamp(64px,11vw,150px); }
+.top{ display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:18px 48px; margin-bottom:22px; }
+.poster{ display:grid; grid-template-columns:repeat(4,1fr); gap:10px; flex:1 1 300px; max-width:520px; }
+.poster i{ aspect-ratio:3/4; display:grid; place-items:center; font:800 clamp(20px,3vw,34px) var(--pk-head); border-radius:14px; background:var(--pk-panel); box-shadow:inset 0 8px 0 var(--hue); }
+.poster i.on{ background:var(--hue); color:#fff; translate:0 -8px; }
+.poster i{ font-style:normal; }
+.skip{ position:fixed; left:12px; top:-80px; z-index:60; } .skip:focus{ top:12px; }
+.pk-hero{ align-items:flex-start; padding:62px 0 30px; min-height:0; }
+.pk-hero h1{ margin:0; line-height:1.08; letter-spacing:-.04em; }
+.sub{ font:800 clamp(21px,3vw,34px)/1.4 var(--pk-head); margin:.2em 0 .5em; color:var(--pk-accent); }
+.pk-hero .pk-lede{ max-width:62em; font-size:16.5px; }
+h2 span{ color:var(--pk-accent); margin-right:.45em; }
+code{ font-family:var(--pk-mono); font-size:.9em; }
+#bench{ scroll-margin-top:20px; }
+.bench{ display:grid; gap:20px 44px; align-items:start; }
+.bench > *{ min-width:0; }
+.bench .pk-field{ display:flex; }
+#preset-chips{ margin:10px 0 14px; gap:6px; }
+.bench .pk-btn{ white-space:nowrap; }
+#tok-strip{ display:flex; flex-wrap:wrap; gap:6px; margin-top:14px; min-height:44px; }
+.tok-chip{ width:40px; height:40px; display:grid; place-items:center; cursor:pointer; font-size:20px; border-radius:10px; background:var(--pk-panel); border-bottom:5px solid transparent; }
+.tok-chip.done{ border-color:var(--hue); } .tok-chip.cur{ background:var(--pk-ink); color:var(--pk-bg); }
+#route-readout{ min-height:5.6em; }
+.stage{ position:relative; }
+.wires{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; overflow:visible; }
+.wire{ fill:none; stroke-linecap:round; }
+.router{ width:max-content; max-width:100%; margin:0 auto 64px; text-align:center; background:var(--pk-ink); color:var(--pk-bg); border-radius:var(--pk-r); padding:8px 26px; line-height:1.4; }
+.router b{ display:block; font:800 52px/1.2 var(--pk-head); } .router small{ font-size:13px; }
+#experts{ display:grid; grid-template-columns:repeat(4,1fr); gap:8px; }
+.expert{ position:relative; text-align:center; padding:12px 4px 8px; border-radius:14px; background:var(--pk-panel); box-shadow:inset 0 6px 0 var(--hue); transition:background .25s,color .25s,transform .25s; }
+.expert > b{ display:block; font:800 clamp(24px,3.4vw,40px)/1.3 var(--pk-head); }
+.expert small{ display:block; font-size:13px; } .ex-weight{ min-height:1.5em; font-weight:700; }
+.expert .pk-meter{ height:5px; margin:4px 8px 0; }
+.expert.is-awake{ background:var(--hue); color:#fff; transform:translateY(-4px); } .expert.is-awake .pk-meter > i{ background:#fff; }
+.nums b{ font-size:clamp(32px,5vw,64px); }
+#p-bar{ height:18px; }
+#p-grid{ display:flex; flex-wrap:wrap; gap:4px; margin:16px 0 4px; }
+.pcell{ width:18px; height:18px; border-radius:4px; background:color-mix(in oklab, var(--pk-ink) 14%, var(--pk-bg)); } .pcell.lit{ background:var(--pk-accent); }
+.srcs{ font-size:15px; line-height:1.75; padding-left:1.2em; }
+.pk-cols ul{ padding-left:1.1em; }
+@media (min-width:860px){ .bench{ grid-template-columns:1fr 1.15fr; } }
+@media (max-width:859px){ .bench > .stage{ order:-1; } .router{ margin-bottom:36px; } .router b{ font-size:36px; } .router small{ display:none; } }
+</style>
 </head>
 <body>
-<a class="skip-link" href="#main">跳到主要內容</a>
+<a class="pk-btn skip" href="#main">跳到主要內容</a>
+<a class="pk-home" href="../../../index.html">← 回首頁</a>
 
-<a class="back-link" href="../../../index.html" aria-label="回到首頁">
-  <span aria-hidden="true">←</span> 回首頁
-</a>
-
-<!-- ============================ HERO ============================ -->
-<header class="hero" role="banner">
-  <canvas id="bg-canvas" class="hero-canvas" aria-hidden="true"></canvas>
-  <div class="hero-inner">
-    <p class="eyebrow" data-reveal>網路趣聞・冷知識 · 稀疏啟動</p>
-    <h1 class="hero-title" data-reveal>專家會診</h1>
-    <p class="hero-sub" data-reveal>兆級參數，每次只醒來一小撮</p>
-    <p class="hero-lead" data-reveal>
-      很多人以為，大型語言模型每吐一個字，都得動用它<strong>全部</strong>的參數。其實像
-      <strong>Mixtral</strong>、<strong>DeepSeek</strong>、以及被廣泛傳聞的 <strong>GPT-4</strong>
-      這類採用「專家混合（Mixture of Experts, MoE）」的模型，內部養了一大群「專家」子網路，
-      但每個字只會被一個「路由器」送去<strong>其中少少幾個</strong>——所以它能有上兆參數，
-      每個字卻只叫醒一小撮。這頁把「稀疏啟動 ＋ 路由」變成看得見、能親手玩的東西，
-      而且底下<strong>真的在跑一個小型 MoE</strong>：路由、稀疏加總、負載平衡都是當場算的。
-    </p>
-    <div class="hero-tags" data-reveal>
-      <span class="htag t-a">Mixtral 8x7B · 8 選 2</span>
-      <span class="htag t-b">Switch · top-1 · 兆級</span>
-      <span class="htag t-c">DeepSeek-V3 · 671B→37B</span>
-      <span class="htag t-d">稀疏啟動</span>
+<header class="pk-hero">
+  <div class="pk-wrap is-wide">
+    <div class="top"><div>
+    <p class="pk-kicker">網路趣聞・冷知識 · 稀疏啟動</p>
+    <h1>專家會診</h1>
+    <p class="sub">兆級參數，每次只醒來一小撮</p>
     </div>
-    <a class="hero-cta" href="#bench" data-reveal>去路由台開跑 ↓</a>
+    <div class="poster" aria-hidden="true"><i style="--hue:#064ca6">#0</i><i style="--hue:#632ca8">#1</i><i style="--hue:#830053" class="on">#2</i><i style="--hue:#8a1100">#3</i><i style="--hue:#672a00">#4</i><i style="--hue:#004f00" class="on">#5</i><i style="--hue:#005749">#6</i><i style="--hue:#004471">#7</i></div></div>
+    <p class="pk-lede">很多人以為，大型語言模型每吐一個字，都得動用它<strong>全部</strong>的參數。其實像 <strong>Mixtral</strong>、<strong>DeepSeek</strong>、以及被廣泛傳聞的 <strong>GPT-4</strong> 這類採用「專家混合（Mixture of Experts, MoE）」的模型，內部養了一大群「專家」子網路，但每個字只會被一個「路由器」送去<strong>其中少少幾個</strong>——所以它能有上兆參數，每個字卻只叫醒一小撮。這頁把「稀疏啟動 ＋ 路由」變成看得見、能親手玩的東西，而且底下<strong>真的在跑一個小型 MoE</strong>：路由、稀疏加總、負載平衡都是當場算的。</p>
+    <p class="pk-row"><span class="pk-tag">Mixtral 8x7B · 8 選 2</span><span class="pk-tag">Switch · top-1 · 兆級</span><span class="pk-tag">DeepSeek-V3 · 671B→37B</span><span class="pk-tag">稀疏啟動</span><a class="pk-btn is-small" href="#bench">去路由台開跑 ↓</a></p>
   </div>
 </header>
 
 <main id="main">
-
-  <!-- ==================== 01 路由台 ==================== -->
-  <section class="sec" id="bench" aria-labelledby="bench-h">
-    <div class="sec-head" data-reveal>
-      <span class="sec-num">01</span>
+  <section class="pk-wrap is-wide pk-beat" id="bench">
+    <h2><span>01</span>路由台：看每個字被送去哪幾個專家</h2>
+    <p>打一段字（中文以「字」為一個 token），或選一句範例。每個 token 通過<strong>路由器</strong>，亮起它被送去的 <em>k</em> 個專家，其他專家保持暗——<strong>暗的就是沒被啟動、不花計算</strong>。這裡的路由與稀疏加總都是當場算的，不是預錄動畫。</p>
+    <div class="bench">
       <div>
-        <h2 id="bench-h">路由台：看每個字被送去哪幾個專家</h2>
-        <p class="sec-desc">
-          打一段字（中文以「字」為一個 token），或選一句範例。每個 token 通過<strong>路由器</strong>，
-          亮起它被送去的 <em>k</em> 個專家，其他專家保持暗——<strong>暗的就是沒被啟動、不花計算</strong>。
-          這裡的路由與稀疏加總都是當場算的，不是預錄動畫。
-        </p>
+        <label class="pk-field">輸入 token<input id="tok-input" type="text" maxlength="40" autocomplete="off" spellcheck="false" aria-describedby="tok-hint" value="量子電腦運算快得驚人"></label>
+        <p class="pk-note" id="tok-hint">中文一個字＝一個 token；也可打英數字。</p>
+        <div class="pk-row" id="preset-chips" role="group" aria-label="範例句"></div>
+        <div class="pk-row">
+          <span>top-k</span>
+          <div class="pk-seg" id="k-seg" role="group" aria-label="每個 token 送去幾個專家（top-k）"><button type="button" value="1">1</button><button type="button" value="2">2</button><button type="button" value="3">3</button></div>
+          <button type="button" id="btn-send" class="pk-btn">整句送入</button>
+          <button type="button" id="btn-step" class="pk-btn is-ghost">下一個字 ▸</button>
+          <button type="button" id="btn-auto" class="pk-btn is-ghost" aria-pressed="false">自動播放</button>
+          <button type="button" id="btn-clear" class="pk-btn is-ghost">清空</button>
+        </div>
+        <div id="tok-strip" aria-label="token 卷軸"></div>
+        <p class="pk-out" id="route-readout" aria-live="polite" role="status">按「整句送入」或「下一個字」，看每個 token 被路由到哪些專家。</p>
       </div>
-    </div>
-
-    <div class="bench" data-reveal>
-      <!-- 控制列 -->
-      <div class="controls">
-        <div class="ctrl-row">
-          <label class="ctrl-label" for="tok-input">輸入 token</label>
-          <input id="tok-input" class="tok-input" type="text" maxlength="40"
-                 autocomplete="off" spellcheck="false"
-                 aria-describedby="tok-hint"
-                 value="量子電腦運算快得驚人">
-          <p id="tok-hint" class="ctrl-hint">中文一個字＝一個 token；也可打英數字。</p>
-        </div>
-        <div class="ctrl-row chips" id="preset-chips" role="group" aria-label="範例句">
-          <!-- JS 生成 -->
-        </div>
-        <div class="ctrl-row ctrl-actions">
-          <div class="kseg" id="k-seg" role="group" aria-label="每個 token 送去幾個專家（top-k）">
-            <span class="kseg-label">top-k</span>
-            <button type="button" class="kbtn" data-k="1" aria-pressed="false">1</button>
-            <button type="button" class="kbtn" data-k="2" aria-pressed="true">2</button>
-            <button type="button" class="kbtn" data-k="3" aria-pressed="false">3</button>
-          </div>
-          <div class="btn-group">
-            <button type="button" id="btn-step" class="btn">下一個字 ▸</button>
-            <button type="button" id="btn-auto" class="btn" aria-pressed="false">自動播放</button>
-            <button type="button" id="btn-send" class="btn btn-primary">整句送入</button>
-            <button type="button" id="btn-clear" class="btn btn-ghost">清空</button>
-          </div>
-        </div>
-      </div>
-
-      <!-- 舞台：路由器 + 8 個專家 + 連線 -->
       <div class="stage" id="stage">
-        <svg class="wires" id="wires" aria-hidden="true" preserveAspectRatio="none"></svg>
-        <div class="router" id="router">
-          <div class="router-core">
-            <span class="router-title">路由器</span>
-            <span class="router-token" id="router-token" aria-hidden="true">·</span>
-          </div>
-          <p class="router-sub">gating：對每個專家算分數 → 取 top-k</p>
-        </div>
-        <div class="experts" id="experts" role="list" aria-label="專家群">
-          <!-- JS 生成 8 個專家 -->
-        </div>
+        <svg class="wires" id="wires" aria-hidden="true"></svg>
+        <div class="router" id="router">路由器<b id="router-token" aria-hidden="true">·</b><small>gating：對每個專家算分數 → 取 top-k</small></div>
+        <div id="experts" role="list" aria-label="專家群"></div>
       </div>
+    </div>
+    <ul class="pk-facts">
+      <li><b id="stat-active">—</b>這個 token 用了幾個專家</li>
+      <li><b id="stat-ratio">—</b>這個 token 的專家啟動比例</li>
+      <li><b id="stat-distinct">0</b>整句用到的不同專家</li>
+      <li><b id="stat-total">0</b>已處理的 token 數</li>
+    </ul>
+    <p class="pk-note">專家的顏色只是編號識別；<strong>路由器一定要算</strong>（它負責決定去哪），真正稀疏、可以省下的是<strong>專家</strong>。同一個字每次都走同一條路（決定性）；不同字走哪裡，是這個小 MoE <strong>訓練後學出來的</strong>。</p>
+  </section>
 
-      <!-- token 卷軸 -->
-      <div class="tok-strip-wrap">
-        <div class="tok-strip" id="tok-strip" aria-label="token 卷軸"></div>
-      </div>
-
-      <!-- 即時讀數 -->
-      <p class="route-readout" id="route-readout" aria-live="polite" role="status">
-        按「整句送入」或「下一個字」，看每個 token 被路由到哪些專家。
-      </p>
-
-      <!-- 統計 -->
-      <div class="statbar" id="statbar">
-        <div class="stat"><span class="stat-num" id="stat-active">—</span><span class="stat-cap">這個 token 用了幾個專家</span></div>
-        <div class="stat"><span class="stat-num" id="stat-ratio">—</span><span class="stat-cap">這個 token 的專家啟動比例</span></div>
-        <div class="stat"><span class="stat-num" id="stat-distinct">0</span><span class="stat-cap">整句用到的不同專家</span></div>
-        <div class="stat"><span class="stat-num" id="stat-total">0</span><span class="stat-cap">已處理的 token 數</span></div>
-      </div>
-      <p class="fineprint">
-        專家的顏色只是編號識別；<strong>路由器一定要算</strong>（它負責決定去哪），真正稀疏、可以省下的是<strong>專家</strong>。
-        同一個字每次都走同一條路（決定性）；不同字走哪裡，是這個小 MoE <strong>訓練後學出來的</strong>。
-      </p>
+  <section class="pk-band pk-theme" id="scale" style="--pk-bg:#0e3b40;--pk-ink:#e4f4ef;--pk-accent:#ffc861">
+    <div class="pk-wrap is-wide">
+      <h2><span>02</span>哇：總參數很大，這個 token 只醒來一小撮</h2>
+      <p>MoE 最反直覺的地方——<strong>參數量</strong>決定它「學得下多少東西」，<strong>每個 token 實際動用的參數</strong>才決定「這一步要算多少」。兩者可以差很多。挑一個模型看看。</p>
+      <div class="pk-seg" id="model-seg" role="group" aria-label="選擇模型"><button type="button" value="mixtral" aria-pressed="true">Mixtral 8x7B</button><button type="button" value="deepseek" aria-pressed="false">DeepSeek-V3</button><button type="button" value="switch" aria-pressed="false">Switch-C</button><button type="button" value="gpt4" aria-pressed="false">GPT-4（傳聞）</button><button type="button" value="toy" aria-pressed="false">本頁教學版</button></div>
+      <ul class="pk-facts nums">
+        <li><b id="p-total">—</b>總參數</li>
+        <li><b id="p-active">—</b>這個 token 只醒來</li>
+        <li><b id="p-ratio">—</b>啟動比例</li>
+      </ul>
+      <span class="pk-meter" id="p-bar" aria-hidden="true"><i></i></span>
+      <p class="pk-legend"><span><i style="--c:color-mix(in oklab,var(--pk-ink) 14%,var(--pk-bg))"></i>總參數（容量）</span><span><i style="--c:var(--pk-accent)"></i>本 token 啟動（算力）</span></p>
+      <div id="p-grid" aria-hidden="true"></div>
+      <p class="pk-note" id="p-gridcap"></p>
+      <p id="p-note"></p>
+      <p class="pk-note">數字都是查證過的公開資料；<strong>GPT-4 的部分是非官方傳聞</strong>（OpenAI 從未證實），已明確標示。Switch-C 用 top-1（每 token 只 1 個專家），所以強調的是「總參數 vs 每步算力」而非啟動比例。</p>
     </div>
   </section>
 
-  <!-- ==================== 02 參數 vs 啟動 ==================== -->
-  <section class="sec" id="scale" aria-labelledby="scale-h">
-    <div class="sec-head" data-reveal>
-      <span class="sec-num">02</span>
-      <div>
-        <h2 id="scale-h">哇：總參數很大，這個 token 只醒來一小撮</h2>
-        <p class="sec-desc">
-          MoE 最反直覺的地方——<strong>參數量</strong>決定它「學得下多少東西」，
-          <strong>每個 token 實際動用的參數</strong>才決定「這一步要算多少」。兩者可以差很多。挑一個模型看看。
-        </p>
-      </div>
+  <section class="pk-wrap is-wide pk-beat" id="balance">
+    <h2><span>03</span>負載平衡：別讓少數專家過勞、其他餓死</h2>
+    <p>如果大家都愛去同一個專家，它會被操爆、其他專家卻閒著（甚至<strong>餓死</strong>、幾乎沒被訓練到）。這裡灌進一批「偏心」的 token，開關<strong>負載平衡</strong>，看分布怎麼從失衡變均勻。</p>
+    <div class="pk-row">
+      <button type="button" id="lb-feed" class="pk-btn">灌入一批 token（+40）</button>
+      <button type="button" id="lb-reset" class="pk-btn is-ghost">歸零</button>
+      <label class="pk-check"><input type="checkbox" id="lb-toggle" role="switch">負載平衡</label>
     </div>
-
-    <div class="scale-card" data-reveal>
-      <div class="model-seg" id="model-seg" role="group" aria-label="選擇模型">
-        <button type="button" class="mbtn is-on" data-model="mixtral" aria-pressed="true">Mixtral 8x7B</button>
-        <button type="button" class="mbtn" data-model="deepseek" aria-pressed="false">DeepSeek-V3</button>
-        <button type="button" class="mbtn" data-model="switch" aria-pressed="false">Switch-C</button>
-        <button type="button" class="mbtn" data-model="gpt4" aria-pressed="false">GPT-4（傳聞）</button>
-        <button type="button" class="mbtn" data-model="toy" aria-pressed="false">本頁教學版</button>
-      </div>
-
-      <div class="scale-body">
-        <div class="scale-nums">
-          <div class="bignum">
-            <span class="bignum-val" id="p-total">—</span>
-            <span class="bignum-cap">總參數</span>
-          </div>
-          <div class="bignum bignum-active">
-            <span class="bignum-val" id="p-active">—</span>
-            <span class="bignum-cap">這個 token 只醒來</span>
-          </div>
-          <div class="bignum">
-            <span class="bignum-val" id="p-ratio">—</span>
-            <span class="bignum-cap">啟動比例</span>
-          </div>
-        </div>
-
-        <div class="pbar" aria-hidden="true">
-          <div class="pbar-track">
-            <div class="pbar-fill" id="p-bar"></div>
-          </div>
-          <div class="pbar-legend">
-            <span><i class="dot dot-total"></i>總參數（容量）</span>
-            <span><i class="dot dot-active"></i>本 token 啟動（算力）</span>
-          </div>
-        </div>
-
-        <div class="pgrid-wrap">
-          <div class="pgrid" id="p-grid" aria-hidden="true"></div>
-          <p class="pgrid-cap" id="p-gridcap"></p>
-        </div>
-
-        <p class="scale-note" id="p-note"></p>
-      </div>
-    </div>
-    <p class="fineprint">
-      數字都是查證過的公開資料；<strong>GPT-4 的部分是非官方傳聞</strong>（OpenAI 從未證實），已明確標示。
-      Switch-C 用 top-1（每 token 只 1 個專家），所以強調的是「總參數 vs 每步算力」而非啟動比例。
-    </p>
+    <div id="lb-bars" aria-hidden="true"></div>
+    <ul class="pk-facts" aria-live="polite">
+      <li><b id="lb-count">0</b>已灌入 token</li>
+      <li><b id="lb-entropy">—</b>分布 entropy（越大越均勻，上限 3.00）</li>
+      <li><b id="lb-variance">—</b>負載變異數（越小越平均）</li>
+      <li><b id="lb-max">—</b>最忙專家 / 平均</li>
+    </ul>
+    <p>關掉平衡：偏心的輸入會把少數專家操爆。打開平衡：路由器會把後來的 token 擠去比較閒的專家——分布變均勻，代價是有些 token 被送去「非本行」的專家，輸出會差一點。這正是真實 MoE 要拿捏的取捨。</p>
+    <p class="pk-note">這裡示範的是 <strong>DeepSeek-V3 那種「無輔助損失」的推論期偏置</strong>：依各專家目前的負載動態調整分數。另一條路是 <strong>Switch Transformer 的訓練期輔助損失</strong>（鼓勵平均使用）——兩者這頁都有（後者見底下說明與測試）。</p>
   </section>
 
-  <!-- ==================== 03 負載平衡 ==================== -->
-  <section class="sec" id="balance" aria-labelledby="balance-h">
-    <div class="sec-head" data-reveal>
-      <span class="sec-num">03</span>
+  <section class="pk-wrap is-wide pk-beat" id="honest">
+    <h2><span>04</span>老實說：這是教學版小 MoE</h2>
+    <p>哪些是真的、哪些是為了看得懂而簡化的，講清楚。</p>
+    <div class="pk-cols">
       <div>
-        <h2 id="balance-h">負載平衡：別讓少數專家過勞、其他餓死</h2>
-        <p class="sec-desc">
-          如果大家都愛去同一個專家，它會被操爆、其他專家卻閒著（甚至<strong>餓死</strong>、幾乎沒被訓練到）。
-          這裡灌進一批「偏心」的 token，開關<strong>負載平衡</strong>，看分布怎麼從失衡變均勻。
-        </p>
-      </div>
-    </div>
-
-    <div class="lb-card" data-reveal>
-      <div class="lb-controls">
-        <button type="button" id="lb-feed" class="btn btn-primary">灌入一批 token（+40）</button>
-        <button type="button" id="lb-reset" class="btn btn-ghost">歸零</button>
-        <label class="switch">
-          <input type="checkbox" id="lb-toggle" role="switch" aria-checked="false">
-          <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
-          <span class="switch-text">負載平衡</span>
-        </label>
-      </div>
-
-      <div class="lb-bars" id="lb-bars" aria-hidden="true"></div>
-
-      <div class="lb-metrics" aria-live="polite">
-        <div class="metric"><span class="metric-num" id="lb-count">0</span><span class="metric-cap">已灌入 token</span></div>
-        <div class="metric"><span class="metric-num" id="lb-entropy">—</span><span class="metric-cap">分布 entropy（越大越均勻，上限 3.00）</span></div>
-        <div class="metric"><span class="metric-num" id="lb-variance">—</span><span class="metric-cap">負載變異數（越小越平均）</span></div>
-        <div class="metric"><span class="metric-num" id="lb-max">—</span><span class="metric-cap">最忙專家 / 平均</span></div>
-      </div>
-      <p class="scale-note" id="lb-note">
-        關掉平衡：偏心的輸入會把少數專家操爆。打開平衡：路由器會把後來的 token 擠去比較閒的專家——
-        分布變均勻，代價是有些 token 被送去「非本行」的專家，輸出會差一點。這正是真實 MoE 要拿捏的取捨。
-      </p>
-    </div>
-    <p class="fineprint">
-      這裡示範的是 <strong>DeepSeek-V3 那種「無輔助損失」的推論期偏置</strong>：依各專家目前的負載動態調整分數。
-      另一條路是 <strong>Switch Transformer 的訓練期輔助損失</strong>（鼓勵平均使用）——兩者這頁都有（後者見底下說明與測試）。
-    </p>
-  </section>
-
-  <!-- ==================== 04 誠實聲明 ==================== -->
-  <section class="sec" id="honest" aria-labelledby="honest-h">
-    <div class="sec-head" data-reveal>
-      <span class="sec-num">04</span>
-      <div>
-        <h2 id="honest-h">老實說：這是教學版小 MoE</h2>
-        <p class="sec-desc">哪些是真的、哪些是為了看得懂而簡化的，講清楚。</p>
-      </div>
-    </div>
-    <div class="honest-grid" data-reveal>
-      <div class="honest-col honest-real">
         <h3>這些是真的在跑</h3>
         <ul>
           <li>路由器是一層<strong>線性 gating＋softmax</strong>，真的算分數、真的取 <strong>top-k</strong>。</li>
@@ -248,7 +154,7 @@
           <li>負載平衡（推論期偏置、訓練期輔助損失）都是真的機制，效果可被量化、可被 node 驗證。</li>
         </ul>
       </div>
-      <div class="honest-col honest-sim">
+      <div>
         <h3>這些是教學簡化</h3>
         <ul>
           <li>維度與專家數<strong>遠小於</strong>真實模型（這裡 8 個專家、6 維；真實模型動輒上百專家、上千維）。</li>
@@ -260,21 +166,13 @@
         </ul>
       </div>
     </div>
-    <p class="takeaway" data-reveal>
-      一句話：<strong>容量看總參數，算力看啟動參數</strong>。MoE 讓你把參數養得很大（記得住很多東西），
-      每一步卻只叫醒一小撮（算得起）。路由決定叫醒誰，負載平衡讓大家別偏食——
-      這套機制，這頁的小 MoE 和真實的大模型是一致的。
-    </p>
+    <p class="pk-pull">一句話：<strong>容量看總參數，算力看啟動參數</strong>。MoE 讓你把參數養得很大（記得住很多東西），每一步卻只叫醒一小撮（算得起）。路由決定叫醒誰，負載平衡讓大家別偏食——這套機制，這頁的小 MoE 和真實的大模型是一致的。</p>
   </section>
 
-  <!-- ==================== 資料來源 ==================== -->
-  <section class="sec sec-src" id="sources" aria-labelledby="src-h">
-    <div class="sec-head" data-reveal>
-      <span class="sec-num">05</span>
-      <div><h2 id="src-h">資料來源</h2>
-      <p class="sec-desc">概念源流與模型數字的出處（可點）。</p></div>
-    </div>
-    <ul class="src-list" data-reveal>
+  <section class="pk-wrap is-wide pk-beat" id="sources">
+    <h2><span>05</span>資料來源</h2>
+    <p>概念源流與模型數字的出處（可點）。</p>
+    <ul class="srcs">
       <li><a href="https://arxiv.org/abs/1701.06538" target="_blank" rel="noopener">Shazeer et al. (2017)．Outrageously Large Neural Networks: The Sparsely-Gated Mixture-of-Experts Layer．arXiv:1701.06538</a>——稀疏門控 MoE 的源頭：上千個專家、top-k 路由、輔助負載平衡損失。</li>
       <li><a href="https://arxiv.org/abs/2101.03961" target="_blank" rel="noopener">Fedus, Zoph &amp; Shazeer (2021)．Switch Transformers．arXiv:2101.03961</a>——把路由簡化成 top-1，首度穩定訓練到兆級（Switch-C 約 1.6 兆參數）。</li>
       <li><a href="https://arxiv.org/abs/2401.04088" target="_blank" rel="noopener">Jiang et al. (2024)．Mixtral of Experts．arXiv:2401.04088</a>——8 個專家、每 token 選 2；總約 47B、每 token 只用約 13B。</li>
@@ -282,18 +180,664 @@
       <li><a href="https://arxiv.org/abs/2408.15664" target="_blank" rel="noopener">Wang et al. (2024)．Auxiliary-Loss-Free Load Balancing Strategy for MoE．arXiv:2408.15664</a>——依負載動態調整偏置來平衡（本頁「負載平衡」開關的做法）。</li>
       <li>GPT-4 採 MoE 為<strong>非官方傳聞</strong>（George Hotz 等，2023；OpenAI 未證實）：約 8 個 220B 專家、每 token 選 2、估總 ~1.76T。</li>
     </ul>
-    <p class="fineprint">
-      本頁純靜態、零外部資源，雙擊 <span class="mono">index.html</span> 即可離線運作，不連網、不呼叫任何 AI API。
-      偏好設定（輸入、top-k、模型、平衡開關）存在瀏覽器 localStorage，key 一律以 <span class="mono">moe.</span> 開頭。
-    </p>
+    <p class="pk-note">本頁純靜態、零外部資源，雙擊 <code>index.html</code> 即可離線運作，不連網、不呼叫任何 AI API。偏好設定（輸入、top-k、模型、平衡開關）存在瀏覽器 localStorage，key 一律以 <code>moe.</code> 開頭。</p>
   </section>
-
 </main>
 
-<footer class="site-foot">
-  <p>每日小專案 · <a href="../../../index.html">回首頁看更多</a></p>
-</footer>
+<footer class="pk-foot">每日小專案 · <a href="../../../index.html">回首頁看更多</a></footer>
 
-<script src="app.js"></script>
+<script>
+/* =====================================================================
+   專家會診 — app.js
+   兆級參數，每次只醒來一小撮：一個「真的在跑」的教學版小 MoE。
+
+   本檔分兩個 IIFE：
+     #1 純數學引擎（可被 node require、可被 moe-test.js 驗證）
+     #2 前端 UI（僅在瀏覽器執行）
+
+   引擎裡沒有任何 fetch / 外部資源 / AI API：路由（linear gating + softmax）、
+   top-k 選擇、稀疏加總、梯度訓練、負載平衡都是當場算出來的。
+   ===================================================================== */
+
+/* ============================ IIFE #1：引擎 ============================ */
+(function () {
+  'use strict';
+
+  /* ---------- 決定性亂數（mulberry32）+ 高斯 ---------- */
+  function mulberry32(a) { return PK.rng(a); }
+  function gauss(rng) { return PK.gauss(rng); }
+  function hashInt(x) {
+    x = (x ^ 61) ^ (x >>> 16);
+    x = x + (x << 3);
+    x = x ^ (x >>> 4);
+    x = Math.imul(x, 0x27d4eb2d);
+    x = x ^ (x >>> 15);
+    return x >>> 0;
+  }
+
+  /* ---------- 向量小工具 ---------- */
+  function zeros(n) { var a = new Array(n); for (var i = 0; i < n; i++) a[i] = 0; return a; }
+  function zeros2(r, c) { var a = new Array(r); for (var i = 0; i < r; i++) a[i] = zeros(c); return a; }
+  function dot(a, b) { var s = 0; for (var i = 0; i < a.length; i++) s += a[i] * b[i]; return s; }
+  function matVec(W, x) { var o = new Array(W.length); for (var i = 0; i < W.length; i++) o[i] = dot(W[i], x); return o; }
+  function normalize(v) {
+    var s = 0, i; for (i = 0; i < v.length; i++) s += v[i] * v[i];
+    s = Math.sqrt(s) || 1; var o = new Array(v.length);
+    for (i = 0; i < v.length; i++) o[i] = v[i] / s; return o;
+  }
+  function softmax(z) {
+    var mx = -Infinity, i; for (i = 0; i < z.length; i++) if (z[i] > mx) mx = z[i];
+    var s = 0, e = new Array(z.length);
+    for (i = 0; i < z.length; i++) { e[i] = Math.exp(z[i] - mx); s += e[i]; }
+    for (i = 0; i < z.length; i++) e[i] /= s; return e;
+  }
+  /* 取 top-k 的索引（依值由大到小），tie 以索引小者優先，決定性 */
+  function topKIndices(vals, k) {
+    var idx = vals.map(function (v, i) { return i; });
+    idx.sort(function (a, b) { return vals[b] - vals[a] || a - b; });
+    return idx.slice(0, k);
+  }
+
+  /* ---------- 預設設定 ---------- */
+  var CONFIG = { E: 8, d: 6, m: 8, G: 8, k: 2, seed: 20260715 };
+
+  /* ---------- 世界：特徵族中心、目標、字→(向量,族) ----------
+     每個 token（中文以字為單位）決定性地對應到：
+       - 一個「特徵族」g（用字碼雜湊；純合成、與人類語意無關）
+       - 一個嵌入向量 x = normalize(族中心 + 小雜訊)
+       - 訓練目標 y = 該族的目標向量
+     這模擬「上游層已經把 token 整理成、依某種特徵分群的隱藏狀態」。
+     ── 老實說：這裡的「族」是我們合成出來的，真實模型的分群是學出來、常無法解讀。 */
+  function buildWorld(cfg) {
+    cfg = cfg || CONFIG;
+    var rng = mulberry32(cfg.seed);
+    var centers = [], targets = [], g, j;
+    for (g = 0; g < cfg.G; g++) {
+      var c = new Array(cfg.d); for (j = 0; j < cfg.d; j++) c[j] = gauss(rng);
+      centers.push(normalize(c));
+      var t = new Array(cfg.m); for (j = 0; j < cfg.m; j++) t[j] = (j === g ? 1 : 0) + 0.12 * gauss(rng);
+      targets.push(t);
+    }
+    function groupOf(ch) {
+      var code = typeof ch === 'number' ? ch : ch.charCodeAt(0);
+      return hashInt(code ^ cfg.seed) % cfg.G;
+    }
+    function embed(ch) {
+      var code = typeof ch === 'number' ? ch : ch.charCodeAt(0);
+      var g = groupOf(code);
+      var rc = mulberry32((hashInt(code) ^ (cfg.seed * 2654435761)) | 0);
+      var v = new Array(cfg.d);
+      for (var j = 0; j < cfg.d; j++) v[j] = centers[g][j] + 0.28 * gauss(rc);
+      return { vec: normalize(v), g: g };
+    }
+    return { cfg: cfg, centers: centers, targets: targets, groupOf: groupOf, embed: embed };
+  }
+
+  /* ---------- 內建示範句（供 UI 與測試共用） ---------- */
+  var DEMO_SENTENCES = [
+    '貓咪在屋頂上曬太陽',
+    '量子電腦運算快得驚人',
+    '今天下午好想喝咖啡',
+    '海浪拍打金色的沙灘',
+    '程式碼裡藏著一個漏洞',
+    '深夜的城市燈火通明'
+  ];
+
+  /* 蒐集所有不重複的字，建成訓練資料集 */
+  function buildDataset(world, sentences) {
+    sentences = sentences || DEMO_SENTENCES;
+    var seen = {}, tokens = [], i, j;
+    for (i = 0; i < sentences.length; i++) {
+      var s = sentences[i];
+      for (j = 0; j < s.length; j++) {
+        var ch = s[j];
+        if (!seen[ch]) { seen[ch] = 1; tokens.push(ch); }
+      }
+    }
+    var X = [], Y = [], groups = [];
+    for (i = 0; i < tokens.length; i++) {
+      var e = world.embed(tokens[i]);
+      X.push(e.vec); groups.push(e.g); Y.push(world.targets[e.g]);
+    }
+    return { tokens: tokens, X: X, Y: Y, groups: groups };
+  }
+
+  /* ---------- 模型：gate 一層線性 + 每個 expert 一層線性 ---------- */
+  function initModel(cfg, seed) {
+    cfg = cfg || CONFIG;
+    var rng = mulberry32(seed == null ? cfg.seed + 7 : seed);
+    var Wg = zeros2(cfg.E, cfg.d), e, i, j;
+    for (e = 0; e < cfg.E; e++) for (j = 0; j < cfg.d; j++) Wg[e][j] = gauss(rng) * 0.5;
+    var We = [];
+    for (e = 0; e < cfg.E; e++) {
+      var w = zeros2(cfg.m, cfg.d);
+      for (i = 0; i < cfg.m; i++) for (j = 0; j < cfg.d; j++) w[i][j] = gauss(rng) * 0.5;
+      We.push(w);
+    }
+    return { E: cfg.E, d: cfg.d, m: cfg.m, Wg: Wg, We: We };
+  }
+
+  /* ---------- 前向：路由 + top-k + 稀疏加總（真的稀疏，只算被選中的 expert） ----------
+     opts.k：每個 token 送去幾個 expert
+     opts.bias：長度 E 的偏置（負載平衡用；可省略）
+     回傳 selected（被選中的 expert 索引）、gates（歸一化後的權重，長度 E，未選為 0）、
+          out（只對被選中 expert 計算的輸出）、pred（稀疏加總後的輸出向量） */
+  function forward(model, x, opts) {
+    opts = opts || {};
+    var k = opts.k || CONFIG.k;
+    var bias = opts.bias;
+    var E = model.E, i;
+    var logits = matVec(model.Wg, x);
+    var routed = logits;
+    if (bias) { routed = new Array(E); for (i = 0; i < E; i++) routed[i] = logits[i] + bias[i]; }
+    var probs = softmax(routed);
+    var selected = topKIndices(routed, k);
+    /* 被選中專家的機率歸一化，權重總和 = 1 */
+    var sumS = 0; for (i = 0; i < selected.length; i++) sumS += probs[selected[i]];
+    var gates = zeros(E);
+    var out = new Array(E);
+    var pred = zeros(model.m);
+    for (i = 0; i < selected.length; i++) {
+      var e = selected[i];
+      var g = probs[e] / sumS;
+      gates[e] = g;
+      var oe = matVec(model.We[e], x);   /* 只有被選中的 expert 才算 —— 這就是稀疏計算 */
+      out[e] = oe;
+      for (var t = 0; t < model.m; t++) pred[t] += g * oe[t];
+    }
+    return {
+      logits: logits, routed: routed, probs: probs, selected: selected,
+      gates: gates, sumS: sumS, out: out, pred: pred, activeCount: selected.length, k: k
+    };
+  }
+
+  /* ---------- 對照組：全算再遮罩（用來證明「稀疏加總 == 全算後只保留被選中的」） ---------- */
+  function forwardDenseMasked(model, x, opts) {
+    opts = opts || {};
+    var k = opts.k || CONFIG.k;
+    var bias = opts.bias;
+    var E = model.E, i;
+    var logits = matVec(model.Wg, x);
+    var routed = logits;
+    if (bias) { routed = new Array(E); for (i = 0; i < E; i++) routed[i] = logits[i] + bias[i]; }
+    var probs = softmax(routed);
+    var selected = topKIndices(routed, k);
+    var mask = zeros(E); for (i = 0; i < selected.length; i++) mask[selected[i]] = 1;
+    var sumS = 0; for (i = 0; i < E; i++) sumS += mask[i] * probs[i];
+    var pred = zeros(model.m);
+    for (var e = 0; e < E; e++) {
+      var oe = matVec(model.We[e], x);            /* 全部都算 */
+      var g = mask[e] * probs[e] / sumS;          /* 沒被選中的 gate = 0 */
+      for (var t = 0; t < model.m; t++) pred[t] += g * oe[t];
+    }
+    return { pred: pred, selected: selected };
+  }
+
+  /* ---------- 損失與梯度（MSE + Switch 式負載平衡輔助損失） ----------
+     L = MSE + alpha * E * sum_e f_e * P_e
+       P_e = 該 batch 平均分配到 expert e 的 softmax 機率
+       f_e = 被路由到 expert e 的 token 比例（top-k 計數 / N；視為常數，Switch 慣例）
+     回傳 loss/mse/balance 與對 Wg、We 的梯度，供 trainStep 使用，並可用數值梯度檢查。 */
+  function lossAndGrad(model, X, Y, opts) {
+    opts = opts || {};
+    var k = opts.k || CONFIG.k, alpha = opts.alpha || 0;
+    var E = model.E, d = model.d, m = model.m, N = X.length;
+    var dWg = zeros2(E, d);
+    var dWe = []; for (var e = 0; e < E; e++) dWe.push(zeros2(m, d));
+    var fwd = [], Psum = zeros(E), fCount = zeros(E);
+    var mse = 0, n, i, j;
+    for (n = 0; n < N; n++) {
+      var f = forward(model, X[n], { k: k });
+      fwd.push(f);
+      for (e = 0; e < E; e++) Psum[e] += f.probs[e];
+      for (i = 0; i < f.selected.length; i++) fCount[f.selected[i]] += 1;
+      for (i = 0; i < m; i++) { var diff = f.pred[i] - Y[n][i]; mse += (diff * diff) / m; }
+    }
+    mse /= N;
+    var P = Psum.map(function (v) { return v / N; });
+    var fFrac = fCount.map(function (v) { return v / N; });
+    var balance = 0; for (e = 0; e < E; e++) balance += fFrac[e] * P[e];
+    balance *= alpha * E;
+
+    for (n = 0; n < N; n++) {
+      var fn = fwd[n];
+      var dpred = new Array(m);
+      for (i = 0; i < m; i++) dpred[i] = (2 / m) * (fn.pred[i] - Y[n][i]) / N;
+      var dp = zeros(E);
+      /* MSE 經由被選中專家：更新 dWe，並算對「歸一化 gate」的梯度 dgSel */
+      var dgSel = {}, S = fn.selected;
+      for (i = 0; i < S.length; i++) {
+        var eSel = S[i], oe = fn.out[eSel], gSel = fn.gates[eSel], dg = 0, tt;
+        for (tt = 0; tt < m; tt++) {
+          var c = gSel * dpred[tt];
+          for (j = 0; j < d; j++) dWe[eSel][tt][j] += c * X[n][j];
+          dg += dpred[tt] * oe[tt];
+        }
+        dgSel[eSel] = dg;
+      }
+      /* 歸一化 gate → 機率 p（只在被選中集合內耦合，sumS 相依） */
+      var dotag = 0; for (i = 0; i < S.length; i++) dotag += dgSel[S[i]] * fn.gates[S[i]];
+      for (i = 0; i < S.length; i++) dp[S[i]] += (dgSel[S[i]] - dotag) / fn.sumS;
+      /* 負載平衡輔助損失經由 P_e：對所有 e 的機率都有梯度 */
+      if (alpha) for (e = 0; e < E; e++) dp[e] += alpha * E * fFrac[e] / N;
+      /* softmax 反傳：dz_e = p_e (dp_e - sum_f dp_f p_f) */
+      var dpp = 0; for (e = 0; e < E; e++) dpp += dp[e] * fn.probs[e];
+      for (e = 0; e < E; e++) {
+        var dz = fn.probs[e] * (dp[e] - dpp);
+        for (j = 0; j < d; j++) dWg[e][j] += dz * X[n][j];
+      }
+    }
+    return { loss: mse + balance, mse: mse, balance: balance, dWg: dWg, dWe: dWe, P: P, fFrac: fFrac };
+  }
+
+  function applyGrads(model, grads, lr) {
+    var e, i, j;
+    for (e = 0; e < model.E; e++)
+      for (j = 0; j < model.d; j++) model.Wg[e][j] -= lr * grads.dWg[e][j];
+    for (e = 0; e < model.E; e++)
+      for (i = 0; i < model.m; i++)
+        for (j = 0; j < model.d; j++) model.We[e][i][j] -= lr * grads.dWe[e][i][j];
+  }
+
+  function train(model, X, Y, opts) {
+    opts = opts || {};
+    var steps = opts.steps || 300, lr = opts.lr || 0.4;
+    var k = opts.k || CONFIG.k, alpha = opts.alpha || 0;
+    var hist = [];
+    for (var s = 0; s < steps; s++) {
+      var g = lossAndGrad(model, X, Y, { k: k, alpha: alpha });
+      applyGrads(model, g, lr);
+      hist.push(g.loss);
+    }
+    return hist;
+  }
+
+  /* ---------- 分布度量 ---------- */
+  function variance(counts) {
+    var n = counts.length, i, mean = 0;
+    for (i = 0; i < n; i++) mean += counts[i]; mean /= n;
+    var v = 0; for (i = 0; i < n; i++) v += (counts[i] - mean) * (counts[i] - mean);
+    return v / n;
+  }
+  function entropy(counts) {
+    var tot = 0, i; for (i = 0; i < counts.length; i++) tot += counts[i];
+    if (tot === 0) return 0;
+    var h = 0; for (i = 0; i < counts.length; i++) {
+      var p = counts[i] / tot; if (p > 0) h -= p * Math.log2(p);
+    }
+    return h; /* 單位 bit；上限 = log2(E) */
+  }
+
+  /* ---------- 一批 token 的路由（含可切換的「無損失負載平衡」偏置） ----------
+     balance=true 時，依「目前各專家累積負載」動態調整偏置：
+        bias_e = -gamma * (load_e/processed - 1/E)
+     負載高的專家被壓低 logit，把後續 token 擠去比較閒的專家。
+     這正是 DeepSeek-V3「auxiliary-loss-free load balancing」的核心點子。
+     回傳每個 token 的分派、各專家負載、entropy、variance —— 全部可被 node 驗證。 */
+  function routeBatch(model, Xlist, opts) {
+    opts = opts || {};
+    var k = opts.k || CONFIG.k, balance = !!opts.balance, gamma = opts.gamma == null ? 6 : opts.gamma;
+    var E = model.E, loads = zeros(E), assign = [], processed = 0, i, e;
+    for (i = 0; i < Xlist.length; i++) {
+      var bias = null;
+      if (balance && processed > 0) {
+        bias = new Array(E);
+        for (e = 0; e < E; e++) bias[e] = -gamma * (loads[e] / processed - 1 / E);
+      }
+      var f = forward(model, Xlist[i], { k: k, bias: bias });
+      assign.push(f.selected.slice());
+      for (var s = 0; s < f.selected.length; s++) loads[f.selected[s]] += 1;
+      processed += 1;
+    }
+    return {
+      assign: assign, loads: loads,
+      entropy: entropy(loads), variance: variance(loads),
+      maxLoadRatio: Math.max.apply(null, loads) / (processed * k / E)
+    };
+  }
+
+  /* ---------- 真實模型的數字（查證過，供「參數 vs 啟動」對照） ----------
+     只放公開、可查的數字；GPT-4 明確標為「傳聞・非官方」。 */
+  var REAL_MODELS = [
+    { id: 'mixtral', name: 'Mixtral 8x7B', experts: 8, perToken: 2,
+      totalB: 47, activeB: 13, official: true,
+      note: 'Mistral AI。每層 8 個專家，router 每個 token 選 2 個；總參數約 47B，每 token 只動用約 13B。' },
+    { id: 'deepseek', name: 'DeepSeek-V3', experts: 257, perToken: 9,
+      totalB: 671, activeB: 37, official: true,
+      note: '256 個路由專家 + 1 個共享專家，每 token 啟動 8 個路由專家 + 1 共享；總 671B，每 token 只動用 37B。採無輔助損失負載平衡。' },
+    { id: 'switch', name: 'Switch-C (Switch Transformer)', experts: 2048, perToken: 1,
+      totalB: 1571, activeB: null, official: true,
+      note: 'Google，2021。把路由簡化成 top-1（每 token 只 1 個專家），首度穩定訓練到兆級——Switch-C 約 1.6 兆（1.571T）參數。' },
+    { id: 'gpt4', name: 'GPT-4（傳聞）', experts: 8, perToken: 2,
+      totalB: 1760, activeB: 280, official: false,
+      note: '非官方傳聞（George Hotz 等，2023）：約 8 個 220B 專家、每 token 選 2；估總 ~1.76T、每 token ~280B。OpenAI 從未證實。' }
+  ];
+
+  var API = {
+    mulberry32: mulberry32, gauss: gauss, hashInt: hashInt,
+    softmax: softmax, topKIndices: topKIndices, normalize: normalize,
+    CONFIG: CONFIG, DEMO_SENTENCES: DEMO_SENTENCES, REAL_MODELS: REAL_MODELS,
+    buildWorld: buildWorld, buildDataset: buildDataset,
+    initModel: initModel, forward: forward, forwardDenseMasked: forwardDenseMasked,
+    lossAndGrad: lossAndGrad, applyGrads: applyGrads, train: train,
+    routeBatch: routeBatch, variance: variance, entropy: entropy
+  };
+
+  if (typeof module !== 'undefined' && module.exports) module.exports = API;
+  if (typeof window !== 'undefined') window.MoE = API;
+})();
+
+/* ============================ IIFE #2：前端 UI ============================ */
+(function () {
+  'use strict';
+  if (typeof document === 'undefined') return;
+  var MoE = window.MoE;
+  if (!MoE) return;
+
+  var HUES = ['#064ca6', '#632ca8', '#830053', '#8a1100', '#672a00', '#004f00', '#005749', '#004471'];
+  const LS = 'moe.';
+  var $ = PK.$, $$ = PK.$$, store = PK.store(LS);
+  function el(tag, cls, txt) { return PK.el(cls ? tag + '.' + cls.replace(/ /g, '.') : tag, null, txt); }
+
+  /* ---------- 建世界 + 訓練小 MoE（載入時當場訓練，router 真的學路由） ---------- */
+  var cfg = MoE.CONFIG;
+  var world = MoE.buildWorld(cfg);
+  var ds = MoE.buildDataset(world);
+  var model = MoE.initModel(cfg, 4);
+  MoE.train(model, ds.X, ds.Y, { k: 2, alpha: 0, lr: 0.4, steps: 500 });
+
+  function embedOf(ch) { return world.embed(ch); }
+
+  /* ================================================================== *
+   * 01 路由台                                                           *
+   * ================================================================== */
+  var stage, routerEl, routerTok, wiresEl, expertNodes = [], expLoadEl = [], expBarEl = [], expWeightEl = [];
+  var bench = {
+    tokens: [], ptr: 0, loadedText: null, running: false, timer: 0,
+    loads: null, distinct: null, processed: 0, k: store.get('k', 2), prevCurChip: null
+  };
+
+  function buildExperts() {
+    for (var e = 0; e < cfg.E; e++) {
+      var weight = el('small', 'ex-weight'), load = el('span', null, '0'), fill = el('i');
+      var card = PK.el('div.expert', { role: 'listitem', 'aria-label': '專家 ' + e + '，目前被叫到 0 次' },
+        weight, el('b', null, '#' + e), PK.el('small', null, load, ' 次'), PK.el('span.pk-meter', null, fill));
+      card.style.setProperty('--hue', HUES[e]);
+      $('experts').appendChild(card);
+      expertNodes.push(card); expLoadEl.push(load); expBarEl.push(fill); expWeightEl.push(weight);
+    }
+  }
+
+  function resetBenchState() {
+    bench.loads = new Array(cfg.E).fill(0);
+    bench.distinct = {}; bench.processed = 0; bench.ptr = 0; bench.prevCurChip = null;
+    for (var e = 0; e < cfg.E; e++) {
+      expertNodes[e].classList.remove('is-awake');
+      expLoadEl[e].textContent = '0';
+      expBarEl[e].style.setProperty('--v', 0);
+      expWeightEl[e].textContent = '';
+      expertNodes[e].setAttribute('aria-label', '專家 ' + e + '，目前被叫到 0 次');
+    }
+    if (wiresEl) wiresEl.textContent = '';
+    if (routerTok) routerTok.textContent = '·';
+    updateStats(0, null);
+  }
+
+  function loadSentence(text) {
+    var toks = Array.prototype.filter.call(text || '', function (c) { return c.trim() !== ''; });
+    bench.tokens = toks; bench.loadedText = text;
+    resetBenchState();
+    var strip = $('tok-strip'); strip.textContent = '';
+    toks.forEach(function (ch, i) {
+      var c = el('div', 'tok-chip', ch); c.dataset.i = i; c.setAttribute('role', 'button');
+      c.setAttribute('tabindex', '0'); c.setAttribute('aria-label', '第 ' + (i + 1) + ' 個 token：' + ch);
+      strip.appendChild(c);
+    });
+    if (!toks.length) setReadout(null);
+  }
+
+  function drawWires(selected, gates) {
+    if (!wiresEl) return;
+    wiresEl.textContent = '';
+    if (!selected || !selected.length) return;
+    var sRect = stage.getBoundingClientRect(), rRect = routerEl.getBoundingClientRect();
+    var rx = rRect.left + rRect.width / 2 - sRect.left, ry = rRect.bottom - sRect.top;
+    selected.forEach(function (e) {
+      var eRect = expertNodes[e].getBoundingClientRect();
+      var exx = eRect.left + eRect.width / 2 - sRect.left, eyy = eRect.top - sRect.top;
+      var midy = (ry + eyy) / 2;
+      var p = PK.svg('path', { 'class': 'wire', d: 'M' + rx + ',' + ry + ' C' + rx + ',' + midy + ' ' + exx + ',' + midy + ' ' + exx + ',' + eyy,
+        'stroke-width': (1.4 + 3 * (gates[e] || 0.4)).toFixed(2) }, wiresEl);
+      p.style.stroke = HUES[e];
+      if (!PK.reduced()) PK.replayDash(p, 500);
+    });
+  }
+
+  function setReadout(info) {
+    var box = $('route-readout'); box.textContent = '';
+    if (!info) { box.textContent = bench.tokens.length ? '按「整句送入」或「下一個字」開始。' : '請先輸入一些字，或選一句範例。'; return; }
+    box.appendChild(document.createTextNode('token「'));
+    var b0 = el('b'); b0.textContent = info.ch; box.appendChild(b0);
+    box.appendChild(document.createTextNode('」→ '));
+    info.selected.forEach(function (e, i) {
+      var s = el('span'); s.style.color = HUES[e]; s.style.fontWeight = '700';
+      s.textContent = '#' + e + '（' + info.gates[e].toFixed(2) + '）';
+      box.appendChild(s);
+      if (i < info.selected.length - 1) box.appendChild(document.createTextNode('、'));
+    });
+    box.appendChild(document.createTextNode('　｜　' + cfg.E + ' 選 ' + info.selected.length + '，只叫醒 '));
+    var bk = el('b'); bk.textContent = info.selected.length; box.appendChild(bk);
+    box.appendChild(document.createTextNode(' 個專家（其餘 ' + (cfg.E - info.selected.length) + ' 個這一步完全沒算）。'));
+  }
+
+  function updateStats(k, distinctCount) {
+    $('stat-active').textContent = k ? k : '—';
+    $('stat-ratio').textContent = k ? (k + '/' + cfg.E + ' = ' + Math.round(100 * k / cfg.E) + '%') : '—';
+    if (distinctCount != null) $('stat-distinct').textContent = distinctCount;
+    $('stat-total').textContent = bench.processed;
+  }
+
+  function routeToken(ch, chipEl) {
+    var r = MoE.forward(model, embedOf(ch).vec, { k: bench.k });
+    for (var e = 0; e < cfg.E; e++) {
+      var on = r.gates[e] > 0;
+      expertNodes[e].classList.toggle('is-awake', on);
+      expWeightEl[e].textContent = on ? r.gates[e].toFixed(2) : '';
+      if (on) { bench.loads[e] += 1; bench.distinct[e] = 1; }
+    }
+    var maxLoad = Math.max.apply(null, bench.loads) || 1;
+    for (e = 0; e < cfg.E; e++) {
+      expLoadEl[e].textContent = bench.loads[e];
+      expBarEl[e].style.setProperty('--v', (bench.loads[e] / maxLoad).toFixed(3));
+      expertNodes[e].setAttribute('aria-label', '專家 ' + e + '，目前被叫到 ' + bench.loads[e] + ' 次' + (r.gates[e] > 0 ? '（這個 token 有啟動）' : ''));
+    }
+    if (routerTok) routerTok.textContent = ch;
+    drawWires(r.selected, r.gates);
+    bench.processed += 1;
+    setReadout({ ch: ch, selected: r.selected.slice().sort(function (a, b) { return r.gates[b] - r.gates[a]; }), gates: r.gates });
+    updateStats(r.selected.length, Object.keys(bench.distinct).length);
+    if (chipEl) {
+      if (bench.prevCurChip) bench.prevCurChip.classList.remove('cur');
+      chipEl.classList.add('done', 'cur');
+      chipEl.style.setProperty('--hue', HUES[r.selected[0]]);
+      bench.prevCurChip = chipEl;
+    }
+  }
+
+  function stepOne() {
+    if (bench.ptr >= bench.tokens.length) return false;
+    var i = bench.ptr, ch = bench.tokens[i];
+    var chip = $('tok-strip').children[i];
+    routeToken(ch, chip);
+    bench.ptr += 1;
+    return bench.ptr < bench.tokens.length;
+  }
+
+  function stopRun() {
+    bench.running = false;
+    if (bench.timer) { clearTimeout(bench.timer); bench.timer = 0; }
+    var ab = $('btn-auto'); if (ab) { ab.setAttribute('aria-pressed', 'false'); ab.textContent = '自動播放'; }
+  }
+  function startRun(speed, isAuto) {
+    stopRun();
+    if (bench.ptr >= bench.tokens.length) { if (!bench.tokens.length) return; bench.ptr = 0; resetChipStates(); }
+    bench.running = true;
+    if (isAuto) { var ab = $('btn-auto'); ab.setAttribute('aria-pressed', 'true'); ab.textContent = '暫停'; }
+    if (PK.reduced()) { while (stepOne()) {} stopRun(); return; }
+    (function tick() {
+      var more = stepOne();
+      if (more && bench.running) bench.timer = setTimeout(tick, speed);
+      else stopRun();
+    })();
+  }
+  function resetChipStates() {
+    $$('.tok-chip', $('tok-strip')).forEach(function (c) { c.classList.remove('done', 'cur'); c.style.removeProperty('--hue'); });
+    for (var e = 0; e < cfg.E; e++) { bench.loads[e] = 0; expLoadEl[e].textContent = '0'; expBarEl[e].style.setProperty('--v', 0); expertNodes[e].classList.remove('is-awake'); }
+    bench.distinct = {}; bench.processed = 0; bench.prevCurChip = null;
+  }
+
+  function ensureLoaded() {
+    var text = $('tok-input').value;
+    if (bench.loadedText !== text || !bench.tokens.length) loadSentence(text);
+  }
+
+  function setupBench() {
+    stage = $('stage'); routerEl = $('router'); routerTok = $('router-token'); wiresEl = $('wires');
+    buildExperts();
+
+    /* 範例句 */
+    MoE.DEMO_SENTENCES.forEach(function (s) {
+      $('preset-chips').appendChild(PK.el('button.pk-btn.is-ghost.is-small', { type: 'button',
+        onclick: function () { $('tok-input').value = s; store.set('input', s); loadSentence(s); startRun(150, false); } }, s));
+    });
+
+    PK.seg('k-seg', function (v) {
+      bench.k = +v; store.set('k', bench.k);
+      ensureLoaded(); bench.ptr = 0; resetChipStates(); startRun(120, false);
+    }).set(bench.k, true);
+
+    $('btn-step').addEventListener('click', function () { stopRun(); ensureLoaded(); if (bench.ptr >= bench.tokens.length) { bench.ptr = 0; resetChipStates(); } stepOne(); });
+    $('btn-send').addEventListener('click', function () { loadSentence($('tok-input').value); store.set('input', $('tok-input').value); startRun(150, false); });
+    $('btn-auto').addEventListener('click', function () { if (bench.running) stopRun(); else { ensureLoaded(); startRun(650, true); } });
+    $('btn-clear').addEventListener('click', function () { stopRun(); $('tok-input').value = ''; loadSentence(''); });
+    $('tok-input').addEventListener('keydown', function (e) { if (e.key === 'Enter') { loadSentence(this.value); store.set('input', this.value); startRun(150, false); } });
+
+    /* 點 token 卷軸重看該字的路由 */
+    $('tok-strip').addEventListener('click', function (e) {
+      var chip = e.target.closest('.tok-chip'); if (!chip) return;
+      stopRun(); routeToken(chip.textContent, chip);
+    });
+    $('tok-strip').addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      var chip = e.target.closest('.tok-chip'); if (!chip) return;
+      e.preventDefault(); stopRun(); routeToken(chip.textContent, chip);
+    });
+
+    var savedInput = store.get('input', null);
+    if (savedInput != null) $('tok-input').value = savedInput;
+    loadSentence($('tok-input').value);
+
+    window.addEventListener('resize', function () { wiresEl.textContent = ''; });
+    document.addEventListener('visibilitychange', function () { if (document.hidden) stopRun(); });
+  }
+
+  /* ================================================================== *
+   * 02 參數 vs 啟動                                                     *
+   * ================================================================== */
+  function fmtB(b) { return b >= 1000 ? (b / 1000).toFixed(2) + 'T' : Math.round(b) + 'B'; }
+  function toyModelStats() {
+    var gate = cfg.E * cfg.d, per = cfg.m * cfg.d, total = gate + cfg.E * per, active = gate + 2 * per;
+    return { id: 'toy', name: '本頁教學版小 MoE', experts: cfg.E, perToken: 2, totalRaw: total, activeRaw: active,
+      note: '這頁真的在跑的小 MoE：' + cfg.E + ' 個專家、每專家 ' + per + ' 參數、路由器 ' + gate + ' 參數，共 ' + total +
+            ' 個；每 token（top-2）只醒來 路由器 ' + gate + ' + 2 專家 ' + 2 * per + ' = ' + active + ' 個。' };
+  }
+  function setupScale() {
+    var models = {};
+    MoE.REAL_MODELS.forEach(function (m) { models[m.id] = m; });
+    models.toy = toyModelStats();
+    function roll(id, v, fmt) { PK.roll($(id), v, { from: 0, ms: 900, fmt: fmt }); }
+
+    function show(id) {
+      var m = models[id]; if (!m) return;
+      var isToy = id === 'toy';
+      var totalV = isToy ? m.totalRaw : m.totalB;
+      var activeV = isToy ? m.activeRaw : m.activeB;
+      var fmt = isToy ? function (x) { return Math.round(x) + ' 個'; } : fmtB;
+      roll('p-total', totalV, fmt);
+      if (activeV == null) {
+        $('p-active').textContent = 'top-1'; $('p-ratio').textContent = '每步 1 個專家';
+      } else {
+        roll('p-active', activeV, fmt);
+        roll('p-ratio', activeV / totalV * 100, function (x) { return x.toFixed(1) + '%'; });
+      }
+      var barRatio = activeV != null ? activeV / totalV : (m.perToken / m.experts);
+      $('p-bar').firstElementChild.style.setProperty('--v', Math.max(barRatio, 0.012).toFixed(4));
+      /* 專家格 */
+      var grid = $('p-grid'); grid.textContent = '';
+      var cap = Math.min(m.experts, 48);
+      var litCount = Math.max(1, Math.round(cap * m.perToken / m.experts));
+      for (var i = 0; i < cap; i++) { var c = el('span', 'pcell'); if (i < litCount) c.classList.add('lit'); grid.appendChild(c); }
+      $('p-gridcap').textContent = m.experts + ' 個專家' + (m.experts > cap ? '（示意 ' + cap + ' 格）' : '') +
+        '，每個 token 亮 ' + m.perToken + ' 個' + (m.experts > cap ? '（示意約 ' + litCount + ' 格）' : '') + '。';
+      $('p-note').textContent = m.note;
+    }
+
+    var saved = store.get('model', 'mixtral');
+    if (!models[saved]) saved = 'mixtral';
+    PK.seg('model-seg', function (v) { store.set('model', v); show(v); }).set(saved, true);
+    show(saved);
+  }
+
+  /* ================================================================== *
+   * 03 負載平衡                                                         *
+   * ================================================================== */
+  var lb = { seq: [], balance: store.get('lbBalance', false), k: 2 };
+  var famToks = {};
+  (function () { ds.tokens.forEach(function (ch, i) { var g = ds.groups[i]; (famToks[g] = famToks[g] || []).push(world.embed(ch).vec); }); })();
+  var HOT = [ds.groups[0], ds.groups[1]];
+
+  function genToken() {
+    var pool;
+    if (Math.random() < 0.7) { var g = HOT[Math.random() < 0.5 ? 0 : 1]; pool = famToks[g] || ds.X; }
+    else pool = ds.X;
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
+  function simulateLB() {
+    var loads = new Array(cfg.E).fill(0), processed = 0, gamma = 6;
+    lb.seq.forEach(function (x) {
+      var bias = null;
+      if (lb.balance && processed > 0) { bias = new Array(cfg.E); for (var e = 0; e < cfg.E; e++) bias[e] = -gamma * (loads[e] / processed - 1 / cfg.E); }
+      var r = MoE.forward(model, x, { k: lb.k, bias: bias });
+      for (var s = 0; s < r.selected.length; s++) loads[r.selected[s]] += 1;
+      processed += 1;
+    });
+    return loads;
+  }
+  function renderLB() {
+    var loads = simulateLB();
+    PK.bars('lb-bars', loads.map(function (v, e) { return { label: '#' + e, v: v, color: HUES[e] }; }));
+    var count = lb.seq.length;
+    if (!count) ['lb-entropy', 'lb-variance', 'lb-max'].forEach(function (id) { PK.untick($(id)._pkr); $(id)._pkv = 0; });
+    $('lb-count').textContent = count;
+    if (count === 0) { $('lb-entropy').textContent = '—'; $('lb-variance').textContent = '—'; $('lb-max').textContent = '—'; return; }
+    var H = MoE.entropy(loads), V = MoE.variance(loads);
+    var maxRatio = Math.max.apply(null, loads) / (count * lb.k / cfg.E);
+    PK.roll($('lb-entropy'), H, { ms: 500, fmt: function (x) { return x.toFixed(2); } });
+    PK.roll($('lb-variance'), V, { ms: 500, fmt: function (x) { return x.toFixed(1); } });
+    PK.roll($('lb-max'), maxRatio, { ms: 500, fmt: function (x) { return x.toFixed(2) + '×'; } });
+  }
+  function setupBalance() {
+    var tog = $('lb-toggle'); tog.checked = lb.balance;
+    tog.addEventListener('change', function () { lb.balance = tog.checked; store.set('lbBalance', lb.balance); renderLB(); });
+    $('lb-feed').addEventListener('click', function () { for (var i = 0; i < 40; i++) lb.seq.push(genToken()); renderLB(); });
+    $('lb-reset').addEventListener('click', function () { lb.seq = []; renderLB(); });
+    /* 先灌一批當作起始畫面 */
+    for (var i = 0; i < 40; i++) lb.seq.push(genToken());
+    renderLB();
+  }
+
+  setupBench(); setupScale(); setupBalance();
+})();
+</script>
 </body>
 </html>

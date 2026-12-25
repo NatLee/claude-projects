@@ -1,351 +1,185 @@
 <!DOCTYPE html>
-<html lang="zh-Hant-TW">
+<html lang="zh-Hant-TW" data-skin="card">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>九成五還不夠</title>
 <meta name="description" content="每二十個字有一個不見了。你讀得懂嗎？一台可以反覆貼英文進去的覆蓋率檢查機。">
+<script src="../../../assets/kit/kit.js" data-use="seg range paper plot copy field"></script>
 <style>
-  :root{
-    --bg:#0a0c10; --bg2:#0e1218; --panel:#12171e; --line:#222b36;
-    --fg:#e9edf2; --dim:#8b97a6; --dimmer:#5d6b7b;
-    --paper:#f4efe4; --ink:#1b1a16; --inkdim:#6b6659;
-    --hot:#ff7a4d; --gold:#e9b949; --cool:#63a9df; --good:#4fc98c;
-    --serif:"Songti TC","Noto Serif CJK TC","Source Han Serif TC",Georgia,"Times New Roman",serif;
-    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang TC","Noto Sans CJK TC","Microsoft JhengHei",sans-serif;
-    --en:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,"Times New Roman",serif;
-  }
-  *{box-sizing:border-box}
-  [hidden]{display:none !important}
-  html{scroll-behavior:smooth}
-  body{
-    margin:0; background:var(--bg); color:var(--fg);
-    font-family:var(--serif); font-size:17.5px; line-height:1.9;
-    -webkit-font-smoothing:antialiased; overflow-x:hidden;
-  }
-  a{color:inherit}
-  :focus-visible{outline:2px solid var(--gold); outline-offset:3px; border-radius:3px}
-  .sr{position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap}
-
-  .home{
-    position:fixed; top:13px; left:14px; z-index:80;
-    font-family:var(--sans); font-size:12px; letter-spacing:.09em; text-decoration:none;
-    color:var(--dim); padding:6px 11px; border-radius:999px;
-    background:rgba(10,12,16,.66); backdrop-filter:blur(7px);
-    border:1px solid rgba(255,255,255,.07); transition:color .2s, border-color .2s;
-  }
-  .home:hover,.home:focus-visible{color:var(--fg); border-color:rgba(255,255,255,.24)}
-
-  .wrap{max-width:700px; margin:0 auto; padding:0 22px}
-  p{margin:0 0 1.15em}
-  .dim{color:var(--dim)}
-  em{font-style:normal; color:var(--gold)}
-  strong{font-weight:600; color:#fff}
-
-  .kicker{
-    font-family:var(--sans); font-size:11.5px; letter-spacing:.3em; text-transform:uppercase;
-    color:var(--cool); margin:0 0 1.1em;
-  }
-  h1{font-size:clamp(2.1rem,7.4vw,3.4rem); line-height:1.15; margin:0 0 .6em; font-weight:500; letter-spacing:-.01em}
-  h2{font-size:clamp(1.5rem,4.4vw,2.05rem); line-height:1.34; font-weight:500; margin:0 0 .85em; letter-spacing:-.005em}
-  h3{font-family:var(--sans); font-size:12.5px; letter-spacing:.19em; color:var(--dim); font-weight:600; margin:0 0 .8em}
-
-  .chapter{padding:13vh 0 3vh; position:relative}
-  .chnum{
-    font-family:var(--sans); font-size:10.5px; letter-spacing:.38em; color:var(--cool);
-    margin:0 0 1.2em; display:flex; align-items:center; gap:12px;
-  }
-  .chnum::before{content:""; width:24px; height:1px; background:var(--line)}
-  .reveal{opacity:0; transform:translateY(15px); transition:opacity .75s ease, transform .75s cubic-bezier(.2,.7,.3,1)}
-  .reveal.in{opacity:1; transform:none}
-
-  /* ---------- 紙 ---------- */
-  .paper{
-    background:var(--paper); color:var(--ink); font-family:var(--en);
-    font-size:1.02em; line-height:2.05; padding:26px 24px; border-radius:3px;
-    box-shadow:0 22px 50px -26px rgba(0,0,0,.9), 0 1px 0 rgba(255,255,255,.06);
-    position:relative; word-break:break-word;
-  }
-  .paper::after{
-    content:""; position:absolute; inset:0; pointer-events:none; border-radius:3px;
-    background:linear-gradient(115deg, rgba(255,255,255,.5), transparent 42%);
-    mix-blend-mode:soft-light;
-  }
-  .tw{position:relative; display:inline-block}
-  .tw .tx{transition:opacity .4s ease}
-  .tw .mk{
-    position:absolute; left:-1px; right:-1px; top:.16em; bottom:.16em;
-    background:#2c2822; border-radius:2px; transform-origin:left center;
-    transition:transform .5s cubic-bezier(.2,.7,.3,1), opacity .4s ease;
-  }
-  .tw.off .mk{transform:scaleX(0); opacity:0}
-  .tw.on .tx{opacity:0}
-
-  /* 工具用的標記：不只靠顏色——未知詞有實線底＋螢光；專有名詞有點狀底 */
-  .u{
-    background:linear-gradient(transparent 58%, rgba(255,122,77,.48) 58%);
-    border-bottom:2px solid #d1502a; font-weight:600; border-radius:1px;
-  }
-  .u2{color:#8a3a1c}
-  .pn{border-bottom:1px dotted #9a9384; color:#5f5a4d}
-
-  /* ---------- 面板 ---------- */
-  .panel{
-    background:linear-gradient(180deg,var(--panel),var(--bg2));
-    border:1px solid var(--line); border-radius:14px; padding:20px;
-    margin:2.2em 0;
-  }
-  @media(max-width:560px){ .panel{margin:1.8em -12px; border-radius:10px; padding:15px} .paper{padding:20px 17px} }
-
-  .btnrow{display:flex; flex-wrap:wrap; gap:8px; margin:16px 0 0}
-  button{
-    font-family:var(--sans); font-size:13px; letter-spacing:.04em; color:var(--fg);
-    background:rgba(255,255,255,.045); border:1px solid var(--line); border-radius:9px;
-    padding:9px 14px; cursor:pointer; transition:background .18s, border-color .18s, transform .1s, color .18s;
-  }
-  button:hover{background:rgba(255,255,255,.09); border-color:#33455a}
-  button:active{transform:translateY(1px)}
-  button[aria-pressed=true]{border-color:var(--gold); color:var(--gold); background:rgba(233,185,73,.1)}
-  .big{padding:13px 22px; font-size:14.5px; border-color:#3a4a5e}
-
-  label{display:block; font-family:var(--sans); font-size:11.5px; letter-spacing:.16em; color:var(--dim); margin:0 0 9px}
-  input[type=range]{-webkit-appearance:none; appearance:none; width:100%; height:28px; background:transparent; cursor:pointer; display:block}
-  input[type=range]::-webkit-slider-runnable-track{height:3px; background:var(--line); border-radius:2px}
-  input[type=range]::-moz-range-track{height:3px; background:var(--line); border-radius:2px}
-  input[type=range]::-webkit-slider-thumb{
-    -webkit-appearance:none; width:21px; height:21px; margin-top:-9px; border-radius:50%;
-    background:var(--gold); border:none; box-shadow:0 0 0 5px rgba(233,185,73,.15);
-  }
-  input[type=range]::-moz-range-thumb{width:21px; height:21px; border-radius:50%; background:var(--gold); border:none; box-shadow:0 0 0 5px rgba(233,185,73,.15)}
-  textarea{
-    width:100%; min-height:150px; resize:vertical; background:#0a0e13; color:var(--fg);
-    border:1px solid var(--line); border-radius:10px; padding:14px;
-    font-family:var(--en); font-size:15.5px; line-height:1.75;
-  }
-  textarea:focus{border-color:#3a4a5e}
-
-  canvas{display:block; width:100%; border-radius:9px; background:#0a0e13}
-  #cvGeneral{height:300px}
-  #cvText{height:290px}
-  @media(max-width:560px){ #cvGeneral{height:260px} #cvText{height:250px} }
-
-  .stat{font-family:var(--sans); font-variant-numeric:tabular-nums}
-  .bignum{
-    font-family:var(--sans); font-weight:200; letter-spacing:-.035em; line-height:1;
-    font-size:clamp(3rem,13vw,5rem); color:var(--gold); font-variant-numeric:tabular-nums;
-  }
-  .bignum span{font-size:.32em; letter-spacing:0; margin-left:.15em; color:var(--dim)}
-  .lead{font-family:var(--sans); font-size:13.5px; color:var(--dim); letter-spacing:.03em; margin:0 0 6px}
-  .grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin-top:16px}
-  .cell{background:rgba(255,255,255,.028); border:1px solid var(--line); border-radius:10px; padding:12px 14px}
-  .cell b{display:block; font-family:var(--sans); font-size:20px; font-weight:600; font-variant-numeric:tabular-nums; color:var(--fg)}
-  .cell span{display:block; font-family:var(--sans); font-size:11px; letter-spacing:.13em; color:var(--dim); margin-bottom:5px}
-  .legend{display:flex; flex-wrap:wrap; gap:6px 18px; font-family:var(--sans); font-size:12px; color:var(--dim); margin-top:12px}
-  .legend i{font-style:normal; padding:0 3px; border-radius:2px}
-  .chip{
-    display:inline-flex; align-items:baseline; gap:7px; font-family:var(--sans); font-size:13px;
-    background:rgba(255,255,255,.04); border:1px solid var(--line); border-radius:7px; padding:5px 10px; margin:0 6px 6px 0;
-  }
-  .chip b{font-family:var(--en); font-size:15px; color:var(--fg); font-weight:600}
-  .chip s{text-decoration:none; color:var(--dimmer); font-variant-numeric:tabular-nums; font-size:11.5px}
-  .verdict{font-family:var(--sans); font-size:15px; line-height:1.85; color:var(--fg); margin:0}
-  .verdict em{color:var(--gold)}
-  .note{font-family:var(--sans); font-size:12.5px; line-height:1.8; color:var(--dimmer); margin:14px 0 0}
-
-  .pull{
-    font-size:clamp(1.22rem,3.9vw,1.6rem); line-height:1.62; color:#fff; margin:2.1em 0;
-    padding-left:20px; border-left:2px solid var(--gold);
-  }
-  .hero{min-height:100svh; display:flex; align-items:center; padding:14vh 0 8vh}
-  footer{
-    border-top:1px solid var(--line); margin-top:11vh; padding:22px 0 40px;
-    font-family:var(--sans); font-size:11.5px; letter-spacing:.04em; color:#4c5b6b;
-    display:flex; justify-content:space-between; gap:14px; flex-wrap:wrap;
-  }
-  footer a{color:#4c5b6b; text-decoration:none; border-bottom:1px solid #202b36}
-  footer a:hover{color:var(--dim)}
-
-  @media (prefers-reduced-motion: reduce){
-    html{scroll-behavior:auto}
-    .reveal{opacity:1; transform:none; transition:none}
-    .tw .mk,.tw .tx{transition:none}
-    *{animation-duration:.001ms !important; animation-iteration-count:1 !important}
-  }
+:root{ --pk-bg:#f0e4cc; --pk-ink:#1f1c17; --pk-accent:#1f5f8f; --pk-h1:clamp(42px,6vw,88px); --hot:#86240c; }
+.pk-hero h1{ line-height:1.2; }
+em{ font-style:normal; color:var(--pk-accent); }
+.pk-paper{ font:400 17px/2.05 Georgia,"Times New Roman",serif; word-break:break-word; margin:0; }
+.tw{ position:relative; display:inline-block; } .tw .tx{ transition:opacity .4s; }
+.tw .mk{ position:absolute; inset:.16em -1px; background:var(--paper-ink); transform-origin:left; transition:transform .5s cubic-bezier(.2,.7,.3,1), opacity .4s; }
+.tw.off .mk{ transform:scaleX(0); opacity:0; } .tw.on .tx{ opacity:0; }
+.u{ background:linear-gradient(transparent 58%, rgba(134,36,12,.4) 58%); border-bottom:2px solid var(--hot); font-weight:700; color:var(--hot); }
+.pn{ border-bottom:1px dotted currentColor; color:var(--pk-dim); }
+.pk-legend i{ width:auto; height:auto; background:none; font-style:normal; vertical-align:baseline; }
+.pk-legend i.u{ background:linear-gradient(transparent 58%, rgba(134,36,12,.4) 58%); }
+canvas{ display:block; width:100%; height:300px; }
+textarea{ width:100%; }
+.pk-duo{ align-items:start; }
+#bigPct{ color:var(--pk-accent); font-size:clamp(64px,10vw,120px); margin:0; } #bigPct span{ font-size:.34em; }
+#prio .pk-tag{ margin:0 8px 8px 0; font-size:15px; } #prio .pk-tag small{ margin-left:6px; }
 </style>
 </head>
 <body>
 
-<a class="home" href="../../../index.html" aria-label="回到首頁：每日小專案">← 回首頁</a>
+<a class="pk-home" href="../../../index.html">← 回首頁</a>
 
 <!-- ══════════ 鉤子 ══════════ -->
-<header class="hero">
-  <div class="wrap">
-    <p class="kicker">已 · 拿 · 走 · 5%</p>
-    <h1>這段英文，<br>你讀得懂嗎？</h1>
-    <div class="paper" id="hookPaper" role="figure" aria-label="一段英文，其中約 5% 的詞被塗黑"></div>
-    <p style="margin-top:1.6em">每二十個字，有一個不見了。<strong>聽起來不多。</strong></p>
-    <p>那你說說看，它在講什麼？</p>
-    <div class="btnrow"><button id="hookBtn" class="big">我讀完了，揭曉 →</button></div>
+<header class="pk-hero is-split">
+  <div class="pk-wrap">
+    <div>
+      <p class="pk-kicker">已 · 拿 · 走 · 5%</p>
+      <h1>這段英文，<br>你讀得懂嗎？</h1>
+      <p class="pk-lede">每二十個字，有一個不見了。<strong>聽起來不多。</strong><br>那你說說看，它在講什麼？</p>
+      <button class="pk-btn" id="hookBtn">我讀完了，揭曉 →</button>
+    </div>
+    <div class="pk-paper" id="hookPaper" role="figure" aria-label="一段英文，其中約 5% 的詞被塗黑"></div>
   </div>
 </header>
 
 <main>
 
 <!-- ══════════ 揭曉 ══════════ -->
-<section class="chapter" id="secReveal" hidden>
-  <div class="wrap">
-    <p class="chnum reveal">揭曉</p>
-    <h2 class="reveal">你剛剛讀的，就是 95%。</h2>
-    <p class="reveal">不是九十五分。是你<strong>認識這篇文章裡 95% 的詞</strong>——聽起來像是一個相當不錯的成績。研究者也一度這麼想。</p>
-    <p class="reveal">現在自己動手調調看。同一段文字，換一個覆蓋率：</p>
-    <div class="btnrow reveal" id="densityRow" role="group" aria-label="選擇覆蓋率">
-      <button data-cov="100" aria-pressed="true">100%</button>
-      <button data-cov="98" aria-pressed="false">98%</button>
-      <button data-cov="95" aria-pressed="false">95%</button>
-      <button data-cov="90" aria-pressed="false">90%</button>
-      <button data-cov="80" aria-pressed="false">80%</button>
+<section class="pk-beat" id="secReveal" hidden>
+  <div class="pk-wrap">
+    <p class="pk-ch rv">揭曉</p>
+    <h2 class="rv">你剛剛讀的，就是 95%。</h2>
+    <p class="rv">不是九十五分。是你<strong>認識這篇文章裡 95% 的詞</strong>——聽起來像是一個相當不錯的成績。研究者也一度這麼想。</p>
+    <p class="rv">現在自己動手調調看。同一段文字，換一個覆蓋率：</p>
+    <div class="pk-seg rv" id="densityRow" role="group" aria-label="選擇覆蓋率">
+      <button value="100" aria-pressed="true">100%</button>
+      <button value="98" aria-pressed="false">98%</button>
+      <button value="95" aria-pressed="false">95%</button>
+      <button value="90" aria-pressed="false">90%</button>
+      <button value="80" aria-pressed="false">80%</button>
     </div>
-    <p class="note" id="densityNote" aria-live="polite">98% 與 95% 只差兩個百分點。把它們來回切幾次。</p>
-    <p class="reveal" style="margin-top:2em">98% 和 95%，在數字上差兩格。在眼睛裡差一個世界。</p>
+    <p class="pk-note" id="densityNote" aria-live="polite">98% 與 95% 只差兩個百分點。把它們來回切幾次。</p>
+    <p class="rv">98% 和 95%，在數字上差兩格。在眼睛裡差一個世界。</p>
   </div>
 </section>
 
 <!-- ══════════ 一 ══════════ -->
-<section class="chapter">
-  <div class="wrap">
-    <p class="chnum reveal">第一章 · 那條線</p>
-    <h2 class="reveal">2000 年，兩個人拿一篇故事做了件很壞的事</h2>
-    <p class="reveal">Marcella Hu 和 Paul Nation 找來一篇 633 字的敘事文，印成四個版本。第一個版本原封不動；其餘三個，他們把文章裡 5%、10%、20% 的詞<strong>換成不存在的假字</strong>——長得像英文，查不到，猜不著。</p>
-    <p class="reveal">受試者是紐西蘭威靈頓維多利亞大學一門大學先修英語課的 <em>66 名學生</em>。讀完，回答理解問題。</p>
-    <p class="reveal">把成績和覆蓋率做迴歸，那條線落在哪裡？</p>
-    <p class="pull reveal">98%。<br>而在 95% 的那一組，只有少數人達到足夠的理解。</p>
-    <p class="reveal">「足夠」的定義是：<strong>沒有字典、沒有註解、沒有老師</strong>，自己一個人把它讀懂。這條 98% 的線後來被引用了二十幾年，寫進無數的教學大綱與分級標準。</p>
+<section class="pk-beat">
+  <div class="pk-wrap">
+    <p class="pk-ch rv">第一章 · 那條線</p>
+    <h2 class="rv">2000 年，兩個人拿一篇故事做了件很壞的事</h2>
+    <p class="rv">Marcella Hu 和 Paul Nation 找來一篇 633 字的敘事文，印成四個版本。第一個版本原封不動；其餘三個，他們把文章裡 5%、10%、20% 的詞<strong>換成不存在的假字</strong>——長得像英文，查不到，猜不著。</p>
+    <p class="rv">受試者是紐西蘭威靈頓維多利亞大學一門大學先修英語課的 <em>66 名學生</em>。讀完，回答理解問題。</p>
+    <p class="rv">把成績和覆蓋率做迴歸，那條線落在哪裡？</p>
+    <p class="pk-pull rv">98%。<br>而在 95% 的那一組，只有少數人達到足夠的理解。</p>
+    <p class="rv">「足夠」的定義是：<strong>沒有字典、沒有註解、沒有老師</strong>，自己一個人把它讀懂。這條 98% 的線後來被引用了二十幾年，寫進無數的教學大綱與分級標準。</p>
   </div>
 </section>
 
 <!-- ══════════ 二 ══════════ -->
-<section class="chapter">
-  <div class="wrap">
-    <p class="chnum reveal">第二章 · 帳單</p>
-    <h2 class="reveal">98% 聽起來像差一點點。它不是。</h2>
-    <p class="reveal">Nation 後來把 BNC 語料切成一段一段的千字詞族清單，逐段去試：認識最常見的 N 個詞族（加上專有名詞），能覆蓋一般的報紙與小說多少？</p>
-    <p class="reveal">大約 <strong>4,000 個詞族</strong>，你會踩在 95% 上。<br>要跨到 98%，需要 <strong>8,000 到 9,000 個</strong>。</p>
-    <p class="reveal">中間那三個百分點，要價四千到五千個字。原因藏在英文的詞頻分布裡——它不是一條斜線，是一道懸崖。</p>
+<section class="pk-beat">
+  <div class="pk-wrap">
+    <p class="pk-ch rv">第二章 · 帳單</p>
+    <h2 class="rv">98% 聽起來像差一點點。它不是。</h2>
+    <p class="rv">Nation 後來把 BNC 語料切成一段一段的千字詞族清單，逐段去試：認識最常見的 N 個詞族（加上專有名詞），能覆蓋一般的報紙與小說多少？</p>
+    <p class="rv">大約 <strong>4,000 個詞族</strong>，你會踩在 95% 上。<br>要跨到 98%，需要 <strong>8,000 到 9,000 個</strong>。</p>
+    <p class="rv">中間那三個百分點，要價四千到五千個字。原因藏在英文的詞頻分布裡——它不是一條斜線，是一道懸崖。</p>
   </div>
-  <div class="wrap">
-    <div class="panel reveal">
+  <div class="pk-wrap">
+    <div class="pk-panel rv">
       <canvas id="cvGeneral" aria-label="累積覆蓋率曲線：前 1000 個詞族即覆蓋日常英文約 84%，之後每增加一千個詞族的報酬急速遞減" role="img"></canvas>
-      <p class="note">用這頁內建的清單，在一份 6.8 億詞的英文對白語料上實測出來的累積覆蓋率。形狀就是重點：<strong>第一個一千個詞族買到將近 85%</strong>，接下來每一千個，只再買到一到兩個百分點。（藍點落在 5,250——口語語料配自製清單，比 Nation 用書面語料算出的 4,000 保守一點。量級一樣，懸崖也一樣。）</p>
+      <p class="pk-note">用這頁內建的清單，在一份 6.8 億詞的英文對白語料上實測出來的累積覆蓋率。形狀就是重點：<strong>第一個一千個詞族買到將近 85%</strong>，接下來每一千個，只再買到一到兩個百分點。（藍點落在 5,250——口語語料配自製清單，比 Nation 用書面語料算出的 4,000 保守一點。量級一樣，懸崖也一樣。）</p>
     </div>
   </div>
-  <div class="wrap">
-    <p class="reveal">這就是為什麼學英文中期會突然「沒有感覺在進步」。你沒有變慢，是<strong>價目表換了</strong>。</p>
-    <p class="reveal dim">最常見的一千個詞族已經被你買光了，剩下的貨架上全是零售價。</p>
+  <div class="pk-wrap">
+    <p class="rv">這就是為什麼學英文中期會突然「沒有感覺在進步」。你沒有變慢，是<strong>價目表換了</strong>。</p>
+    <p class="rv pk-dim">最常見的一千個詞族已經被你買光了，剩下的貨架上全是零售價。</p>
   </div>
 </section>
 
 <!-- ══════════ 三：工具 ══════════ -->
-<section class="chapter" id="secTool">
-  <div class="wrap">
-    <p class="chnum reveal">第三章 · 換你的文章上場</p>
-    <h2 class="reveal">你手上那篇，落在哪裡？</h2>
-    <p class="reveal">貼進去。任何一段英文都可以——你正在讀的新聞、論文摘要、小說開頭、遊戲台詞。</p>
+<section class="pk-beat" id="secTool">
+  <div class="pk-wrap">
+    <p class="pk-ch rv">第三章 · 換你的文章上場</p>
+    <h2 class="rv">你手上那篇，落在哪裡？</h2>
+    <p class="rv">貼進去。任何一段英文都可以——你正在讀的新聞、論文摘要、小說開頭、遊戲台詞。</p>
   </div>
 
-  <div class="wrap">
-    <div class="panel reveal">
-      <label for="inp">貼上一段英文</label>
-      <textarea id="inp" spellcheck="false" aria-describedby="demoRow"
-        aria-label="貼上一段英文，工具會即時計算覆蓋率"></textarea>
-      <div class="btnrow" id="demoRow" role="group" aria-label="示範文本">
-        <button data-demo="kid">兒童故事</button>
-        <button data-demo="news">財經新聞</button>
-        <button data-demo="acad">學術摘要</button>
-        <button data-demo="clear">清空</button>
+  <div class="pk-wrap is-wide">
+    <div class="pk-panel pk-duo rv">
+      <div>
+        <label class="pk-field is-full">貼上一段英文<textarea id="inp" rows="7" spellcheck="false" aria-describedby="demoRow" aria-label="貼上一段英文，工具會即時計算覆蓋率"></textarea></label>
+        <div class="pk-row" id="demoRow" role="group" aria-label="示範文本">
+          <button class="pk-btn is-ghost is-small" data-demo="kid">兒童故事</button>
+          <button class="pk-btn is-ghost is-small" data-demo="news">財經新聞</button>
+          <button class="pk-btn is-ghost is-small" data-demo="acad">學術摘要</button>
+          <button class="pk-btn is-ghost is-small" data-demo="clear">清空</button>
+        </div>
+        <label class="pk-range">你認識最常見的幾個詞族？<output></output><input id="vocab" type="range" min="500" max="9000" step="250" value="4000" aria-label="你的字彙量，單位是詞族" aria-describedby="headline"></label>
+      </div>
+      <div>
+        <p>你看得懂這篇的</p>
+        <p class="pk-mega" id="bigPct"><b id="pct">—</b><span>%</span></p>
+        <p class="pk-out" id="headline" role="status" aria-live="polite">貼一段英文進來，或按上面的示範。</p>
+        <ul class="pk-facts" id="grid" hidden><li><b id="cTotal">—</b>總詞數</li><li><b id="cUnk">—</b>你不認識</li><li><b id="c95">—</b>跨過 95% 需要</li><li><b id="c98">—</b>跨過 98% 需要</li></ul>
       </div>
     </div>
 
-    <div class="panel reveal">
-      <label for="vocab">你認識最常見的幾個詞族？</label>
-      <input id="vocab" type="range" min="500" max="9000" step="250" value="4000"
-             aria-label="你的字彙量，單位是詞族" aria-describedby="headline">
-      <div class="stat" style="display:flex;justify-content:space-between;font-size:12px;color:var(--dimmer)">
-        <span>500</span><span id="vocabNow" style="color:var(--gold);font-size:14px;font-weight:600">4,000</span><span>9,000</span>
-      </div>
-
-      <div style="margin-top:22px">
-        <p class="lead">你看得懂這篇的</p>
-        <p class="bignum" id="bigPct">—<span>%</span></p>
-        <p class="verdict" id="headline" role="status" aria-live="polite">貼一段英文進來，或按上面的示範。</p>
-      </div>
-
-      <div class="grid" id="grid" hidden>
-        <div class="cell"><span>總詞數</span><b id="cTotal">—</b></div>
-        <div class="cell"><span>你不認識</span><b id="cUnk">—</b></div>
-        <div class="cell"><span>跨過 95% 需要</span><b id="c95">—</b></div>
-        <div class="cell"><span>跨過 98% 需要</span><b id="c98">—</b></div>
-      </div>
-    </div>
-
-    <div class="panel reveal" id="chartPanel" hidden>
+    <div class="pk-panel rv" id="chartPanel" hidden>
       <canvas id="cvText" role="img" aria-label="這篇文章的累積覆蓋率曲線，含 95% 與 98% 兩條門檻線"></canvas>
-      <p class="note" id="chartNote"></p>
+      <p class="pk-note" id="chartNote"></p>
     </div>
 
-    <div class="panel reveal" id="markPanel" hidden>
+    <div class="pk-panel rv" id="markPanel" hidden>
       <h3>把你不認識的字標出來</h3>
-      <div class="paper" id="marked"></div>
-      <p class="legend">
-        <span><i class="u u2">unknown</i> 超出你的字彙量</span>
+      <div class="pk-paper" id="marked"></div>
+      <p class="pk-legend">
+        <span><i class="u">unknown</i> 超出你的字彙量</span>
         <span><i class="pn">Kremmel</i> 專有名詞（視為已知）</span>
         <span>其餘：在你的範圍內</span>
       </p>
     </div>
 
-    <div class="panel reveal" id="prioPanel" hidden>
+    <div class="pk-panel rv" id="prioPanel" hidden>
       <h3>先學這些（照「出現次數 × 頻率」排）</h3>
       <div id="prio"></div>
-      <div class="btnrow"><button id="btnCopy">複製這份清單</button><span id="copyMsg" class="note" style="margin:0;align-self:center"></span></div>
+      <button class="pk-btn is-ghost is-small" id="btnCopy">複製這份清單</button>
     </div>
   </div>
 
-  <div class="wrap">
-    <p class="note reveal">這台機器用的詞頻清單是自製的近似品：由三份公開的英文語料頻率表（維基百科、電影字幕、網頁）合成排序，再用規則收成 9,000 個詞族——它不是 BNC，也不是 COCA，量級可信，個別字別當判決。</p>
+  <div class="pk-wrap">
+    <p class="pk-note rv">這台機器用的詞頻清單是自製的近似品：由三份公開的英文語料頻率表（維基百科、電影字幕、網頁）合成排序，再用規則收成 9,000 個詞族——它不是 BNC，也不是 COCA，量級可信，個別字別當判決。</p>
   </div>
 </section>
 
 <!-- ══════════ 四：誠實的第二拍 ══════════ -->
-<section class="chapter">
-  <div class="wrap">
-    <p class="chnum reveal">第四章 · 這把尺有多準</p>
-    <h2 class="reveal">在你把 98% 記進腦子裡之前</h2>
-    <p class="reveal">回頭看一眼那條線的地基：<strong>66 個人</strong>、<strong>一篇文章</strong>、<strong>一個國家</strong>、<strong>一次迴歸</strong>。二十幾年來，它被引用的次數遠遠超過它被重做的次數。</p>
-    <p class="reveal">2023 年，Kremmel、Indrarathne、Kormos 與 Suzuki 在《Language Learning》上發表了一篇正式的複製研究：〈Unknown Vocabulary Density and Reading Comprehension: Replicating Hu and Nation (2000)〉。</p>
-    <p class="reveal">他們找了 <em>104 名斯里蘭卡的成人英語學習者</em>——刻意離開原研究那種「西方、受過高等教育、工業化、富裕、民主」的樣本。受試者先做字彙量測驗，再讀兩篇文章其中一個未知詞密度版本，然後回答理解問題。</p>
-    <p class="pull reveal">結論：原研究的結果<br>沒有被完全複製。</p>
-    <p class="reveal">這不是要你把 98% 丟掉。那條線仍然是我們手上最好用的一把尺——但它是一把<strong>木尺</strong>，不是雷射。它給你的是量級，不是判決：離 98% 很遠，你確實會讀得很痛苦；貼近它，路會順很多。至於你剛好卡在 96.4% 會怎樣，沒有人真的知道。</p>
+<section class="pk-beat">
+  <div class="pk-wrap">
+    <p class="pk-ch rv">第四章 · 這把尺有多準</p>
+    <h2 class="rv">在你把 98% 記進腦子裡之前</h2>
+    <p class="rv">回頭看一眼那條線的地基：<strong>66 個人</strong>、<strong>一篇文章</strong>、<strong>一個國家</strong>、<strong>一次迴歸</strong>。二十幾年來，它被引用的次數遠遠超過它被重做的次數。</p>
+    <p class="rv">2023 年，Kremmel、Indrarathne、Kormos 與 Suzuki 在《Language Learning》上發表了一篇正式的複製研究：〈Unknown Vocabulary Density and Reading Comprehension: Replicating Hu and Nation (2000)〉。</p>
+    <p class="rv">他們找了 <em>104 名斯里蘭卡的成人英語學習者</em>——刻意離開原研究那種「西方、受過高等教育、工業化、富裕、民主」的樣本。受試者先做字彙量測驗，再讀兩篇文章其中一個未知詞密度版本，然後回答理解問題。</p>
+    <p class="pk-pull rv">結論：原研究的結果<br>沒有被完全複製。</p>
+    <p class="rv">這不是要你把 98% 丟掉。那條線仍然是我們手上最好用的一把尺——但它是一把<strong>木尺</strong>，不是雷射。它給你的是量級，不是判決：離 98% 很遠，你確實會讀得很痛苦；貼近它，路會順很多。至於你剛好卡在 96.4% 會怎樣，沒有人真的知道。</p>
   </div>
 </section>
 
 <!-- ══════════ 收尾 ══════════ -->
-<section class="chapter" style="padding-bottom:2vh">
-  <div class="wrap">
-    <p class="reveal">回到那道懸崖。</p>
-    <p class="reveal">前一千個詞族，買到八成多。那是英文對初學者最慷慨的一段路，短、便宜、回報大得不像話。</p>
-    <p class="reveal">而從 95% 走到 98%——從「大致看得懂」走到「可以一個人讀完」——要再花掉四千到五千個字。</p>
-    <p class="pull reveal">你不是學不會。<br>你只是走到了帳單開始變貴的地方。</p>
-    <p class="reveal">那台機器還開著。<a href="#secTool" style="color:var(--gold)">再貼一篇進去 ↑</a>，看看下一篇是不是也一樣貴。</p>
+<section class="pk-beat">
+  <div class="pk-wrap">
+    <p class="rv">回到那道懸崖。</p>
+    <p class="rv">前一千個詞族，買到八成多。那是英文對初學者最慷慨的一段路，短、便宜、回報大得不像話。</p>
+    <p class="rv">而從 95% 走到 98%——從「大致看得懂」走到「可以一個人讀完」——要再花掉四千到五千個字。</p>
+    <p class="pk-pull rv">你不是學不會。<br>你只是走到了帳單開始變貴的地方。</p>
+    <p class="rv">那台機器還開著。<a href="#secTool">再貼一篇進去 ↑</a>，看看下一篇是不是也一樣貴。</p>
   </div>
 
-  <div class="wrap">
-    <footer>
-      <span>資料來源：Hu &amp; Nation (2000)；Nation (2006)；Kremmel et al., Language Learning (2023)。</span>
-      <a href="../../../index.html">← 回首頁</a>
-    </footer>
-  </div>
-</section>
+  </section>
 
 </main>
+
+<footer class="pk-foot">資料來源：Hu &amp; Nation (2000)；Nation (2006)；Kremmel et al., Language Learning (2023)。</footer>
 
 <script id="engine">
 /* ===== 覆蓋率引擎（純函式，可獨立在 node 上跑斷言） ===== */
@@ -548,13 +382,9 @@
 /* ===== 介面 ===== */
 (function(){
   'use strict';
-  var LS = "cover98x26.";
+  const LS = "cover98x26.";
+  var store = PK.store(LS);
   var E = window.COVER98;
-  var RM = window.matchMedia("(prefers-reduced-motion: reduce)");
-  var reduced = RM.matches;
-  var C = { line:"#222b36", dim:"#8b97a6", fg:"#e9edf2", gold:"#e9b949",
-            cool:"#63a9df", hot:"#ff7a4d", good:"#4fc98c", bg:"#0a0e13" };
-
   var TEXTS = {
     hook: "Every night, something strange happens inside your head. Your brain does not simply switch off; it starts a careful clean-up. Channels between its cells widen, and a clear fluid washes through the tissue, flushing out the waste that piled up while you were awake. Scientists noticed this only recently, and they still argue about how much of it matters. But the rough shape of the idea is hard to ignore: sleep is not idleness. It is maintenance, and skipping it leaves a bill that someone has to pay later.",
     kid: "The little boy could not find his dog. He looked under the bed. He looked behind the door. He looked outside in the garden, but the dog was not there. Then he heard a small sound. It came from the kitchen. The boy walked in and stopped. The dog was sitting under the table, looking up at him. There was a piece of bread in his mouth. \"Bad dog,\" said the boy. But he was not angry, and the dog knew it. He put his head on the boy's foot and closed his eyes.",
@@ -566,201 +396,46 @@
                  93.32,93.68,93.98,94.25,94.51,94.74,94.96,95.15,95.34,95.51,95.67,95.82,95.97,
                  96.11,96.23,96.35,96.46,96.56,96.66,96.75,96.84,96.92,97];
 
-  function $(id){ return document.getElementById(id); }
-  function clamp(v,a,b){ return v < a ? a : v > b ? b : v; }
-  function fmtInt(n){ return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ","); }
+  var $ = PK.$;
+  function fmtInt(n){ return PK.fmt(n); }
 
-  /* ---------- 捲動進場 ---------- */
-  var io = null;
-  function watch(el){
-    if (reduced || !window.IntersectionObserver){ el.classList.add("in"); return; }
-    if (!io) io = new IntersectionObserver(function(es){
-      es.forEach(function(e){ if (e.isIntersecting){ e.target.classList.add("in"); io.unobserve(e.target); } });
-    }, { rootMargin:"0px 0px -10% 0px" });
-    io.observe(el);
-  }
-  function watchAll(root){
-    [].slice.call((root || document).querySelectorAll(".reveal:not(.in)")).forEach(watch);
-  }
-  function revealAll(){ [].slice.call(document.querySelectorAll(".reveal")).forEach(function(el){ el.classList.add("in"); }); }
-
-  /* ---------- 畫布舞台：單一 rAF，離屏／分頁隱藏即停 ---------- */
-  var stages = [];
-  function addStage(id, draw){
-    var cv = $(id); if (!cv) return null;
-    var st = { cv:cv, ctx:cv.getContext("2d"), draw:draw, w:0, h:0, dpr:1,
-               visible:false, dirty:true, t0:0, prog:reduced ? 1 : 0, played:false };
-    function measure(){
-      var w = cv.clientWidth, h = cv.clientHeight;
-      var d = Math.min(2, window.devicePixelRatio || 1);
-      if (!w || !h) return;
-      var nw = Math.round(w * d), nh = Math.round(h * d);
-      /* 先比較再指派：否則 ResizeObserver 會每幀把畫布尺寸翻倍，整張圖消失 */
-      if (cv.width !== nw || cv.height !== nh){ cv.width = nw; cv.height = nh; }
-      st.w = w; st.h = h; st.dpr = d; st.dirty = true;
-    }
-    st.measure = measure; measure();
-    if (window.ResizeObserver) new ResizeObserver(measure).observe(cv);
-    else window.addEventListener("resize", measure);
-    if (window.IntersectionObserver){
-      new IntersectionObserver(function(es){
-        es.forEach(function(e){
-          st.visible = e.isIntersecting;
-          if (e.isIntersecting){
-            st.dirty = true;
-            if (!st.played){ st.played = true; st.t0 = 0; st.prog = reduced ? 1 : 0; }
-          }
+  /* ---------- 圖表：95% 與 98% 兩條門檻線、跨線點、目前游標 ---------- */
+  function chart(id, yMin, pts, extra){
+    var opts = {
+      x:[0,9000], y:[yMin,100], left:48, right:40,
+      yt:[yMin,60,80,90,100].filter(function(v,i,a){ return v >= yMin && a.indexOf(v) === i; }).map(function(v){ return [v, v + '%']; }),
+      xt:[[0,'0'],[2000,'2k'],[4000,'4k'],[6000,'6k'],[9000,'詞族數']],
+      lines:[{ pts:pts, color:'accent' }],
+      after:function(g, X, Y){
+        var o = extra(), x1 = X(9000), y1 = Y(yMin);
+        g.lineWidth = 1.4; g.textAlign = 'left';
+        [[98,'hot',-4],[95,'ink',12]].forEach(function(t){
+          g.strokeStyle = g.fillStyle = PK.color(t[1]); g.setLineDash([6,4]);
+          g.beginPath(); g.moveTo(X(0), Y(t[0])); g.lineTo(x1, Y(t[0])); g.stroke();
+          g.setLineDash([]); g.fillText(t[0] + '%', x1 + 5, Y(t[0]) + t[2]);
         });
-      }, { rootMargin:"60px" }).observe(cv);
-    } else { st.visible = true; }
-    stages.push(st); return st;
-  }
-  function replay(st){ if (!st) return; st.played = true; st.t0 = 0; st.prog = reduced ? 1 : 0; st.dirty = true; }
-
-  function frame(now){
-    if (!document.hidden){
-      for (var i = 0; i < stages.length; i++){
-        var s = stages[i];
-        if (!s.visible || !s.w) continue;
-        var animating = s.prog < 1;
-        if (animating){
-          if (!s.t0) s.t0 = now;
-          s.prog = clamp((now - s.t0) / 900, 0, 1);
-          s.dirty = true;
-        }
-        if (!s.dirty) continue;
-        s.dirty = false;
-        var ctx = s.ctx;
-        ctx.setTransform(s.dpr, 0, 0, s.dpr, 0, 0);
-        ctx.clearRect(0, 0, s.w, s.h);
-        s.draw(ctx, s.w, s.h, s.prog);
+        o.marks.forEach(function(m){
+          if (!m[0]) return;
+          g.strokeStyle = g.fillStyle = PK.color(m[2]); g.setLineDash([2,3]);
+          g.beginPath(); g.moveTo(X(m[0]), Y(m[1])); g.lineTo(X(m[0]), y1); g.stroke(); g.setLineDash([]);
+          g.beginPath(); g.arc(X(m[0]), Y(m[1]), 4.5, 0, 7); g.fill();
+        });
+        if (!o.cursor) return;
+        var cx = X(o.cursor[0]), cy = Y(o.cursor[1]), txt = o.cursor[2];
+        g.strokeStyle = PK.color('ink', .4); g.beginPath(); g.moveTo(cx, Y(100)); g.lineTo(cx, y1); g.stroke();
+        g.fillStyle = PK.color('ink'); g.beginPath(); g.arc(cx, cy, 5, 0, 7); g.fill();
+        var tw = g.measureText(txt).width, bx = PK.clamp(cx - tw / 2 - 7, X(0), x1 - tw - 14);
+        /* 貼到頂（覆蓋率接近 100%）就翻到點的下方，否則框會蓋住游標點本身 */
+        var by = PK.clamp(cy - 26 < Y(100) + 2 ? cy + 11 : cy - 26, Y(100), y1 - 22);
+        g.fillRect(bx, by, tw + 14, 20); g.fillStyle = PK.color('bg'); g.fillText(txt, bx + 7, by + 15);
       }
-    }
-    requestAnimationFrame(frame);
-  }
-  requestAnimationFrame(frame);
-  document.addEventListener("visibilitychange", function(){
-    stages.forEach(function(s){ s.dirty = true; });
-  });
-  function onRM(){
-    reduced = RM.matches;
-    if (reduced){ revealAll(); stages.forEach(function(s){ s.prog = 1; s.dirty = true; }); }
-    else stages.forEach(function(s){ s.dirty = true; });
-  }
-  if (RM.addEventListener) RM.addEventListener("change", onRM);
-  else if (RM.addListener) RM.addListener(onRM);
-
-  /* ---------- 圖表 ---------- */
-  function drawChart(ctx, w, h, prog, pts, opts){
-    opts = opts || {};
-    var padL = 44, padR = 54, padT = 16, padB = 30;
-    var x0 = padL, x1 = w - padR, y0 = padT, y1 = h - padB;
-    var yMin = opts.yMin === undefined ? 40 : opts.yMin, yMax = 100;
-    var xMax = 9000;
-    function X(v){ return x0 + (v / xMax) * (x1 - x0); }
-    function Y(v){ return y1 - ((clamp(v, yMin, yMax) - yMin) / (yMax - yMin)) * (y1 - y0); }
-
-    ctx.font = '11px -apple-system,"PingFang TC","Microsoft JhengHei",sans-serif';
-    ctx.textBaseline = "middle";
-
-    /* y 格線 */
-    var ys = [yMin, 60, 80, 90, 100].filter(function(v, i, a){ return v >= yMin && a.indexOf(v) === i; });
-    ctx.strokeStyle = "rgba(255,255,255,.055)"; ctx.lineWidth = 1;
-    ctx.fillStyle = "#4c5b6b"; ctx.textAlign = "right";
-    ys.forEach(function(v){
-      var y = Math.round(Y(v)) + .5;
-      ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke();
-      ctx.fillText(v + "%", x0 - 8, Y(v));
-    });
-    /* x 刻度 */
-    ctx.textAlign = "center";
-    [0, 2000, 4000, 6000, 8000].forEach(function(v){
-      ctx.fillStyle = "#4c5b6b";
-      ctx.fillText(v === 0 ? "0" : (v / 1000) + "k", X(v), y1 + 14);
-    });
-    /* 軸名靠右擺：靠左會疊在 "0" 這個刻度上（實測過，會糊成「0詞族數」） */
-    ctx.fillStyle = "#3c4855";
-    ctx.textAlign = "right"; ctx.fillText("詞族數", x1, y1 + 14);
-
-    /* 門檻線（canvas 直接畫，避開 SVG 水平線漸層描邊的坑） */
-    function thresh(v, color, dash, label, above){
-      var y = Math.round(Y(v)) + .5;
-      ctx.save();
-      ctx.setLineDash(dash); ctx.strokeStyle = color; ctx.lineWidth = 1.4;
-      ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.fillStyle = color; ctx.textAlign = "left";
-      ctx.fillText(label, x1 + 7, Y(v) + (above ? -7 : 7));
-      ctx.restore();
-    }
-    thresh(98, C.gold, [6, 4], "98%", true);
-    thresh(95, C.cool, [2, 4], "95%", false);
-
-    /* 曲線（依實際繪製方向由左往右長出來） */
-    var n = pts.length, upto = Math.max(2, Math.ceil(n * prog));
-    ctx.beginPath();
-    ctx.moveTo(X(pts[0].x), Y(pts[0].y));
-    for (var i = 1; i < upto; i++) ctx.lineTo(X(pts[i].x), Y(pts[i].y));
-    var last = pts[Math.min(upto, n) - 1];
-    /* 面積 */
-    ctx.save();
-    ctx.lineTo(X(last.x), y1); ctx.lineTo(X(pts[0].x), y1); ctx.closePath();
-    var g = ctx.createLinearGradient(0, y0, 0, y1);
-    g.addColorStop(0, "rgba(233,185,73,.20)"); g.addColorStop(1, "rgba(233,185,73,0)");
-    ctx.fillStyle = g; ctx.fill();
-    ctx.restore();
-    /* 線 */
-    ctx.beginPath();
-    ctx.moveTo(X(pts[0].x), Y(pts[0].y));
-    for (var j = 1; j < upto; j++) ctx.lineTo(X(pts[j].x), Y(pts[j].y));
-    ctx.strokeStyle = C.gold; ctx.lineWidth = 2.2; ctx.lineJoin = "round"; ctx.lineCap = "round";
-    ctx.stroke();
-
-    /* 門檻交叉點 */
-    if (prog > .92 && opts.marks){
-      opts.marks.forEach(function(m){
-        if (!m.x) return;
-        var px = X(m.x), py = Y(m.y);
-        ctx.strokeStyle = m.color; ctx.lineWidth = 1; ctx.setLineDash([2, 3]);
-        ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px, y1); ctx.stroke(); ctx.setLineDash([]);
-        ctx.fillStyle = m.color;
-        ctx.beginPath(); ctx.arc(px, py, 3.5, 0, Math.PI * 2); ctx.fill();
-      });
-    }
-    /* 目前游標 */
-    if (opts.cursor){
-      var cx = X(opts.cursor.x), cy = Y(opts.cursor.y);
-      ctx.strokeStyle = "rgba(255,255,255,.28)"; ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.moveTo(cx, y0); ctx.lineTo(cx, y1); ctx.stroke();
-      ctx.fillStyle = "#fff";
-      ctx.beginPath(); ctx.arc(cx, cy, 4.5, 0, Math.PI * 2); ctx.fill();
-      var txt = opts.cursor.label;
-      ctx.font = '600 12px -apple-system,"PingFang TC","Microsoft JhengHei",sans-serif';
-      var tw = ctx.measureText(txt).width;
-      var bx = clamp(cx - tw / 2 - 7, x0, x1 - tw - 14);
-      /* 貼到頂（覆蓋率接近 100%）就翻到點的下方，否則框會蓋住白點本身 */
-      var by = clamp(cy - 26 < y0 + 2 ? cy + 11 : cy - 26, y0, y1 - 22);
-      ctx.fillStyle = "rgba(10,14,19,.9)";
-      ctx.fillRect(bx, by, tw + 14, 20);
-      ctx.strokeStyle = "rgba(255,255,255,.16)"; ctx.lineWidth = 1;
-      ctx.strokeRect(bx + .5, by + .5, tw + 13, 19);
-      ctx.fillStyle = "#fff"; ctx.textAlign = "left";
-      ctx.fillText(txt, bx + 7, by + 10);
-    }
+    };
+    return PK.plot(id, opts);
   }
 
   /* 第二章：一般英文的報酬遞減曲線 */
-  var generalPts = GENERAL.map(function(y, i){ return { x:i * 250, y:y }; });
-  var stGeneral = addStage("cvGeneral", function(ctx, w, h, prog){
-    drawChart(ctx, w, h, prog, generalPts, {
-      yMin: 40,
-      marks: [{ x: crossAt(generalPts, 95), y: 95, color: C.cool }]
-    });
-  });
-  function crossAt(pts, target){
-    for (var i = 0; i < pts.length; i++) if (pts[i].y >= target) return pts[i].x;
-    return 0;
-  }
+  var cross95 = GENERAL.findIndex(function(y){ return y >= 95; }) * 250;
+  chart('cvGeneral', 40, GENERAL.map(function(y, i){ return [i * 250, y]; }), function(){ return { marks:[[cross95, 95, 'accent']] }; });
 
   /* ---------- 鉤子：塗黑的段落 ---------- */
   var hookItems = E.analyze(TEXTS.hook);
@@ -789,7 +464,7 @@
       s.el.classList.toggle("on", masked);
       s.el.classList.toggle("off", !masked);
       s.tx.setAttribute("aria-hidden", masked ? "true" : "false");
-      var d = animate && !reduced ? Math.min(560, n * 14) : 0;
+      var d = animate && !PK.reduced() ? Math.min(560, n * 14) : 0;
       s.mk.style.transitionDelay = d + "ms";
       s.tx.style.transitionDelay = d + "ms";
       if (masked) n++;
@@ -804,12 +479,8 @@
   hookBtn.addEventListener("click", function(){
     hookBtn.disabled = true;
     setHookCoverage(1, true);
-    secReveal.hidden = false;
-    watchAll(secReveal);
     setDensity(100, false);
-    setTimeout(function(){
-      secReveal.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block:"start" });
-    }, reduced ? 0 : 700);
+    setTimeout(function(){ PK.open("secReveal"); }, PK.reduced() ? 0 : 700);
   });
 
   var densityRow = $("densityRow"), densityNote = $("densityNote");
@@ -822,58 +493,33 @@
   };
   function setDensity(v, animate){
     setHookCoverage(v / 100, animate !== false);
-    [].slice.call(densityRow.querySelectorAll("button")).forEach(function(b){
-      b.setAttribute("aria-pressed", (+b.getAttribute("data-cov") === v) ? "true" : "false");
-    });
+    density.set(v, true);
     densityNote.textContent = NOTES[v] || "";
   }
-  densityRow.addEventListener("click", function(e){
-    var b = e.target.closest("button[data-cov]");
-    if (b) setDensity(+b.getAttribute("data-cov"), true);
-  });
+  var density = PK.seg(densityRow, function(v){ setDensity(+v, true); });
 
   /* ---------- 檢查機 ---------- */
-  var inp = $("inp"), vocab = $("vocab"), vocabNow = $("vocabNow");
-  var bigPct = $("bigPct"), headline = $("headline"), grid = $("grid");
+  var inp = $("inp"), vocab = $("vocab");
+  var pctEl = $("pct"), headline = $("headline"), grid = $("grid");
   var chartPanel = $("chartPanel"), chartNote = $("chartNote");
   var markPanel = $("markPanel"), marked = $("marked");
   var prioPanel = $("prioPanel"), prio = $("prio");
 
   var state = { items:[], sum:null, pts:[], n95:0, n98:0, ready:false };
 
-  var saved = 0;
-  try { saved = parseInt(localStorage.getItem(LS + "vocab"), 10) || 0; } catch (err) { saved = 0; }
-  if (saved >= 500 && saved <= 9000) vocab.value = String(Math.round(saved / 250) * 250);
+  var saved = parseInt(store.get("vocab", 0), 10) || 0;
+  var vocabCtl = PK.range(vocab, function(){ update(); }, { fmt: fmtInt });
+  if (saved >= 500 && saved <= 9000) vocabCtl.set(Math.round(saved / 250) * 250, true);
 
-  var stText = addStage("cvText", function(ctx, w, h, prog){
-    if (!state.ready) return;
-    var n = +vocab.value;
-    drawChart(ctx, w, h, prog, state.pts, {
-      yMin: 0,
-      marks: [
-        { x: state.n95, y: 95, color: C.cool },
-        { x: state.n98, y: 98, color: C.gold }
-      ],
-      cursor: { x:n, y:E.coverage(state.items, n) * 100,
-                label: fmtInt(n) + " → " + (E.coverage(state.items, n) * 100).toFixed(1) + "%" }
+  var textPlot = null;
+  function drawText(){
+    var n = +vocab.value, y = E.coverage(state.items, n) * 100;
+    var pts = state.pts.map(function(q){ return [q.x, q.y]; });
+    if (!textPlot) textPlot = chart("cvText", 0, pts, function(){
+      var m = +vocab.value, v = E.coverage(state.items, m) * 100;
+      return { marks:[[state.n95, 95, "accent"], [state.n98, 98, "hot"]], cursor:[m, v, fmtInt(m) + " → " + v.toFixed(1) + "%"] };
     });
-  });
-
-  /* 大數字滾動 */
-  var pctShown = 0, pctTarget = 0, pctRaf = 0;
-  function rollPct(target){
-    pctTarget = target;
-    if (reduced){ pctShown = target; bigPct.firstChild.nodeValue = target.toFixed(1); return; }
-    if (pctRaf) return;
-    var t0 = 0, from = pctShown;
-    pctRaf = requestAnimationFrame(function tick(now){
-      if (!t0) t0 = now;
-      var k = clamp((now - t0) / 420, 0, 1), e = 1 - Math.pow(1 - k, 3);
-      pctShown = from + (pctTarget - from) * e;
-      bigPct.firstChild.nodeValue = pctShown.toFixed(1);
-      if (k < 1) pctRaf = requestAnimationFrame(tick);
-      else { pctRaf = 0; pctShown = pctTarget; bigPct.firstChild.nodeValue = pctTarget.toFixed(1); }
-    });
+    textPlot.set({ lines:[{ pts:pts, color:"accent" }] });
   }
 
   function renderMarked(n){
@@ -883,7 +529,7 @@
       if (it.t === "sp" || it.t === "p" || it.t === "num"){ frag.appendChild(document.createTextNode(it.s)); continue; }
       var sp = document.createElement("span");
       if (it.t === "pn") sp.className = "pn";
-      else if (!it.rank || it.rank > n) sp.className = "u u2";
+      else if (!it.rank || it.rank > n) sp.className = "u";
       sp.textContent = it.s;
       frag.appendChild(sp);
     }
@@ -899,15 +545,15 @@
     list = list.slice(0, 14);
     prio.textContent = "";
     if (!list.length){
-      prio.innerHTML = '<p class="note" style="margin:0">這篇文章裡沒有超出你字彙量的字。挑一篇更難的吧。</p>';
+      prio.innerHTML = '<p class="pk-note">這篇文章裡沒有超出你字彙量的字。挑一篇更難的吧。</p>';
       prioPanel.dataset.copy = "";
       return;
     }
     list.forEach(function(t){
       var el = document.createElement("span");
-      el.className = "chip";
+      el.className = "pk-tag";
       var b = document.createElement("b"); b.textContent = t.key;
-      var s = document.createElement("s");
+      var s = document.createElement("small");
       s.textContent = "×" + t.n + " · " + (t.rank === Infinity ? "清單外" : "第 " + (Math.floor((t.rank - 1) / 1000) + 1) + "千");
       el.appendChild(b); el.appendChild(s);
       prio.appendChild(el);
@@ -924,11 +570,10 @@
 
   function update(){
     var n = +vocab.value;
-    vocabNow.textContent = fmtInt(n);
-    try { localStorage.setItem(LS + "vocab", String(n)); } catch (err) { /* 無痕模式：略過 */ }
-    if (!state.ready){ if (stText) stText.dirty = true; return; }
+    store.set("vocab", n);
+    if (!state.ready) return;
     var pct = E.coverage(state.items, n) * 100;
-    rollPct(pct);
+    PK.roll(pctEl, pct, { ms:420, fmt:function(v){ return v.toFixed(1); } });
     var g = grade(pct);
     var unk = 0;
     for (var i = 0; i < state.items.length; i++){
@@ -940,12 +585,12 @@
     $("cUnk").textContent = fmtInt(unk) + " 個";
     $("c95").textContent = state.n95 ? fmtInt(state.n95) : "> 9,000";
     $("c98").textContent = state.n98 ? fmtInt(state.n98) : "> 9,000";
-    chartNote.innerHTML = "橫軸是字彙量（詞族），縱軸是這篇文章的累積覆蓋率。白線是你現在的位置。"
+    chartNote.innerHTML = "橫軸是字彙量（詞族），縱軸是這篇文章的累積覆蓋率。直線是你現在的位置。"
       + (state.n95 ? "藍點是它跨過 95% 的地方（" + fmtInt(state.n95) + " 個詞族）。" : "這篇連 9,000 個詞族都到不了 95%。")
-      + (state.n98 ? "金點是 98%（" + fmtInt(state.n98) + " 個）。" : "");
+      + (state.n98 ? "紅點是 98%（" + fmtInt(state.n98) + " 個）。" : "");
     renderMarked(n);
     renderPriority(n);
-    if (stText) stText.dirty = true;
+    drawText();
   }
 
   function analyzeNow(){
@@ -953,7 +598,8 @@
     var hasWord = /[A-Za-z]{2}/.test(txt);
     if (!hasWord){
       state.ready = false;
-      bigPct.firstChild.nodeValue = "—"; pctShown = 0;
+      if (pctEl._pkr) PK.untick(pctEl._pkr);
+      pctEl.textContent = "—"; pctEl._pkv = 0;
       headline.textContent = "貼一段英文進來，或按上面的示範。";
       grid.hidden = chartPanel.hidden = markPanel.hidden = prioPanel.hidden = true;
       return;
@@ -965,10 +611,7 @@
     state.n95 = E.needFor(state.items, 0.95);
     state.n98 = E.needFor(state.items, 0.98);
     state.ready = true;
-    if (bigPct.firstChild.nodeValue === "—") bigPct.firstChild.nodeValue = "0.0";
     grid.hidden = chartPanel.hidden = markPanel.hidden = prioPanel.hidden = false;
-    watchAll($("secTool"));
-    replay(stText);
     update();
   }
 
@@ -977,7 +620,6 @@
     clearTimeout(deb);
     deb = setTimeout(analyzeNow, 260);
   });
-  vocab.addEventListener("input", update);
   $("demoRow").addEventListener("click", function(e){
     var b = e.target.closest("button[data-demo]");
     if (!b) return;
@@ -987,28 +629,7 @@
     if (k !== "clear") inp.blur();
   });
 
-  $("btnCopy").addEventListener("click", function(){
-    var txt = prioPanel.dataset.copy || "";
-    var msg = $("copyMsg");
-    if (!txt){ msg.textContent = "沒有東西可以複製。"; return; }
-    function ok(){ msg.textContent = "複製好了。"; setTimeout(function(){ msg.textContent = ""; }, 2200); }
-    if (navigator.clipboard && navigator.clipboard.writeText){
-      navigator.clipboard.writeText(txt).then(ok, fallback);
-    } else fallback();
-    function fallback(){
-      var ta = document.createElement("textarea");
-      ta.value = txt; ta.setAttribute("readonly", "");
-      ta.style.position = "fixed"; ta.style.opacity = "0";
-      document.body.appendChild(ta); ta.select();
-      try { document.execCommand("copy"); ok(); }
-      catch (err) { msg.textContent = "複製失敗，請手動選取。"; }
-      document.body.removeChild(ta);
-    }
-  });
-
-  /* ---------- 起手 ---------- */
-  if (reduced) revealAll(); else watchAll(document);
-  vocabNow.textContent = fmtInt(+vocab.value);
+  PK.copy($("btnCopy"), function(){ return prioPanel.dataset.copy || ""; }, "複製好了。");
 })();
 </script>
 </body>

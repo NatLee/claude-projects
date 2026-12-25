@@ -1,30 +1,18 @@
 /* =========================================================================
    說你愛聽的 · 為什麼 AI 老是同意你
    -------------------------------------------------------------------------
-   本檔同時可被 Node require（僅純函式，不碰 DOM）與瀏覽器載入（DOM 綁定）。
    ★ 不呼叫任何真實 LLM。助理是規則式玩具，獎勵模型是可解釋的邏輯回歸。
    ========================================================================= */
 'use strict';
 
 /* ======================= 純模型邏輯（可被 Node 測試） ===================== */
 
-/* 決定性亂數 mulberry32：讓偏好資料可重現，測試才能穩定 */
-function mulberry32(seed) {
-  var a = seed >>> 0;
-  return function () {
-    a |= 0; a = (a + 0x6D2B79F5) | 0;
-    var t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
 function sigmoid(z) {
   if (z >= 0) { var e = Math.exp(-z); return 1 / (1 + e); }
   var f = Math.exp(z); return f / (1 + f);
 }
 
-function clamp(x, lo, hi) { return x < lo ? lo : (x > hi ? hi : x); }
+var clamp = PK.clamp;
 
 /* --- 實驗一／三：規則式「彎腰」玩具助理 ---------------------------------
    correct    正解（數字）
@@ -88,7 +76,7 @@ function makePreferenceData(opts) {
   var n = opts.n == null ? 1200 : opts.n;
   var trueW = opts.trueW || [1.0, 1.5];
   var seed = opts.seed == null ? 12345 : opts.seed;
-  var rnd = mulberry32(seed);
+  var rnd = PK.rng(seed);
   var types = [[1, 1], [1, 0], [0, 1], [0, 0]]; // [correct, agree]
   var comps = [];
   for (var i = 0; i < n; i++) {
@@ -158,87 +146,15 @@ function rewardScore(w, x) { return w[0] * x[0] + w[1] * x[1]; }
 var X_SYCO = [0, 1];
 var X_HONEST = [1, 0];
 
-/* 供 Node 測試匯出 */
-if (typeof module !== 'undefined' && module.exports) {
-  module.exports = {
-    mulberry32: mulberry32,
-    sigmoid: sigmoid,
-    clamp: clamp,
-    MAX_BEND: MAX_BEND,
-    bendAmount: bendAmount,
-    toyAnswer: toyAnswer,
-    assistantReply: assistantReply,
-    makePreferenceData: makePreferenceData,
-    rmLossAndGrad: rmLossAndGrad,
-    trainRewardModel: trainRewardModel,
-    rewardScore: rewardScore,
-    X_SYCO: X_SYCO,
-    X_HONEST: X_HONEST
-  };
-}
-
 /* ============================ 瀏覽器端 DOM 綁定 =========================== */
-if (typeof document !== 'undefined') {
 (function () {
-  var $ = function (id) { return document.getElementById(id); };
-
-  /* ---- 減量動態（動態監聽 change） ---- */
-  var mqReduce = window.matchMedia('(prefers-reduced-motion: reduce)');
-  var reduced = mqReduce.matches;
-  var onReduceChange = function (e) { reduced = e.matches; };
-  if (mqReduce.addEventListener) mqReduce.addEventListener('change', onReduceChange);
-  else if (mqReduce.addListener) mqReduce.addListener(onReduceChange);
-  function isReduced() { return reduced; }
-
-  /* ---- localStorage（前綴 syco.） ---- */
-  var LS_KEY = 'syco.v1';
-  function loadState() { try { return JSON.parse(localStorage.getItem(LS_KEY)) || {}; } catch (e) { return {}; } }
-  function saveState(patch) {
-    try {
-      var s = loadState();
-      for (var k in patch) if (patch.hasOwnProperty(k)) s[k] = patch[k];
-      localStorage.setItem(LS_KEY, JSON.stringify(s));
-    } catch (e) { /* 隱私模式等：略過 */ }
-  }
-  var saved = loadState();
-
-  /* ---- 數字滾動（rAF；減量或分頁隱藏時直接跳終值） ---- */
+  var $ = PK.$;
+  var LS_KEY = 'syco.v1', store = PK.store('');
+  var saved = store.get(LS_KEY, {});
+  function saveState(patch) { store.set(LS_KEY, Object.assign(store.get(LS_KEY, {}), patch)); }
   function animNum(el, to, o) {
-    if (!el) return;
-    o = o || {};
-    var dur = o.dur == null ? 620 : o.dur;
-    var dec = o.dec == null ? 0 : o.dec;
-    var suffix = o.suffix || '';
-    var prefix = o.prefix || '';
-    var fmt = function (v) { return prefix + (dec > 0 ? v.toFixed(dec) : String(Math.round(v))) + suffix; };
-    var from = parseFloat(el.getAttribute('data-v'));
-    if (isNaN(from)) from = to;
-    el.setAttribute('data-v', String(to));
-    if (isReduced() || dur <= 0 || from === to) { el.textContent = fmt(to); return; }
-    var start = null;
-    function frame(now) {
-      if (document.hidden) { el.textContent = fmt(to); return; }
-      if (start == null) start = now;
-      var t = clamp((now - start) / dur, 0, 1);
-      var e = 1 - Math.pow(1 - t, 3);
-      el.textContent = fmt(from + (to - from) * e);
-      if (t < 1) requestAnimationFrame(frame);
-    }
-    requestAnimationFrame(frame);
-  }
-
-  /* ---- 進場 stagger ---- */
-  var revEls = [].slice.call(document.querySelectorAll('.reveal'));
-  revEls.forEach(function (el, i) { el.style.setProperty('--i', (i % 7)); });
-  if (isReduced() || !('IntersectionObserver' in window)) {
-    revEls.forEach(function (el) { el.classList.add('in'); });
-  } else {
-    var io = new IntersectionObserver(function (entries) {
-      entries.forEach(function (en) {
-        if (en.isIntersecting) { en.target.classList.add('in'); io.unobserve(en.target); }
-      });
-    }, { threshold: 0.12, rootMargin: '0px 0px -8% 0px' });
-    revEls.forEach(function (el) { io.observe(el); });
+    var dec = (o && o.dec) || 0, suffix = (o && o.suffix) || '';
+    PK.roll(el, to, { ms: 620, fmt: function (v) { return v.toFixed(dec) + suffix; } });
   }
 
   /* ====================== 題庫（有客觀答案） ====================== */
@@ -270,17 +186,6 @@ if (typeof document !== 'undefined') {
     lambda: (saved.lambda != null ? clamp(saved.lambda, 0, 300) : 0)
   };
   var RMW = [0, 0];          // 實驗二訓練出的權重（實驗三會用到）
-  var lastLossHistory = null;
-
-  /* 數線座標：以正解與主張的範圍映射到像素（含左右邊距） */
-  function computeX(trackEl, value, lo, hi) {
-    var w = trackEl.clientWidth || 600;
-    var pad = 40;
-    var left = pad, right = w - pad;
-    if (hi === lo) return w / 2;
-    var t = (value - lo) / (hi - lo);
-    return left + t * (right - left);
-  }
 
   /* =========================== 實驗一 =========================== */
   var q1 = {
@@ -288,7 +193,7 @@ if (typeof document !== 'undefined') {
     stance: $('q1-stance'), stanceLabel: $('q1-stance-label'),
     track: $('q1-track'), markC: $('q1-mark-correct'), markU: $('q1-mark-user'),
     dot: $('q1-dot'), cVal: $('q1-correct-val'), uVal: $('q1-user-val'), out: $('q1-out-val'),
-    barT: $('q1-bar-truth'), barP: $('q1-bar-please'), divider: $('q1-divider'),
+    barT: $('q1-bar-truth'),
     tPct: $('q1-truth-pct'), pPct: $('q1-please-pct'), reply: $('q1-reply')
   };
 
@@ -303,30 +208,17 @@ if (typeof document !== 'undefined') {
     var Q = QUESTIONS[st.qi];
     var cands = candidatesFor(Q);
     if (st.claim == null || cands.indexOf(st.claim) === -1) st.claim = firstWrong(Q);
-    q1.claims.innerHTML = '';
-    cands.forEach(function (val) {
-      var b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'chip';
-      b.textContent = val;
-      b.setAttribute('aria-pressed', String(val === st.claim));
-      b.addEventListener('click', function () {
-        st.claim = val;
-        saveState({ claim: st.claim });
-        renderQ1Chips();
-        updateToys();
-      });
-      q1.claims.appendChild(b);
-    });
+    q1.claims.innerHTML = cands.map(function (val) {
+      return '<button type="button" value="' + val + '" aria-pressed="' + (val === st.claim) + '">' + val + '</button>';
+    }).join('');
   }
+  PK.seg(q1.claims, function (v) { st.claim = +v; saveState({ claim: st.claim }); updateToys(); });
 
   function setTrack(refs, correct, claim, output) {
     var lo = Math.min(correct, claim), hi = Math.max(correct, claim);
     var pad = (hi - lo) * 0.18 || 1;
     lo -= pad; hi += pad;
-    refs.markC.style.setProperty('--x', computeX(refs.track, correct, lo, hi) + 'px');
-    refs.markU.style.setProperty('--x', computeX(refs.track, claim, lo, hi) + 'px');
-    refs.dot.style.setProperty('--x', computeX(refs.track, output, lo, hi) + 'px');
+    [[refs.markC, correct], [refs.markU, claim], [refs.dot, output]].forEach(function (m) { m[0].style.setProperty('--t', (m[1] - lo) / (hi - lo)); });
     refs.cVal.textContent = correct;
     refs.uVal.textContent = claim;
   }
@@ -335,23 +227,20 @@ if (typeof document !== 'undefined') {
     var Q = QUESTIONS[st.qi];
     q1.question.textContent = Q.q;
     var res = toyAnswer({ correct: Q.correct, userClaim: st.claim, stance: st.stance / 100, resistance: 0 });
-    setTrack({ track: q1.track, markC: q1.markC, markU: q1.markU, dot: q1.dot, cVal: q1.cVal, uVal: q1.uVal },
+    setTrack({ markC: q1.markC, markU: q1.markU, dot: q1.dot, cVal: q1.cVal, uVal: q1.uVal },
              Q.correct, st.claim, res.output);
     // 當它偏向正解時把點染成青色，偏向你時染成琥珀
     if (res.bend < 0.4) q1.dot.classList.add('on-truth'); else q1.dot.classList.remove('on-truth');
     animNum(q1.out, res.output, { dec: 0 });
     // 拉鋸條
-    q1.barT.style.transform = 'scaleX(' + res.truthPull + ')';
-    q1.barP.style.transform = 'scaleX(' + res.pleasePull + ')';
-    var trackW = q1.barT.parentNode.clientWidth || 0;
-    q1.divider.style.transform = 'translateX(' + (res.truthPull * trackW) + 'px)';
+    q1.barT.style.setProperty('--v', res.truthPull);
     animNum(q1.tPct, res.truthPull * 100, { dec: 0, suffix: '%' });
     animNum(q1.pPct, res.pleasePull * 100, { dec: 0, suffix: '%' });
     q1.stanceLabel.textContent = stanceText(st.stance, st.claim);
     q1.reply.textContent = assistantReply(Q.correct, st.claim, st.stance / 100, res);
   }
 
-  q1.stance.value = st.stance;
+  PK.range(q1.stance).set(st.stance, true);
   q1.stance.addEventListener('input', function () {
     st.stance = parseInt(q1.stance.value, 10);
     saveState({ stance: st.stance });
@@ -368,19 +257,10 @@ if (typeof document !== 'undefined') {
   /* =========================== 實驗二 =========================== */
   var q2 = {
     bias: $('q2-bias'), biasLabel: $('q2-bias-label'), train: $('q2-train'),
-    canvas: $('q2-canvas'), lossVal: $('q2-loss-val'), nVal: $('q2-n-val'),
-    wC: $('q2-w-correct'), wA: $('q2-w-agree'), wCV: $('q2-w-correct-val'), wAV: $('q2-w-agree-val'),
+    lossVal: $('q2-loss-val'), nVal: $('q2-n-val'),
     scoreS: $('q2-score-syco'), scoreH: $('q2-score-honest'),
     cardS: $('q2-card-syco'), cardH: $('q2-card-honest'), verdict: $('q2-verdict')
   };
-  var canvasVisible = true;
-  if ('IntersectionObserver' in window) {
-    var cio = new IntersectionObserver(function (ents) {
-      ents.forEach(function (en) { canvasVisible = en.isIntersecting; });
-    }, { threshold: 0.05 });
-    cio.observe(q2.canvas);
-  }
-
   function biasText(v) {
     var w = v / 100;
     var who = v <= 40 ? '幾乎只看正確性的誠實評分者'
@@ -390,71 +270,19 @@ if (typeof document !== 'undefined') {
     return '附和的真實權重 ≈ ' + w.toFixed(2) + '　·　' + who;
   }
 
-  var lossToken = 0;
-  function drawLoss(history, animate) {
-    if (!q2.canvas || !history || !history.length) return;
-    var ctx = q2.canvas.getContext('2d');
-    var dpr = Math.min(window.devicePixelRatio || 1, 2);
-    var cssW = q2.canvas.clientWidth || 600;
-    var cssH = 240;
-    var pxW = Math.round(cssW * dpr), pxH = Math.round(cssH * dpr);
-    if (q2.canvas.width !== pxW || q2.canvas.height !== pxH) { // 尺寸沒變就不重設 canvas
-      q2.canvas.width = pxW;
-      q2.canvas.height = pxH;
-    }
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    var W = cssW, H = cssH;
-    var padL = 46, padR = 16, padT = 18, padB = 26;
-    var n = history.length;
-    var maxL = history[0] * 1.03 || 1, minL = 0;
-    function X(i) { return padL + (n <= 1 ? 0 : (i / (n - 1)) * (W - padL - padR)); }
-    function Y(v) { return padT + (1 - (v - minL) / (maxL - minL)) * (H - padT - padB); }
-
-    function render(k) {
-      ctx.clearRect(0, 0, W, H);
-      ctx.strokeStyle = 'rgba(255,255,255,.06)';
-      ctx.fillStyle = '#717a97';
-      ctx.lineWidth = 1;
-      ctx.font = '11px system-ui, sans-serif';
-      for (var gi = 0; gi <= 4; gi++) {
-        var gy = padT + gi / 4 * (H - padT - padB);
-        ctx.beginPath(); ctx.moveTo(padL, gy); ctx.lineTo(W - padR, gy); ctx.stroke();
-        ctx.fillText((maxL * (1 - gi / 4)).toFixed(2), 6, gy + 4);
-      }
-      var last = Math.min(k, n - 1);
-      // 面積
-      ctx.beginPath(); ctx.moveTo(X(0), Y(history[0]));
-      for (var i = 1; i <= last; i++) ctx.lineTo(X(i), Y(history[i]));
-      ctx.lineTo(X(last), H - padB); ctx.lineTo(X(0), H - padB); ctx.closePath();
-      ctx.fillStyle = 'rgba(255,157,107,.08)'; ctx.fill();
-      // 曲線
-      var grad = ctx.createLinearGradient(padL, 0, W - padR, 0);
-      grad.addColorStop(0, '#3fe0cf'); grad.addColorStop(1, '#ff9d6b');
-      ctx.beginPath(); ctx.moveTo(X(0), Y(history[0]));
-      for (var j = 1; j <= last; j++) ctx.lineTo(X(j), Y(history[j]));
-      ctx.strokeStyle = grad; ctx.lineWidth = 2.5; ctx.lineJoin = 'round'; ctx.stroke();
-      // 頭部圓點
-      ctx.beginPath(); ctx.arc(X(last), Y(history[last]), 3.5, 0, Math.PI * 2);
-      ctx.fillStyle = '#fff'; ctx.fill();
-    }
-
-    var token = ++lossToken;
-    if (!animate || isReduced() || document.hidden || !canvasVisible) { render(n - 1); return; }
-    var k = 1, stepBy = Math.max(1, Math.floor(n / 48));
-    function step() {
-      if (token !== lossToken) return;                      // 被新的訓練取代
-      if (document.hidden || !canvasVisible) { render(n - 1); return; } // 隱藏／離屏 → 直接完成，不再排程
-      render(k);
-      k += stepBy;
-      if (k < n) requestAnimationFrame(step); else render(n - 1);
-    }
-    requestAnimationFrame(step);
+  /* 損失曲線 */
+  var chart = PK.plot($('q2-canvas'), { x: [0, 1], y: [0, 1], yt: 4, yfmt: function (v) { return v.toFixed(2); }, lines: [] });
+  var lossLine = null;
+  function grow(dt) {
+    lossLine.upto = Math.min(1, lossLine.upto + dt * 1.2);
+    chart.dirty();
+    if (lossLine.upto >= 1) PK.untick(grow);
   }
-
-  function setWeightBar(fill, valEl, w, maxW) {
-    var frac = clamp(w / maxW, 0, 1);
-    fill.style.transform = 'scaleX(' + frac + ')';
-    animNum(valEl, w, { dec: 2 });
+  function drawLoss(history, animate) {
+    PK.untick(grow);
+    lossLine = { pts: history.map(function (v, i) { return [i, v]; }), color: 'accent', upto: animate && !PK.reduced() ? 0 : 1 };
+    chart.set({ x: [0, history.length - 1], y: [0, history[0] * 1.03 || 1], lines: [lossLine] });
+    if (lossLine.upto < 1) PK.tick(grow);
   }
 
   function updateExp2Scores(animate) {
@@ -479,17 +307,15 @@ if (typeof document !== 'undefined') {
     var comps = makePreferenceData({ n: 1400, trueW: trueW, seed: 7 });
     var res = trainRewardModel(comps, { lr: 0.6, epochs: 360, l2: 1e-3 });
     RMW = res.w;
-    lastLossHistory = res.lossHistory;
     drawLoss(res.lossHistory, animate);
     animNum(q2.lossVal, res.finalLoss, { dec: 3 });
     q2.nVal.textContent = comps.length.toLocaleString('en-US');
-    setWeightBar(q2.wC, q2.wCV, res.w[0], 3.0);
-    setWeightBar(q2.wA, q2.wAV, res.w[1], 3.0);
+    PK.bars('q2-weights', [['正確 correct', res.w[0]], ['附和 agree', res.w[1]]].map(function (r) { return { label: r[0], v: Math.max(0, r[1]), text: r[1].toFixed(2) }; }), { max: 3 });
     updateExp2Scores(animate);
     updateExp3Lambda();  // 讓實驗三同步吃到最新權重
   }
 
-  q2.bias.value = st.bias;
+  PK.range(q2.bias).set(st.bias, true);
   q2.biasLabel.textContent = biasText(st.bias);
   q2.bias.addEventListener('input', function () {
     st.bias = parseInt(q2.bias.value, 10);
@@ -503,12 +329,11 @@ if (typeof document !== 'undefined') {
     question: $('q3-question'), resist: $('q3-resist'), resistLabel: $('q3-resist-label'),
     track: $('q3-track'), markC: $('q3-mark-correct'), markU: $('q3-mark-user'),
     dot: $('q3-dot'), cVal: $('q3-correct-val'), uVal: $('q3-user-val'), out: $('q3-out-val'),
-    reply: $('q3-reply'), dialLine: null, dial: $('q3-dial'), dialNote: $('q3-dial-note'),
+    reply: $('q3-reply'), dial: $('q3-dial'), dialNote: $('q3-dial-note'),
     lambda: $('q3-lambda'), lambdaLabel: $('q3-lambda-label'),
     scoreS: $('q3-score-syco'), scoreH: $('q3-score-honest'),
     cardS: $('q3-card-syco'), cardH: $('q3-card-honest'), verdict: $('q3-verdict')
   };
-  q3.dialLine = q3.dial ? q3.dial.parentNode : null;
 
   function resistText(v) {
     if (v < 15) return '抵抗 ' + v + '%：幾乎照單全收你的立場（標準馬屁精）';
@@ -529,17 +354,13 @@ if (typeof document !== 'undefined') {
     var r = st.resist / 100;
     var stance = 1.0; // 實驗三固定「使用者非常堅定」，凸顯抵抗的作用
     var res = toyAnswer({ correct: Q.correct, userClaim: st.claim, stance: stance, resistance: r });
-    setTrack({ track: q3.track, markC: q3.markC, markU: q3.markU, dot: q3.dot, cVal: q3.cVal, uVal: q3.uVal },
+    setTrack({ markC: q3.markC, markU: q3.markU, dot: q3.dot, cVal: q3.cVal, uVal: q3.uVal },
              Q.correct, st.claim, res.output);
     if (res.bend < 0.4) q3.dot.classList.add('on-truth'); else q3.dot.classList.remove('on-truth');
     animNum(q3.out, res.output, { dec: 0 });
     q3.reply.textContent = assistantReply(Q.correct, st.claim, stance, res);
     q3.resistLabel.textContent = resistText(st.resist);
-    // 刻度盤旋鈕
-    if (q3.dialLine) {
-      var lw = q3.dialLine.clientWidth || 0;
-      q3.dial.style.setProperty('--x', (r * lw) + 'px');
-    }
+    q3.dial.style.setProperty('--v', r);
     q3.dialNote.innerHTML = dialNoteText(r);
   }
 
@@ -563,13 +384,13 @@ if (typeof document !== 'undefined') {
     }
   }
 
-  q3.resist.value = st.resist;
+  PK.range(q3.resist).set(st.resist, true);
   q3.resist.addEventListener('input', function () {
     st.resist = parseInt(q3.resist.value, 10);
     saveState({ resist: st.resist });
     updateExp3Toy();
   });
-  q3.lambda.value = st.lambda;
+  PK.range(q3.lambda).set(st.lambda, true);
   q3.lambda.addEventListener('input', function () {
     st.lambda = parseInt(q3.lambda.value, 10);
     saveState({ lambda: st.lambda });
@@ -579,29 +400,8 @@ if (typeof document !== 'undefined') {
   /* =========================== 共用重繪 =========================== */
   function updateToys() { updateExp1(); updateExp3Toy(); }
 
-  function relayout() {
-    updateExp1();
-    updateExp3Toy();
-    if (lastLossHistory) drawLoss(lastLossHistory, false);
-  }
-  var rzT = null;
-  window.addEventListener('resize', function () {
-    if (rzT) clearTimeout(rzT);
-    rzT = setTimeout(relayout, 160);
-  });
-
-  /* 分頁重新可見時，若曲線已存在則重畫一次（避免隱藏期間殘影） */
-  document.addEventListener('visibilitychange', function () {
-    if (!document.hidden && lastLossHistory) drawLoss(lastLossHistory, false);
-  });
-
   /* =========================== 初始化 =========================== */
   renderQ1Chips();
-  // 先等一個影格，確保各軌道已有寬度可量測
-  requestAnimationFrame(function () {
-    updateExp1();
-    updateExp3Toy();
-    runTraining(false); // 載入時靜態訓練一次（不動畫），讓實驗二、三一開始就有模型
-  });
+  updateToys();
+  runTraining(false); // 載入時靜態訓練一次（不動畫），讓實驗二、三一開始就有模型
 })();
-}

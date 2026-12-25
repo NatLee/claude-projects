@@ -1,268 +1,59 @@
 <!DOCTYPE html>
-<html lang="zh-Hant-TW">
+<html data-look="corner" lang="zh-Hant-TW" data-skin="print">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>你讀第二遍的時候</title>
 <meta name="description" content="兩段材料、兩種讀法、一份考卷。你同時是兩個實驗組的受試者——先押注，再交卷，然後看看你的信心押錯了哪一邊。">
+<script src="../../../assets/kit/kit.js" data-use="range stage paper"></script>
 <style>
-  :root{
-    --bg:#080a0e; --bg2:#0c1119; --panel:#101620;
-    --line:#1b2430; --line2:#2a3543;
-    --ink:#e9eef5; --dim:#8a97a6; --dim2:#5b6673;
-    --re:#f2a03c;    /* 重讀 */
-    --rt:#46cfc4;    /* 回想 */
-    --you:#ff5f8d;   /* 你的預測 */
-    --serif:"Iowan Old Style","Songti TC","Noto Serif CJK TC","Source Han Serif TC",Georgia,"PingFang TC",serif;
-    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang TC","Noto Sans CJK TC","Microsoft JhengHei",sans-serif;
-    --mono:"SF Mono",ui-monospace,Menlo,Consolas,monospace;
-  }
-  *{box-sizing:border-box}
-  [hidden]{display:none !important}
-  html{scroll-behavior:smooth}
-  body{
-    margin:0; background:var(--bg); color:var(--ink);
-    font-family:var(--serif); font-size:17.5px; line-height:1.9;
-    -webkit-font-smoothing:antialiased; overflow-x:hidden;
-  }
-  a{color:inherit}
-  :focus-visible{outline:2px solid var(--you); outline-offset:3px; border-radius:4px}
-  p{margin:0 0 1.15em}
-  strong{font-weight:600; color:#fff}
-  em{font-style:normal; color:var(--re)}
-  .dim{color:var(--dim)}
-  .tiny{font-family:var(--sans); font-size:12.5px; line-height:1.75; color:var(--dim2)}
-
-  .home{
-    position:fixed; top:12px; left:13px; z-index:90;
-    font-family:var(--sans); font-size:12px; letter-spacing:.1em;
-    color:var(--dim); text-decoration:none; padding:6px 11px; border-radius:999px;
-    background:rgba(8,10,14,.76); backdrop-filter:blur(8px);
-    border:1px solid rgba(255,255,255,.08); transition:color .2s, border-color .2s;
-  }
-  .home:hover,.home:focus-visible{color:var(--ink); border-color:rgba(255,255,255,.26)}
-
-  /* ══════════ 進度軌 ══════════ */
-  .rail{
-    position:sticky; top:0; z-index:60;
-    display:flex; gap:0; align-items:stretch; flex-wrap:nowrap;
-    padding:9px 16px 9px 108px; overflow-x:auto; scrollbar-width:none;
-    background:rgba(8,10,14,.88); backdrop-filter:blur(10px);
-    border-bottom:1px solid var(--line);
-    font-family:var(--sans); font-size:10.5px; letter-spacing:.14em; color:var(--dim2);
-  }
-  .rail::-webkit-scrollbar{display:none}
-  .rail .seg{
-    display:flex; align-items:center; gap:7px; white-space:nowrap;
-    padding:3px 13px 3px 0; margin-right:12px; border-right:1px solid var(--line);
-    transition:color .3s;
-  }
-  .rail .seg:last-child{border-right:none}
-  .rail .seg.done{color:var(--dim)}
-  .rail .seg.now{color:var(--ink)}
-  .rail .dots{display:flex; gap:3px}
-  .rail .dots b{
-    width:5px; height:5px; border-radius:50%; background:var(--line2);
-    transition:background .3s, transform .3s; transform-origin:center;
-  }
-  .rail .seg.re .dots b.lit{background:var(--re)}
-  .rail .seg.rt .dots b.lit{background:var(--rt)}
-  .rail .seg.gen .dots b.lit{background:var(--ink)}
-  .rail .dots b.beat{transform:scale(1.5)}
-
-  /* ══════════ 舞台 ══════════ */
-  main{max-width:700px; margin:0 auto; padding:0 26px 4vh}
-  .stage{padding:9vh 0 2vh; border-bottom:1px solid transparent}
-  .stage.first{padding-top:11vh}
-  .kicker{
-    font-family:var(--sans); font-size:11px; letter-spacing:.34em;
-    text-transform:uppercase; color:var(--dim2); margin:0 0 1.5em;
-  }
-  h1{font-size:clamp(2rem,7.4vw,3.3rem); line-height:1.2; font-weight:500; letter-spacing:-.015em; margin:0 0 .6em}
-  h2{font-size:clamp(1.4rem,4.2vw,1.95rem); line-height:1.35; font-weight:500; letter-spacing:-.008em; margin:0 0 .7em}
-  h3{font-family:var(--sans); font-size:12px; letter-spacing:.2em; color:var(--dim2); font-weight:500; margin:2.4em 0 .9em}
-  .lead{max-width:30em}
-
-  .fade{opacity:0; transform:translateY(12px); transition:opacity .7s ease, transform .7s cubic-bezier(.2,.7,.3,1)}
-  .fade.in{opacity:1; transform:none}
-
-  /* 材料 */
-  .passage{
-    font-size:clamp(1.02rem,2.6vw,1.16rem); line-height:2.05; letter-spacing:.01em;
-    background:var(--bg2); border:1px solid var(--line); border-radius:13px;
-    padding:22px 24px; margin:1.5em 0 0; color:#f4f7fb;
-  }
-  .passage.gone{
-    color:var(--dim2); font-family:var(--sans); font-size:12.5px; letter-spacing:.12em;
-    text-align:center; line-height:1.8; padding:26px 24px;
-  }
-  .ptag{
-    font-family:var(--sans); font-size:10.5px; letter-spacing:.24em; color:var(--dim2);
-    display:flex; gap:10px; align-items:center; margin:0 0 12px;
-  }
-  .ptag i{display:block; width:8px; height:8px; border-radius:50%; background:var(--line2)}
-  .re .ptag i{background:var(--re)}
-  .rt .ptag i{background:var(--rt)}
-
-  /* 控制列 */
-  .rig{margin-top:14px}
-  .meter{height:2px; background:var(--line); border-radius:2px; overflow:hidden; margin:0 0 12px}
-  .meter i{display:block; height:100%; background:var(--dim2); transform:scaleX(0); transform-origin:left center}
-  .re .meter i{background:var(--re)}
-  .rt .meter i{background:var(--rt)}
-  .cue{
-    font-family:var(--sans); font-size:13px; line-height:1.75; color:var(--dim);
-    min-height:1.75em; margin:0 0 12px;
-  }
-  .cue b{color:var(--ink); font-weight:600}
-
-  .btn{
-    font-family:var(--sans); font-size:13px; letter-spacing:.06em; color:var(--ink);
-    background:rgba(255,255,255,.045); border:1px solid var(--line2); border-radius:9px;
-    padding:11px 18px; cursor:pointer;
-    transition:background .18s, border-color .18s, color .18s, transform .12s;
-  }
-  .btn:hover:not(:disabled){background:rgba(255,255,255,.1); border-color:#3b4959}
-  .btn:active:not(:disabled){transform:translateY(1px)}
-  .btn:disabled{opacity:.38; cursor:default}
-  .btn.go{border-color:var(--you); color:var(--you); background:rgba(255,95,141,.09)}
-  .btn.go:hover:not(:disabled){background:rgba(255,95,141,.18)}
-  .btn.ghost{border-color:var(--line); color:var(--dim2); font-size:12px; padding:9px 14px}
-  .btnrow{display:flex; gap:10px; flex-wrap:wrap; align-items:center}
-
-  textarea{
-    width:100%; font-family:var(--serif); font-size:16px; line-height:1.85; color:var(--ink);
-    background:var(--panel); border:1px solid var(--line2); border-radius:10px;
-    padding:12px 14px; resize:vertical; min-height:120px;
-  }
-  textarea:focus{outline:none; border-color:var(--rt)}
-  .rlab{display:block; font-family:var(--sans); font-size:11.5px; letter-spacing:.16em; color:var(--dim2); margin:0 0 8px}
-
-  .gapbox{
-    display:flex; align-items:center; gap:14px; flex-wrap:wrap;
-    background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px 16px;
-  }
-  .gapbox .prob{font-family:var(--mono); font-size:22px; letter-spacing:.02em; color:var(--ink)}
-  input[type=text],input[type=number]{
-    font-family:var(--mono); font-size:16px; color:var(--ink);
-    background:transparent; border:none; border-bottom:1.5px solid var(--line2);
-    padding:4px 6px; width:96px; -moz-appearance:textfield;
-  }
-  input[type=text]:focus,input[type=number]:focus{outline:none; border-bottom-color:var(--you)}
-  input::-webkit-outer-spin-button,input::-webkit-inner-spin-button{-webkit-appearance:none; margin:0}
-  .gapbox .hint{font-family:var(--sans); font-size:11.5px; color:var(--dim2)}
-  .gapbox .tally{font-family:var(--mono); font-size:12px; color:var(--dim2); margin-left:auto}
-
-  /* 預測 */
-  .predrow{margin:1.8em 0 0}
-  .predrow label{display:block; font-family:var(--sans); font-size:12.5px; color:var(--dim); margin:0 0 6px}
-  .predrow .val{font-family:var(--mono); font-size:26px; color:#fff; font-variant-numeric:tabular-nums}
-  .predrow .val small{font-size:14px; color:var(--dim2); margin-left:2px}
-  .predrow.re .val{color:var(--re)} .predrow.rt .val{color:var(--rt)}
-  input[type=range]{
-    -webkit-appearance:none; appearance:none; width:100%; height:24px;
-    background:transparent; cursor:pointer; display:block; margin-top:2px;
-  }
-  input[type=range]::-webkit-slider-runnable-track{height:3px; background:var(--line2); border-radius:2px}
-  input[type=range]::-moz-range-track{height:3px; background:var(--line2); border-radius:2px}
-  input[type=range]::-webkit-slider-thumb{
-    -webkit-appearance:none; width:18px; height:18px; margin-top:-7.5px; border-radius:50%;
-    background:var(--you); border:none; box-shadow:0 0 0 4px rgba(255,95,141,.16);
-  }
-  input[type=range]::-moz-range-thumb{
-    width:18px; height:18px; border-radius:50%; background:var(--you); border:none;
-    box-shadow:0 0 0 4px rgba(255,95,141,.16);
-  }
-
-  fieldset{border:none; margin:1.8em 0 0; padding:0}
-  legend{font-family:var(--sans); font-size:12.5px; color:var(--dim); padding:0; margin-bottom:9px}
-  .picks{display:flex; gap:9px; flex-wrap:wrap}
-  .pick{
-    display:flex; align-items:center; gap:8px; cursor:pointer;
-    font-family:var(--sans); font-size:13px; color:var(--dim);
-    border:1px solid var(--line2); border-radius:9px; padding:9px 14px;
-    transition:border-color .18s, color .18s, background .18s;
-  }
-  .pick:hover{color:var(--ink); border-color:#3b4959}
-  .pick input{accent-color:#ff5f8d; margin:0}
-  .pick.on{color:#fff; background:rgba(255,95,141,.1); border-color:var(--you)}
-
-  /* 考卷 */
-  .paper{border:1px solid var(--line); border-radius:13px; background:var(--bg2); padding:6px 20px 18px; margin-top:1.5em}
-  .qrow{display:block; padding:16px 0; border-bottom:1px solid var(--line)}
-  .qrow:last-child{border-bottom:none}
-  .qrow .qn{font-family:var(--mono); font-size:11px; color:var(--dim2); letter-spacing:.1em}
-  .qrow .qt{display:block; font-size:16px; line-height:1.7; margin:3px 0 9px}
-  .qrow input[type=text]{width:100%; font-family:var(--serif); font-size:16px}
-  .examfoot{display:flex; align-items:center; gap:14px; flex-wrap:wrap; margin-top:1.3em}
-  .examfoot .count{font-family:var(--mono); font-size:12px; color:var(--dim2)}
-
-  /* 結果 */
-  .chartwrap{margin:1.6em 0 0}
-  canvas.chart{
-    display:block; width:100%; height:308px;
-    background:var(--bg2); border:1px solid var(--line); border-radius:13px;
-  }
-  canvas.chart.lines{height:270px}
-  .cap{font-family:var(--sans); font-size:11px; line-height:1.7; color:var(--dim2); margin:9px 3px 0}
-  .verdict{
-    font-size:clamp(1.1rem,3vw,1.4rem); line-height:1.65; color:#fff; font-weight:500;
-    margin:1.5em 0; padding-left:18px; border-left:2px solid var(--you);
-  }
-  .aside{
-    font-size:14.5px; line-height:1.85; color:var(--dim);
-    border-left:1px solid var(--line2); padding-left:16px; margin:1.8em 0;
-  }
-  .aside b{color:var(--ink); font-weight:600}
-  .num{font-family:var(--mono); font-variant-numeric:tabular-nums}
-  .tbl{width:100%; border-collapse:collapse; margin-top:1.2em; font-size:13px; font-family:var(--sans)}
-  .tbl th{text-align:left; font-weight:500; color:var(--dim2); font-size:10.5px; letter-spacing:.13em; padding:0 8px 6px 0; border-bottom:1px solid var(--line)}
-  .tbl td{padding:8px 8px 0 0; color:var(--dim); font-family:var(--mono); font-variant-numeric:tabular-nums}
-  .tbl td:first-child{font-family:var(--sans); color:var(--ink)}
-  .tbl tr.re td:first-child{color:var(--re)}
-  .tbl tr.rt td:first-child{color:var(--rt)}
-
-  .honest{
-    border:1px dashed var(--line2); border-radius:12px; padding:16px 18px; margin:2em 0;
-    font-family:var(--sans); font-size:13px; line-height:1.8; color:var(--dim);
-  }
-  .honest b{color:var(--ink); font-weight:600}
-
-  .rule{height:1px; background:var(--line); margin:3em 0; border:none}
-  .big{font-size:clamp(1.3rem,4vw,1.85rem); line-height:1.55; color:#fff; font-weight:500; margin:1.3em 0}
-
-  footer{
-    max-width:700px; margin:8vh auto 0; padding:22px 26px 46px;
-    border-top:1px solid var(--line);
-    font-family:var(--sans); font-size:11px; line-height:1.9; letter-spacing:.03em; color:var(--dim2);
-    display:flex; justify-content:space-between; gap:14px; flex-wrap:wrap;
-  }
-  footer a{color:var(--dim2); text-decoration:none; border-bottom:1px solid var(--line2)}
-  footer a:hover{color:var(--dim)}
-
-  @media (max-width:560px){
-    body{font-size:16.5px}
-    main{padding:0 18px 4vh}
-    .rail{padding-right:12px}
-    .passage{padding:18px 17px}
-    .paper{padding:4px 15px 14px}
-    .predrow .val{font-size:22px}
-    canvas.chart{height:266px}
-    canvas.chart.lines{height:236px}
-    .picks{flex-direction:column; align-items:stretch}
-  }
-
-  @media (prefers-reduced-motion: reduce){
-    html{scroll-behavior:auto}
-    .fade{opacity:1; transform:none; transition:none}
-    .rail .dots b{transition:none}
-    *{animation-duration:.001ms !important; animation-iteration-count:1 !important}
-  }
+:root{ --pk-bg:#eee3cb; --pk-ink:#221c14; --pk-accent:#2f4f8a; --rt:#00554d; --you:#a7003f; --pk-h1:clamp(44px,8vw,102px); }
+strong{ font-weight:700; } em{ font-style:normal; color:var(--pk-accent); }
+.rail{ position:sticky; top:0; z-index:25; display:flex; gap:18px; padding:12px 16px 10px 124px; overflow-x:auto; scrollbar-width:none;
+  background:var(--pk-bg); border-bottom:3px solid var(--pk-ink); font-size:13.5px; white-space:nowrap; color:var(--pk-dim); }
+.rail .seg{ display:flex; gap:7px; align-items:center; } .rail .seg.now{ color:var(--pk-ink); font-weight:700; }
+.rail .dots{ display:flex; gap:3px; } .rail b{ width:7px; height:7px; border-radius:50%; background:var(--pk-line); }
+.rail b.lit,.rail .done b{ background:var(--pk-accent); } .rail .rt b.lit,.rail .rt.done b{ background:var(--rt); }
+.stage{ max-width:780px; margin:0 auto; padding:12vh var(--pk-gut) 0; }
+.stage h2{ font-size:clamp(28px,5vw,48px); }
+.stage.first{ min-height:calc(100svh - 50px); padding-top:8vh; }
+.stage.first h1{ font-size:var(--pk-h1); line-height:1.15; margin:0 0 .35em; }
+.ptag{ font-weight:700; font-size:14px; margin:1.6em 0 0; color:var(--pk-accent); border-top:6px solid; padding-top:8px; }
+.rt .ptag{ color:var(--rt); }
+.passage{ font-family:var(--pk-serif); font-size:clamp(17px,2.4vw,19px); line-height:2.05; margin:10px 0 0; }
+.passage.gone{ text-align:center; color:var(--pk-dim); font-size:15px; }
+.rig{ margin-top:18px; } .meter,.rig .pk-meter{ margin-bottom:10px; height:8px; }
+.rig .pk-meter > i{ transform:scaleX(0); transition:none; }
+.rlab{ display:block; font-weight:700; margin-bottom:6px; }
+textarea,.gapbox input,.qrow input[type=text]{ background:#fffaf0; border:1.5px solid var(--pk-ink); border-radius:0; padding:10px 12px; width:100%; }
+textarea{ min-height:150px; line-height:1.9; }
+.gapbox{ display:flex; flex-wrap:wrap; gap:10px 16px; align-items:center; margin:12px 0; }
+.gapbox .prob{ font:900 34px/1.3 var(--pk-mono); } .gapbox input{ width:110px; font-size:24px; }
+.btnrow{ display:flex; flex-wrap:wrap; gap:10px 14px; align-items:center; margin-top:14px; }
+.aside{ border-block:2px solid var(--pk-ink); padding:14px 0; }
+.honest{ border:3px double var(--pk-ink); padding:14px 18px; font-size:15.5px; }
+.stage .pk-range{ margin-top:1.6em; } .stage .pk-range output{ font-size:30px; color:var(--pk-accent); }
+.stage .pk-range.rt{ --pk-accent:var(--rt); } .stage .pk-range.rt output{ color:var(--rt); }
+fieldset{ border:0; padding:0; margin:1.8em 0 0; } legend{ font-weight:700; margin-bottom:8px; }
+.picks{ display:flex; flex-wrap:wrap; gap:8px; }
+.pick{ display:flex; gap:8px; align-items:center; cursor:pointer; border:1.5px solid var(--pk-ink); padding:9px 14px; font-size:15px; }
+.pick input{ accent-color:var(--you); margin:0; } .pick.on{ background:var(--pk-ink); color:var(--pk-bg); }
+.qrow{ display:block; padding:16px 0; border-bottom:1px solid var(--pk-line); }
+.qn{ font:700 14px var(--pk-mono); color:var(--pk-accent); } .qt{ display:block; margin:3px 0 9px; }
+.examfoot{ display:flex; gap:14px; align-items:center; margin-top:20px; }
+.chart{ display:block; width:100%; height:300px; } .chart.lines{ height:320px; }
+.verdict{ font:var(--pk-hw) clamp(20px,3vw,26px)/1.7 var(--pk-head); margin:1.4em 0; }
+.big{ font:var(--pk-hw) 24px/1.7 var(--pk-head); }
+.tbl{ width:100%; border-collapse:collapse; font-size:14.5px; line-height:1.6; }
+.tbl th,.tbl td{ text-align:left; padding:9px 8px 9px 0; border-bottom:1px solid var(--pk-line); } .tbl th{ border-bottom:2px solid var(--pk-ink); }
+.tbl .re td{ color:var(--pk-accent); } .tbl .rt td{ color:var(--rt); }
+.rule{ border:0; border-top:2px solid var(--pk-ink); margin:3em 0; }
+@media (max-width:600px){ .rail{ padding-left:120px; } .picks{ flex-direction:column; align-items:stretch; } .tbl{ font-size:14px; } .chart{ height:270px; } }
 </style>
 </head>
 <body>
 
-<a class="home" href="../../../index.html" aria-label="回到首頁：每日小專案">← 回首頁</a>
+<a class="pk-home" href="../../../index.html">← 回首頁</a>
 
 <div class="rail" id="rail" aria-hidden="true"></div>
 
@@ -270,103 +61,95 @@
 
 <!-- ═══════════ 第一半 ═══════════ -->
 <section class="stage first" id="st1">
-  <p class="kicker">實驗已經開始了</p>
+  <p class="pk-kicker">實驗已經開始了</p>
   <h1>記住這一段。</h1>
-  <p class="lead dim" id="lead1">等一下要考。不要抄，不要拍照，也不要往下捲——下面沒有答案。</p>
+  <p class="pk-lede pk-dim" id="lead1">等一下要考。不要抄，不要拍照，也不要往下捲——下面沒有答案。</p>
 
   <div id="box1">
     <p class="ptag"><i></i><span id="tag1">材料 · 第一半</span></p>
-    <article class="passage" id="pass1"></article>
+    <article class="pk-paper passage" id="pass1"></article>
     <div class="rig">
-      <div class="meter"><i id="fill1"></i></div>
-      <p class="cue" id="cue1" role="status" aria-live="polite"></p>
+      <div class="pk-meter"><i id="fill1"></i></div>
+      <p class="pk-cue" id="cue1" role="status" aria-live="polite"></p>
 
       <div id="recall1" hidden>
         <label class="rlab" for="rta1">把你還記得的，全部寫下來</label>
         <textarea id="rta1" aria-label="自由回憶第一半的材料"></textarea>
         <div class="btnrow" style="margin-top:10px">
-          <button class="btn" id="rdone1" type="button">寫完了</button>
-          <span class="tiny" id="rnote1"></span>
+          <button class="pk-btn" id="rdone1" type="button">寫完了</button>
+          <span class="pk-note" id="rnote1"></span>
         </div>
       </div>
 
       <div class="gapbox" id="gap1" hidden>
         <span class="prob" id="gapq1">—</span>
         <input type="text" inputmode="numeric" id="gapin1" aria-label="心算題答案" autocomplete="off">
-        <span class="hint">隨便算算，這題不計分</span>
+        <span class="pk-note">隨便算算，這題不計分</span>
         <span class="tally" id="gapt1"></span>
       </div>
 
       <div class="btnrow">
-        <button class="btn go" id="go1" type="button">開始</button>
+        <button class="pk-btn go" id="go1" type="button">開始</button>
       </div>
     </div>
   </div>
 
   <div id="after1" hidden>
-    <p class="aside fade" id="after1txt"></p>
-    <div class="btnrow"><button class="btn go" id="next1" type="button">換下一半</button></div>
+    <p class="aside rv" id="after1txt"></p>
+    <div class="btnrow"><button class="pk-btn go" id="next1" type="button">換下一半</button></div>
   </div>
 </section>
 
 <!-- ═══════════ 第二半 ═══════════ -->
 <section class="stage" id="st2" hidden>
-  <p class="kicker" id="kick2">第二半</p>
+  <p class="pk-kicker" id="kick2">第二半</p>
   <h2 id="h2title">換一段材料，換一種讀法。</h2>
-  <p class="lead dim" id="lead2"></p>
+  <p class="pk-lede pk-dim" id="lead2"></p>
 
   <div id="box2">
     <p class="ptag"><i></i><span id="tag2">材料 · 第二半</span></p>
-    <article class="passage" id="pass2"></article>
+    <article class="pk-paper passage" id="pass2"></article>
     <div class="rig">
-      <div class="meter"><i id="fill2"></i></div>
-      <p class="cue" id="cue2" role="status" aria-live="polite"></p>
+      <div class="pk-meter"><i id="fill2"></i></div>
+      <p class="pk-cue" id="cue2" role="status" aria-live="polite"></p>
 
       <div id="recall2" hidden>
         <label class="rlab" for="rta2">把你還記得的，全部寫下來</label>
         <textarea id="rta2" aria-label="自由回憶第二半的材料"></textarea>
         <div class="btnrow" style="margin-top:10px">
-          <button class="btn" id="rdone2" type="button">寫完了</button>
-          <span class="tiny" id="rnote2"></span>
+          <button class="pk-btn" id="rdone2" type="button">寫完了</button>
+          <span class="pk-note" id="rnote2"></span>
         </div>
       </div>
 
       <div class="gapbox" id="gap2" hidden>
         <span class="prob" id="gapq2">—</span>
         <input type="text" inputmode="numeric" id="gapin2" aria-label="心算題答案" autocomplete="off">
-        <span class="hint">隨便算算，這題不計分</span>
+        <span class="pk-note">隨便算算，這題不計分</span>
         <span class="tally" id="gapt2"></span>
       </div>
 
       <div class="btnrow">
-        <button class="btn go" id="go2" type="button">開始</button>
+        <button class="pk-btn go" id="go2" type="button">開始</button>
       </div>
     </div>
   </div>
 
   <div id="after2" hidden>
-    <p class="aside fade" id="after2txt"></p>
-    <p class="tiny fade">那兩段都是為這場實驗寫的虛構短文。故意的——沒有人能靠既有知識作弊，兩半的難度才真的配得起來。它們的句數、字數、標點數與可考的點全部對齊過：各 5 句、159 對 161 字、各 6 個可考點，型別一個對一個。</p>
-    <div class="btnrow"><button class="btn go" id="next2" type="button">好了，兩半都做完了</button></div>
+    <p class="aside rv" id="after2txt"></p>
+    <p class="pk-note rv">那兩段都是為這場實驗寫的虛構短文。故意的——沒有人能靠既有知識作弊，兩半的難度才真的配得起來。它們的句數、字數、標點數與可考的點全部對齊過：各 5 句、159 對 161 字、各 6 個可考點，型別一個對一個。</p>
+    <div class="btnrow"><button class="pk-btn go" id="next2" type="button">好了，兩半都做完了</button></div>
   </div>
 </section>
 
 <!-- ═══════════ 預測 ═══════════ -->
 <section class="stage" id="st3" hidden>
-  <p class="kicker">先押注，再交卷</p>
+  <p class="pk-kicker">先押注，再交卷</p>
   <h2>等一下考你。你覺得哪一半記得比較牢？</h2>
-  <p class="lead dim">這一步比考試本身重要。先把你的直覺鎖住，鎖住之後不能改。</p>
+  <p class="pk-lede pk-dim">這一步比考試本身重要。先把你的直覺鎖住，鎖住之後不能改。</p>
 
-  <div class="predrow re">
-    <label for="pre-re" id="lab-re">你讀了三遍的那半</label>
-    <div class="val"><span id="pv-re">50</span><small>%</small></div>
-    <input type="range" id="pre-re" min="0" max="100" step="5" value="50" aria-labelledby="lab-re">
-  </div>
-  <div class="predrow rt">
-    <label for="pre-rt" id="lab-rt">你回想了三次的那半</label>
-    <div class="val"><span id="pv-rt">50</span><small>%</small></div>
-    <input type="range" id="pre-rt" min="0" max="100" step="5" value="50" aria-labelledby="lab-rt">
-  </div>
+  <label class="pk-range re"><span id="lab-re">你讀了三遍的那半</span> <output id="pv-re">50</output><input type="range" id="pre-re" min="0" max="100" step="5" value="50" aria-labelledby="lab-re"></label>
+  <label class="pk-range rt"><span id="lab-rt">你回想了三次的那半</span> <output id="pv-rt">50</output><input type="range" id="pre-rt" min="0" max="100" step="5" value="50" aria-labelledby="lab-rt"></label>
 
   <fieldset>
     <legend>直接說：哪一半你比較有把握？</legend>
@@ -378,78 +161,78 @@
   </fieldset>
 
   <div class="btnrow" style="margin-top:2em">
-    <button class="btn go" id="lockPred" type="button" disabled>鎖住我的預測</button>
-    <span class="tiny" id="lockNote">先選一個，才能鎖。</span>
+    <button class="pk-btn go" id="lockPred" type="button" disabled>鎖住我的預測</button>
+    <span class="pk-note" id="lockNote">先選一個，才能鎖。</span>
   </div>
 </section>
 
 <!-- ═══════════ 延遲 ═══════════ -->
 <section class="stage" id="st4" hidden>
-  <p class="kicker">這裡有一個做不到的東西</p>
+  <p class="pk-kicker">這裡有一個做不到的東西</p>
   <h2>真正的差距，要幾天後才會拉開。</h2>
-  <p class="lead">原研究的最終測驗排在 <em>5 分鐘</em>、<em>2 天</em>、<em>1 週</em> 之後。分水嶺在第二天。一個網頁留不住你兩天，所以這裡只能給你一個縮小版：</p>
+  <p class="pk-lede">原研究的最終測驗排在 <em>5 分鐘</em>、<em>2 天</em>、<em>1 週</em> 之後。分水嶺在第二天。一個網頁留不住你兩天，所以這裡只能給你一個縮小版：</p>
 
   <div class="honest">
     <b>誠實說在前面。</b>接下來是 60 秒的干擾——不是兩天。<b>這不是原研究的複製</b>，樣本只有你一個，材料是我寫的，延遲被壓成了一分鐘。所以等一下如果「讀三遍」那半贏了，那正是預期之中：原研究在 5 分鐘的短延遲下，重讀組也是贏的（81% 對 75%）。差別在於——時間還沒開始咬。
   </div>
 
   <div class="rig">
-    <div class="meter"><i id="fill4"></i></div>
-    <p class="cue" id="cue4" role="status" aria-live="polite">按下去，時間開始走。</p>
+    <div class="pk-meter"><i id="fill4"></i></div>
+    <p class="pk-cue" id="cue4" role="status" aria-live="polite">按下去，時間開始走。</p>
     <div class="gapbox" id="gap4" hidden>
       <span class="prob" id="gapq4">—</span>
       <input type="text" inputmode="numeric" id="gapin4" aria-label="心算題答案" autocomplete="off">
-      <span class="hint">算完一題就換一題，答錯不扣分</span>
+      <span class="pk-note">算完一題就換一題，答錯不扣分</span>
       <span class="tally" id="gapt4"></span>
     </div>
     <div class="btnrow">
-      <button class="btn go" id="go4" type="button">開始等 60 秒</button>
-      <button class="btn ghost" id="skip4" type="button" hidden>我不等了，直接考</button>
+      <button class="pk-btn go" id="go4" type="button">開始等 60 秒</button>
+      <button class="pk-btn is-ghost" id="skip4" type="button" hidden>我不等了，直接考</button>
     </div>
   </div>
 </section>
 
 <!-- ═══════════ 考試 ═══════════ -->
 <section class="stage" id="st5" hidden>
-  <p class="kicker">交卷之前不會告訴你任何事</p>
+  <p class="pk-kicker">交卷之前不會告訴你任何事</p>
   <h2>十二題。兩半各六題，順序打散了。</h2>
-  <p class="lead dim">拼錯字沒關係，數字寫阿拉伯或國字都收。想不起來就空著——空白也是資料。</p>
+  <p class="pk-lede pk-dim">拼錯字沒關係，數字寫阿拉伯或國字都收。想不起來就空著——空白也是資料。</p>
 
   <div class="paper" id="paper"></div>
 
   <div class="examfoot">
-    <button class="btn go" id="submitExam" type="button">交卷</button>
+    <button class="pk-btn go" id="submitExam" type="button">交卷</button>
     <span class="count" id="answered" role="status" aria-live="polite">已作答 0 / 12</span>
   </div>
 </section>
 
 <!-- ═══════════ 結果 ═══════════ -->
 <section class="stage" id="st6" hidden>
-  <p class="kicker">落差</p>
+  <p class="pk-kicker">落差</p>
   <h2 id="resHead">你押的，和你考的。</h2>
 
   <div class="chartwrap">
     <canvas class="chart" id="cvYou" role="img" aria-label="長條圖：你的預測與實際分數對照"></canvas>
-    <p class="cap" id="capYou"></p>
+    <p class="pk-note" id="capYou"></p>
   </div>
 
-  <p class="verdict fade" id="verdict"></p>
-  <div class="tiny" id="recallLens" style="margin:-.6em 0 1.6em"></div>
+  <p class="verdict rv" id="verdict"></p>
+  <div class="pk-note" id="recallLens" style="margin:-.6em 0 1.6em"></div>
 
-  <h3 class="fade">那條線在第二天交叉</h3>
-  <p class="fade" id="studyLead">2006 年，120 個大學生讀了兩篇短文。同一個人，一篇多讀一次，另一篇改成做一次<strong>沒有回饋</strong>的自由回憶——重讀那篇被完整重看了一遍，考的那篇只能重新經歷自己想得起來的部分。最終測驗抽籤分成三組，分別排在 5 分鐘、2 天、1 週之後：</p>
+  <h3 class="rv">那條線在第二天交叉</h3>
+  <p class="rv" id="studyLead">2006 年，120 個大學生讀了兩篇短文。同一個人，一篇多讀一次，另一篇改成做一次<strong>沒有回饋</strong>的自由回憶——重讀那篇被完整重看了一遍，考的那篇只能重新經歷自己想得起來的部分。最終測驗抽籤分成三組，分別排在 5 分鐘、2 天、1 週之後：</p>
 
   <div class="chartwrap">
     <canvas class="chart lines" id="cvStudy" role="img" aria-label="折線圖：重複閱讀組與測驗組在 5 分鐘、2 天、1 週後的回憶率，兩條線在 2 天處交叉"></canvas>
-    <p class="cap">Roediger &amp; Karpicke (2006) 實驗一，最終測驗答對的意念單位比例（每篇 30 個）。橫軸是三個獨立的延遲條件，不是等距時間。</p>
+    <p class="pk-note">Roediger &amp; Karpicke (2006) 實驗一，最終測驗答對的意念單位比例（每篇 30 個）。橫軸是三個獨立的延遲條件，不是等距時間。</p>
   </div>
 
-  <p class="fade">五分鐘後，重讀組贏 6 個百分點。兩天後，反過來輸 14 個。一週後輸 14 個。<strong>被考過的那組在一週後記得的，比重讀組在兩天後記得的還多</strong>——那一次測驗替他們多擋了五天的遺忘。</p>
+  <p class="rv">五分鐘後，重讀組贏 6 個百分點。兩天後，反過來輸 14 個。一週後輸 14 個。<strong>被考過的那組在一週後記得的，比重讀組在兩天後記得的還多</strong>——那一次測驗替他們多擋了五天的遺忘。</p>
 
-  <h3 class="fade">而這一頁真正要講的，不是那條交叉線</h3>
-  <p class="fade">同一篇論文的實驗二，把重讀推到極端：180 個學生，一組把文章讀四遍（平均整整讀完 <span class="num">14.2</span> 次），一組只讀一遍、接著做三次沒有回饋的回憶（總共只讀完 <span class="num">3.4</span> 次）。臨走前，每個人替自己打一個分數：<strong>你覺得一週後你會記得多好？</strong>（1 到 7 分）</p>
+  <h3 class="rv">而這一頁真正要講的，不是那條交叉線</h3>
+  <p class="rv">同一篇論文的實驗二，把重讀推到極端：180 個學生，一組把文章讀四遍（平均整整讀完 <span class="pk-num">14.2</span> 次），一組只讀一遍、接著做三次沒有回饋的回憶（總共只讀完 <span class="pk-num">3.4</span> 次）。臨走前，每個人替自己打一個分數：<strong>你覺得一週後你會記得多好？</strong>（1 到 7 分）</p>
 
-  <table class="tbl fade">
+  <table class="tbl rv">
     <thead><tr><th>一組人</th><th>讀完全文幾次</th><th>自評信心（1–7）</th><th>一週後答對</th></tr></thead>
     <tbody>
       <tr class="re"><td>讀四遍</td><td>14.2</td><td>4.8</td><td>40%</td></tr>
@@ -457,28 +240,28 @@
       <tr class="rt"><td>讀一遍＋考三次</td><td>3.4</td><td>4.0</td><td>61%</td></tr>
     </tbody>
   </table>
-  <p class="cap">Roediger &amp; Karpicke (2006) 實驗二。信心那一欄的差異是顯著的，方向剛好和成績相反。</p>
+  <p class="pk-note">Roediger &amp; Karpicke (2006) 實驗二。信心那一欄的差異是顯著的，方向剛好和成績相反。</p>
 
-  <p class="fade" style="margin-top:1.8em">信心那一欄，和最右邊那一欄，<strong>排序完全顛倒</strong>。讀最多次的人最有把握，也記得最少。兩年後同一組人用 40 對斯瓦希里語單字再問一次，四種練法的成績從 <span class="num">33%</span> 到 <span class="num">80%</span>，差了四個標準差——而所有人對自己的預測都停在 <span class="num">50%</span> 上下，<strong>幾乎沒有差別</strong>。他們的信心根本沒有連到成績上。</p>
+  <p class="rv" style="margin-top:1.8em">信心那一欄，和最右邊那一欄，<strong>排序完全顛倒</strong>。讀最多次的人最有把握，也記得最少。兩年後同一組人用 40 對斯瓦希里語單字再問一次，四種練法的成績從 <span class="pk-num">33%</span> 到 <span class="pk-num">80%</span>，差了四個標準差——而所有人對自己的預測都停在 <span class="pk-num">50%</span> 上下，<strong>幾乎沒有差別</strong>。他們的信心根本沒有連到成績上。</p>
 
-  <p class="verdict fade">你不是不會判斷自己學會了沒有。你是拿錯了儀表——那根指針量的是「讀起來順不順」，不是「還在不在」。</p>
+  <p class="verdict rv">你不是不會判斷自己學會了沒有。你是拿錯了儀表——那根指針量的是「讀起來順不順」，不是「還在不在」。</p>
 
   <div class="btnrow" style="margin-top:2.2em">
-    <button class="btn go" id="toCoda" type="button">還有一件事</button>
+    <button class="pk-btn go" id="toCoda" type="button">還有一件事</button>
   </div>
 </section>
 
 <!-- ═══════════ 回馬槍 ═══════════ -->
 <section class="stage" id="st7" hidden>
-  <p class="kicker">最後一件事</p>
+  <p class="pk-kicker">最後一件事</p>
   <h2>順便一提：你剛剛讀這一頁，讀得很順吧。</h2>
-  <p class="lead">順到你大概已經覺得自己懂了。那個感覺，就是這一頁從頭到尾在講的那根壞掉的指針。要不要現在校一次？</p>
+  <p class="pk-lede">順到你大概已經覺得自己懂了。那個感覺，就是這一頁從頭到尾在講的那根壞掉的指針。要不要現在校一次？</p>
 
   <div class="paper" id="codaPaper" hidden></div>
 
   <div class="btnrow" style="margin-top:1.4em">
-    <button class="btn go" id="codaStart" type="button">那考我這一頁</button>
-    <button class="btn" id="codaSubmit" type="button" hidden>看結果</button>
+    <button class="pk-btn go" id="codaStart" type="button">那考我這一頁</button>
+    <button class="pk-btn" id="codaSubmit" type="button" hidden>看結果</button>
   </div>
 
   <div id="codaOut" hidden>
@@ -489,15 +272,12 @@
   </div>
 
   <hr class="rule">
-  <p class="tiny">附帶一提，這不是在說「讀書沒用」。沒有讀進去的東西，你提取不出來——提取練習需要先有輸入。它也不是萬用的：效果依材料、依測驗形式、依你有沒有讀懂而變。真正被推翻的只有一件事，就是「多讀幾遍，讀到順為止」這個停止條件。</p>
+  <p class="pk-note">附帶一提，這不是在說「讀書沒用」。沒有讀進去的東西，你提取不出來——提取練習需要先有輸入。它也不是萬用的：效果依材料、依測驗形式、依你有沒有讀懂而變。真正被推翻的只有一件事，就是「多讀幾遍，讀到順為止」這個停止條件。</p>
 </section>
 
 </main>
 
-<footer>
-  <span>資料來源：Roediger &amp; Karpicke, Psychological Science (2006)</span>
-  <a href="../../../index.html">← 回首頁</a>
-</footer>
+<footer class="pk-foot">資料來源：Roediger &amp; Karpicke, Psychological Science (2006)<br><a href="../../../index.html">← 回首頁</a></footer>
 
 <!-- ══════════════ 純函式核心：材料、正規化、評分、落差 ══════════════ -->
 <script>
@@ -713,15 +493,7 @@ var RRX = (function () {
     };
   }
 
-  function shuffle(list, rnd) {
-    var a = list.slice(), i, j, t;
-    rnd = rnd || Math.random;
-    for (i = a.length - 1; i > 0; i--) {
-      j = Math.floor(rnd() * (i + 1));
-      t = a[i]; a[i] = a[j]; a[j] = t;
-    }
-    return a;
-  }
+  function shuffle(list, rnd) { return PK.shuffle(list.slice(), rnd); }
 
   return {
     MATERIALS: MATERIALS,
@@ -746,113 +518,41 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RRX;
 (function () {
   'use strict';
 
-  var LS = 'rereadx26.';
+  const LS = 'rereadx26.', store = PK.store(LS);
   var M = RRX.MATERIALS;
 
-  /* ---------- 減動態 ---------- */
-  var mReduced = (window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null);
-  function reduced() { return !!(mReduced && mReduced.matches); }
-  function onReducedChange(fn) {
-    if (!mReduced) return;
-    if (mReduced.addEventListener) mReduced.addEventListener('change', fn);
-    else if (mReduced.addListener) mReduced.addListener(fn);
-  }
+  var reduced = PK.reduced;
 
-  var $ = function (id) { return document.getElementById(id); };
+  const $ = PK.$;
 
-  /* ---------- 單一 rAF 迴圈：計時器＋圖表動畫 ---------- */
-  var clock = { on: false, left: 0, total: 0, tick: null, done: null };
-  var anim = { on: false, t: 0, dur: 1, target: null };
-  var running = false, rafId = 0, lastT = 0;
-
-  function needFrames() { return clock.on || (anim.on && !reduced()); }
-
-  function tickClock(dt) {
-    if (!clock.on) return;
-    clock.left -= dt;
-    if (clock.left <= 0) {
-      var d = clock.done, t = clock.tick;
-      clock.on = false; clock.tick = null; clock.done = null;
-      if (t) t(0, clock.total);
-      if (d) d();
-    } else if (clock.tick) clock.tick(clock.left, clock.total);
-  }
-
-  function tickAnim(dt) {
-    if (!anim.on) return;
-    anim.t += dt;
-    var p = Math.min(1, anim.t / anim.dur);
-    var fn = anim.target;
-    /* 先收尾再回呼：回呼裡可以安全地接著開下一段動畫，不會被這裡清掉 */
-    if (p >= 1) { anim.on = false; anim.target = null; }
-    if (fn) fn(p);
-  }
-
-  function frame(t) {
-    if (!running) return;
-    var dt = Math.min(120, t - lastT);
-    lastT = t;
-    tickClock(dt);
-    tickAnim(dt);
-    if (!needFrames()) { running = false; return; }
-    rafId = requestAnimationFrame(frame);
-  }
-
-  function setRunning() {
-    var want = !document.hidden && needFrames();
-    if (want && !running) {
-      running = true;
-      lastT = (window.performance && performance.now) ? performance.now() : Date.now();
-      rafId = requestAnimationFrame(frame);
-    } else if (!want && running) {
-      running = false;
-      cancelAnimationFrame(rafId);
-    }
-  }
-  document.addEventListener('visibilitychange', setRunning);
-  onReducedChange(function () { setRunning(); redrawAll(); });
-
+  /* ---------- 計時器與圖表動畫 ---------- */
+  var clockFn = null;
+  function stopClock() { if (clockFn) PK.untick(clockFn); clockFn = null; }
   function startClock(ms, onTick, onDone) {
-    clock.on = true; clock.total = ms; clock.left = ms;
-    clock.tick = onTick || null; clock.done = onDone || null;
+    stopClock();
+    var left = ms;
+    clockFn = function (dt) {
+      left -= dt * 1000;
+      if (left > 0) { if (onTick) onTick(left, ms); return; }
+      stopClock();
+      if (onTick) onTick(0, ms);
+      if (onDone) onDone();
+    };
     if (onTick) onTick(ms, ms);
-    setRunning();
+    PK.tick(clockFn);
   }
-  function stopClock() { clock.on = false; clock.tick = null; clock.done = null; }
   function startAnim(dur, target) {
     if (reduced()) { target(1); return; }
-    anim.on = true; anim.t = 0; anim.dur = dur; anim.target = target;
-    setRunning();
+    var t = 0;
+    PK.tick(function f(dt) {
+      t += dt * 1000;
+      var k = Math.min(1, t / dur);
+      if (k >= 1) PK.untick(f);
+      target(k);
+    });
   }
 
-  /* ---------- 捲動進場 ---------- */
-  var io = null;
-  function watchReveal(root) {
-    var src = (root || document), i, all = [], list = [];
-    if (src.getElementsByClassName) all = src.getElementsByClassName('fade');
-    for (i = 0; i < all.length; i++) if (!all[i].classList.contains('in')) list.push(all[i]);
-    if (reduced() || !('IntersectionObserver' in window)) {
-      for (i = 0; i < list.length; i++) list[i].classList.add('in');
-      return;
-    }
-    if (!io) {
-      io = new IntersectionObserver(function (es, obs) {
-        for (var k = 0; k < es.length; k++) {
-          if (es[k].isIntersecting) { es[k].target.classList.add('in'); obs.unobserve(es[k].target); }
-        }
-      }, { rootMargin: '40px 0px' });
-    }
-    for (i = 0; i < list.length; i++) io.observe(list[i]);
-  }
-
-  function goTo(el) {
-    el.hidden = false;
-    watchReveal(el);
-    if (el.scrollIntoView) {
-      try { el.scrollIntoView({ block: 'start', behavior: reduced() ? 'auto' : 'smooth' }); }
-      catch (e) { el.scrollIntoView(); }
-    }
-  }
+  function goTo(el) { el.hidden = false; PK.reveal(); PK.scrollTo(el); }
 
   /* ---------- 擲硬幣：材料配對 × 順序 ---------- */
   var coinMat = Math.random() < 0.5;   /* 哪一份材料配到「重讀」 */
@@ -1071,7 +771,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RRX;
     $('after1txt').textContent = ORDER[0].mode === 're'
       ? '你剛剛把它讀了三遍。第三遍讀起來幾乎不費力——這件事等一下會變成重點。'
       : '你剛剛把同一段東西從腦袋裡拉出來三次，而且沒有人告訴你對不對。你連一個字都沒有重讀到。';
-    watchReveal($('after1'));
+    PK.reveal();
   });
   var b2 = makeBlock(2, ORDER[1], function (recalls) {
     if (ORDER[1].mode === 'rt') state.recallsRT = recalls;
@@ -1079,7 +779,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RRX;
     $('after2txt').textContent = ORDER[1].mode === 're'
       ? '兩半的差別只有一個：一半你多讀了兩遍，一半你多想了三次。字數一樣，可考的點一樣多，都是六個。'
       : '兩半的差別只有一個：一半你多讀了兩遍，一半你多想了三次——而且回想那半，你從來沒收到過答案。';
-    watchReveal($('after2'));
+    PK.reveal();
   });
   b1.start();
 
@@ -1231,60 +931,33 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RRX;
   });
 
   function save() {
-    try {
-      localStorage.setItem(LS + 'last', JSON.stringify({
-        t: Date.now(),
-        reMat: ARM.re.mat.id, first: ORDER[0].mode,
-        pred: state.pred, gap: state.gap
-      }));
-    } catch (e) {}
+    store.set('last', { t: Date.now(), reMat: ARM.re.mat.id, first: ORDER[0].mode, pred: state.pred, gap: state.gap });
   }
   function lastRun() {
-    try {
-      var raw = localStorage.getItem(LS + 'last');
-      if (!raw) return null;
-      var o = JSON.parse(raw);
-      return (o && o.gap) ? o : null;
-    } catch (e) { return null; }
+    var o = store.get('last', null);
+    return (o && o.gap) ? o : null;
   }
   var prev = lastRun();
 
   /* ---------- 圖表 ---------- */
-  var cvYou = $('cvYou'), cvStudy = $('cvStudy');
-  var youP = 0, studyP = 0, drawn = false;
-
-  function fitCanvas(cv, force) {
-    var w = cv.clientWidth, h = cv.clientHeight;
-    var d = Math.min(2, window.devicePixelRatio || 1);
-    if (!w || !h) return false;
-    if (!force && cv._w === w && cv._h === h && cv._d === d) return false;
-    cv._w = w; cv._h = h; cv._d = d;
-    cv.width = Math.round(w * d);
-    cv.height = Math.round(h * d);
-    var c = cv.getContext('2d');
-    if (c && c.setTransform) c.setTransform(d, 0, 0, d, 0, 0);
-    return true;
+  var youP = 0, studyP = 0, ctx, W, H, CSSV;
+  function palette() {
+    CSSV = { re: PK.color('accent'), rt: PK.color('rt'), you: PK.color('you'), youSoft: PK.color('you', .1),
+             line: PK.color('line'), line2: PK.color('ink'), dim: PK.color('dim'), dim2: PK.color('dim'), ink: PK.color('ink') };
   }
-
-  var CSSV = { re: '#f2a03c', rt: '#46cfc4', you: '#ff5f8d', line: '#1b2430', line2: '#2a3543', dim: '#8a97a6', dim2: '#5b6673', ink: '#e9eef5' };
 
   function axisFont(ctx, size) { ctx.font = size + 'px ' + '-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang TC","Noto Sans CJK TC",sans-serif'; }
 
   function drawYou(p) {
     if (!state.gap) return;
-    var cv = cvYou, ctx = cv.getContext('2d');
-    if (!ctx) return;
-    var W = cv._w || cv.clientWidth, H = cv._h || cv.clientHeight;
-    if (!W || !H) return;
-    ctx.clearRect(0, 0, W, H);
-    var padL = 40, padR = 18, padT = 26, padB = 54;
+    var padL = 40, padR = 18, padT = 46, padB = 54;
     var x0 = padL, x1 = W - padR, y0 = H - padB, y1 = padT;
     var span = y0 - y1;
     var yOf = function (v) { return y0 - (v / 100) * span; };
 
     /* 格線 */
     ctx.strokeStyle = CSSV.line; ctx.lineWidth = 1;
-    axisFont(ctx, 10); ctx.fillStyle = CSSV.dim2;
+    axisFont(ctx, 12); ctx.fillStyle = CSSV.dim2;
     ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
     [0, 25, 50, 75, 100].forEach(function (v) {
       var y = Math.round(yOf(v)) + 0.5;
@@ -1309,7 +982,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RRX;
       ctx.setLineDash([4, 3]);
       ctx.strokeRect(xPred + 0.5, yp + 0.5, bw, y0 - yp);
       ctx.restore();
-      ctx.fillStyle = 'rgba(255,95,141,.10)';
+      ctx.fillStyle = CSSV.youSoft;
       ctx.fillRect(xPred, yp, bw, y0 - yp);
 
       /* 實際：實心，動畫長高 */
@@ -1318,25 +991,25 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RRX;
       ctx.fillRect(xAct, y0 - h, bw, h);
 
       /* 標籤 */
-      axisFont(ctx, 11); ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+      axisFont(ctx, 12); ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
       ctx.fillStyle = CSSV.you;
       ctx.fillText(g.pred + '%', xPred + bw / 2, yp - 6);
       if (p > 0.55) {
         ctx.fillStyle = g.col;
         ctx.fillText(g.act + '%', xAct + bw / 2, y0 - h - 6);
       }
-      axisFont(ctx, 11.5); ctx.textBaseline = 'top'; ctx.fillStyle = CSSV.ink;
+      axisFont(ctx, 12); ctx.textBaseline = 'top'; ctx.fillStyle = CSSV.ink;
       ctx.fillText(g.name, cx, y0 + 10);
-      axisFont(ctx, 10); ctx.fillStyle = CSSV.dim2;
+      axisFont(ctx, 12); ctx.fillStyle = CSSV.dim2;
       ctx.fillText(g.mat, cx, y0 + 27);
     });
 
     /* 圖例：第二段依實際量到的寬度接上去，窄畫布也不會疊住 */
-    axisFont(ctx, 10); ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    axisFont(ctx, 12); ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
     var leg1 = '虛線＝你考前的預測';
-    ctx.fillStyle = CSSV.you; ctx.fillText(leg1, x0 + 2, y1 - 12);
+    ctx.fillStyle = CSSV.you; ctx.fillText(leg1, x0 + 2, y1 - 32);
     ctx.fillStyle = CSSV.dim2;
-    ctx.fillText('實心＝實際答對', x0 + 2 + ctx.measureText(leg1).width + 16, y1 - 12);
+    ctx.fillText('實心＝實際答對', x0 + 2 + ctx.measureText(leg1).width + 16, y1 - 32);
 
     /* 基線 */
     ctx.strokeStyle = CSSV.line2; ctx.lineWidth = 1;
@@ -1350,11 +1023,6 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RRX;
   };
 
   function drawStudy(p) {
-    var cv = cvStudy, ctx = cv.getContext('2d');
-    if (!ctx) return;
-    var W = cv._w || cv.clientWidth, H = cv._h || cv.clientHeight;
-    if (!W || !H) return;
-    ctx.clearRect(0, 0, W, H);
     var padL = 40, padR = 74, padT = 26, padB = 40;
     var x0 = padL, x1 = W - padR, y0 = H - padB, y1 = padT;
     var span = y0 - y1;
@@ -1363,14 +1031,14 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RRX;
     var xOf = function (i) { return x0 + (x1 - x0) * (i / 2); };
 
     ctx.strokeStyle = CSSV.line; ctx.lineWidth = 1;
-    axisFont(ctx, 10); ctx.fillStyle = CSSV.dim2;
+    axisFont(ctx, 12); ctx.fillStyle = CSSV.dim2;
     ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
     [40, 50, 60, 70, 80].forEach(function (v) {
       var y = Math.round(yOf(v)) + 0.5;
       ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke();
       ctx.fillText(v + '%', x0 - 8, y);
     });
-    axisFont(ctx, 11); ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillStyle = CSSV.dim;
+    axisFont(ctx, 12); ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillStyle = CSSV.dim;
     STUDY.labels.forEach(function (t, i) { ctx.fillText(t, xOf(i), y0 + 10); });
 
     /* 依實際時間方向（左→右）逐段畫，不會倒放 */
@@ -1397,14 +1065,14 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RRX;
         ctx.fillStyle = col;
         if (marker === 'square') ctx.fillRect(mx - 3.5, my - 3.5, 7, 7);
         else { ctx.beginPath(); ctx.arc(mx, my, 4, 0, Math.PI * 2); ctx.fill(); }
-        axisFont(ctx, 10.5);
+        axisFont(ctx, 12);
         /* 左端靠右排、右端靠左排，才不會壓到 y 軸刻度與線末的名稱 */
         ctx.textAlign = k === 0 ? 'left' : (k === 2 ? 'right' : 'center');
         ctx.textBaseline = above ? 'bottom' : 'top';
         ctx.fillText(vals[k] + '%', mx + (k === 0 ? 8 : (k === 2 ? -8 : 0)), my + (above ? -9 : 9));
       }
       if (p >= 0.98) {
-        axisFont(ctx, 11); ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = col;
+        axisFont(ctx, 12); ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = col;
         ctx.fillText(label, xOf(2) + 12, yOf(vals[2]));
       }
     }
@@ -1416,37 +1084,23 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RRX;
     ctx.beginPath(); ctx.moveTo(x0, y0 + 0.5); ctx.lineTo(x1, y0 + 0.5); ctx.stroke();
   }
 
-  function redrawAll() {
-    if (!drawn) return;
-    fitCanvas(cvYou); drawYou(youP);
-    fitCanvas(cvStudy); drawStudy(studyP);
+  function stage(id, draw) {
+    return PK.stage(id, function (g, w, h) { ctx = g; W = w; H = h; palette(); draw(); });
   }
-
-  var rzT = null;
-  window.addEventListener('resize', function () {
-    window.clearTimeout(rzT);
-    rzT = window.setTimeout(function () {
-      if (!drawn) return;
-      var a = fitCanvas(cvYou), b = fitCanvas(cvStudy);
-      if (a) drawYou(youP);
-      if (b) drawStudy(studyP);
-    }, 130);
-  });
+  var vYou = stage('cvYou', function () { drawYou(youP); });
+  var vStudy = stage('cvStudy', function () { drawStudy(studyP); });
 
   /* ---------- 結果 ---------- */
   function showResult() {
     var g = state.gap;
-    drawn = true;
-    fitCanvas(cvYou, true);
-    fitCanvas(cvStudy, true);
     youP = 0; studyP = 0;
-    drawYou(0); drawStudy(0);
+    vYou.dirty(); vStudy.dirty();
 
     startAnim(1100, function (t) {
       youP = t < 0 ? 0 : (t > 1 ? 1 : t);
-      drawYou(youP);
+      vYou.dirty();
       if (youP >= 1) {
-        startAnim(1300, function (u) { studyP = u; drawStudy(studyP); });
+        startAnim(1300, function (u) { studyP = u; vStudy.dirty(); });
       }
     });
 
@@ -1484,7 +1138,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RRX;
     cvYou.setAttribute('aria-label',
       '長條圖：讀三遍那半，你預測 ' + g.predReread + '%、實際 ' + g.actualReread + '%；'
       + '回想三次那半，你預測 ' + g.predRetrieve + '%、實際 ' + g.actualRetrieve + '%。');
-    watchReveal($('st6'));
+    PK.reveal();
   }
 
   /* ---------- 回馬槍 ---------- */
@@ -1535,7 +1189,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RRX;
     });
     paper.hidden = false;
     $('codaSubmit').hidden = false;
-    watchReveal(paper);
+    PK.reveal();
   });
 
   $('codaSubmit').addEventListener('click', function () {
@@ -1552,12 +1206,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RRX;
     });
     $('codaScore').textContent = '三題答對 ' + n + ' 題。';
     $('codaOut').hidden = false;
-    watchReveal($('codaOut'));
+    PK.reveal();
   });
 
   /* ---------- 初始 ---------- */
-  watchReveal(document);
-  setRunning();
 
   /* 開發自檢：兩半材料必須對等（不對等就在主控台喊，不影響使用者） */
   (function () {

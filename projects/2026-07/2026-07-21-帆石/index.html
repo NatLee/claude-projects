@@ -1,329 +1,115 @@
 <!DOCTYPE html>
-<html lang="zh-Hant">
+<html lang="zh-Hant-TW">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>會自己走路的石頭 · 死亡谷帆石之謎</title>
 <meta name="description" content="死亡谷 Racetrack Playa 的乾湖床上，重達數百公斤的石頭會自己滑行、拖出蜿蜒的長軌跡。這個困擾百年的謎團在 2014 年被解開：冬夜結成的薄冰、白天裂成的浮冰板，加上一陣微風。親手重現那一夜，看石頭在你眼前動起來。">
+<script src="../../../assets/kit/kit.js" data-use="range stage drag"></script>
 <style>
-  :root{
-    --bg:#0b0d12;
-    --ink:#efe7d6;         /* 暖白 */
-    --soft:#c3b79d;        /* 沙棕 */
-    --dim:#8f846d;         /* 暗棕 */
-    --dimmer:#5f5849;
-    --line:rgba(230,214,180,.14);
-    --panel:rgba(24,25,31,.72);
-    --panel2:rgba(32,33,40,.6);
-    --moon:#8fdbe6;        /* 月光青 */
-    --sun:#e9b264;         /* 日光赭 */
-    --rose:#f2a6a6;        /* 移動／揭示的暖點綴（奇聞軼事） */
-    --ok:#8fd68a;          /* 條件滿足 */
-    --amber:#e6b566;       /* 條件半滿 */
-    --mono:"SFMono-Regular",ui-monospace,"Menlo","Consolas",monospace;
-    --serif:"Noto Serif TC","Songti TC","Georgia",serif;
-    --shadow:0 26px 60px -34px rgba(0,0,0,.9);
-    --radius:18px;
-  }
-  *{box-sizing:border-box}
-  html{-webkit-text-size-adjust:100%}
-  body{
-    margin:0;background:var(--bg);color:var(--ink);
-    font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
-    line-height:1.65;overflow-x:hidden;-webkit-font-smoothing:antialiased;
-  }
-  #bg{position:fixed;inset:0;z-index:0;pointer-events:none;
-    background:
-      radial-gradient(60% 42% at 78% -6%, rgba(233,178,100,.14), transparent 60%),
-      radial-gradient(52% 46% at 8% 108%, rgba(143,219,230,.12), transparent 60%),
-      linear-gradient(180deg,#0c0e13,#0a0b0f 60%,#0b0d12);
-  }
-  body>*{position:relative;z-index:1}
-
-  a.home{position:fixed;top:15px;left:15px;z-index:40;font-size:.84rem;color:var(--soft);
-    text-decoration:none;background:rgba(18,19,25,.72);border:1px solid var(--line);
-    padding:6px 13px;border-radius:999px;backdrop-filter:blur(7px);
-    transition:transform .2s ease,color .2s ease,border-color .2s}
-  a.home:hover{transform:translateX(-3px);color:var(--ink);border-color:rgba(233,178,100,.5)}
-  a.home:focus-visible{outline:2px solid var(--sun);outline-offset:3px}
-
-  .wrap{max-width:1160px;margin:0 auto;padding:0 20px 46px}
-  header.head{max-width:820px;margin:0 auto;padding:70px 4px 8px;text-align:center}
-  .eyebrow{margin:0 0 14px;letter-spacing:.34em;font-size:.66rem;font-weight:700;
-    color:var(--sun);font-family:var(--mono);text-indent:.34em}
-  h1{margin:0;font-family:var(--serif);font-weight:800;letter-spacing:.02em;
-    font-size:clamp(2.15rem,6.4vw,3.7rem);line-height:1.06;
-    background:linear-gradient(180deg,#fff,#f0d9b0 60%,#c79a5f 100%);
-    -webkit-background-clip:text;background-clip:text;color:transparent}
-  .head .sub{margin:15px auto 0;max-width:34em;color:var(--soft);font-size:1.02rem}
-
-  /* 進場編排 */
-  [data-anim]{opacity:0;transform:translateY(16px);
-    animation:rise .82s cubic-bezier(.2,.75,.25,1) forwards;
-    animation-delay:calc(var(--i,0)*105ms)}
-  @keyframes rise{to{opacity:1;transform:none}}
-
-  /* 主要版面 */
-  .app{display:grid;grid-template-columns:1fr 344px;gap:20px;align-items:start;margin-top:26px}
-  @media (max-width:880px){.app{grid-template-columns:1fr;gap:16px}}
-
-  /* 舞台（俯視湖床） */
-  .stage-card{position:relative;border:1px solid var(--line);border-radius:var(--radius);
-    overflow:hidden;box-shadow:var(--shadow);background:#14110c}
-  .stage{position:relative;width:100%;aspect-ratio:16/11;min-height:240px}
-  @media (max-width:560px){.stage{aspect-ratio:5/6}}
-  #playa{display:block;width:100%;height:100%;touch-action:manipulation;cursor:crosshair}
-
-  .ribbon{position:absolute;left:14px;right:14px;bottom:14px;pointer-events:none;
-    background:linear-gradient(180deg,rgba(10,10,14,.05),rgba(8,8,12,.82));
-    border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:11px 15px;
-    backdrop-filter:blur(3px)}
-  .ribbon .rt{font-family:var(--serif);font-weight:700;font-size:1.02rem;color:#fff;letter-spacing:.01em}
-  .ribbon .rn{margin-top:2px;font-size:.85rem;color:var(--soft)}
-  .ribbon-anim{animation:ribin .5s cubic-bezier(.2,.75,.25,1)}
-  @keyframes ribin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
-
-  .badge{position:absolute;top:12px;left:14px;display:flex;gap:7px;align-items:center;
-    font-size:.72rem;color:var(--soft);background:rgba(10,10,14,.5);
-    border:1px solid rgba(255,255,255,.09);padding:5px 11px;border-radius:999px;backdrop-filter:blur(4px)}
-  .badge b{color:var(--ink);font-family:var(--mono);font-weight:700}
-  .badge .dot{width:7px;height:7px;border-radius:50%;background:var(--dim);transition:background .35s ease}
-  .badge.on .dot{background:var(--rose);box-shadow:0 0 10px var(--rose)}
-
-  .clue{position:absolute;top:12px;right:14px;font-size:.72rem;color:var(--dim);
-    background:rgba(10,10,14,.5);border:1px solid rgba(255,255,255,.07);
-    padding:5px 11px;border-radius:999px;backdrop-filter:blur(4px);max-width:44%;text-align:right}
-
-  /* 控制面板 */
-  .panel{border:1px solid var(--line);border-radius:var(--radius);background:var(--panel);
-    box-shadow:var(--shadow);padding:16px 16px 18px;backdrop-filter:blur(9px)}
-  .panel h2{margin:0 0 3px;font-size:.72rem;letter-spacing:.24em;color:var(--dim);
-    font-family:var(--mono);font-weight:700;text-transform:uppercase}
-  .play{width:100%;margin:4px 0 14px;font-family:inherit;font-size:1.02rem;font-weight:800;
-    letter-spacing:.04em;cursor:pointer;color:#231708;border:none;border-radius:13px;padding:13px;
-    background:linear-gradient(180deg,#f2c079,#e2984a);box-shadow:0 12px 26px -14px rgba(233,178,100,.9);
-    transition:transform .16s ease,box-shadow .2s ease,filter .2s}
-  .play:hover{transform:translateY(-2px);box-shadow:0 18px 34px -16px rgba(233,178,100,.95);filter:brightness(1.04)}
-  .play:active{transform:translateY(0)}
-  .play:focus-visible{outline:2px solid #fff;outline-offset:3px}
-
-  .grp{margin-top:15px}
-  .grp:first-of-type{margin-top:4px}
-  .grp .lab{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px}
-  .grp .lab .t{font-size:.85rem;color:var(--soft);font-weight:600}
-  .grp .lab .v{font-size:.82rem;color:var(--ink);font-family:var(--mono);font-weight:700}
-  .grp .lab .v b{color:var(--sun)}
-
-  /* 四步時間軸 */
-  .rail input[type=range], .speed input[type=range]{width:100%;margin:0;accent-color:var(--sun);cursor:pointer;height:22px}
-  .ticks{display:flex;justify-content:space-between;margin-top:2px;padding:0 2px}
-  .ticks span{flex:1;text-align:center;font-size:.68rem;color:var(--dim);transition:color .25s ease}
-  .ticks span.on{color:var(--sun);font-weight:700}
-
-  .speed input[type=range]{accent-color:var(--moon)}
-
-  /* 風向羅盤 */
-  .compass-wrap{display:flex;gap:14px;align-items:center}
-  .compass{width:98px;height:98px;flex:none;border-radius:50%;cursor:grab;touch-action:none;
-    outline:none;transition:box-shadow .2s ease}
-  .compass:active{cursor:grabbing}
-  .compass:focus-visible{box-shadow:0 0 0 3px rgba(233,178,100,.55)}
-  .compass-info{flex:1;min-width:0}
-  .compass-info .dir{font-family:var(--serif);font-size:1.5rem;font-weight:800;color:var(--ink);line-height:1.1}
-  .compass-info .deg{font-family:var(--mono);font-size:.8rem;color:var(--dim)}
-  .compass-info .hint{margin-top:5px;font-size:.72rem;color:var(--dim)}
-
-  /* 石頭數量 */
-  .stepper{display:flex;align-items:center;gap:10px}
-  .stepper button{width:38px;height:38px;border-radius:11px;border:1px solid var(--line);
-    background:var(--panel2);color:var(--ink);font-size:1.3rem;font-weight:700;cursor:pointer;
-    display:flex;align-items:center;justify-content:center;line-height:1;
-    transition:transform .14s ease,border-color .2s,background .2s}
-  .stepper button:hover:not(:disabled){transform:translateY(-2px);border-color:rgba(233,178,100,.5);background:rgba(233,178,100,.1)}
-  .stepper button:active:not(:disabled){transform:translateY(0)}
-  .stepper button:focus-visible{outline:2px solid var(--sun);outline-offset:2px}
-  .stepper button:disabled{opacity:.35;cursor:not-allowed}
-  .stepper .num{font-family:var(--mono);font-size:1.15rem;font-weight:700;min-width:2.6ch;text-align:center}
-  .stepper .cap{font-size:.74rem;color:var(--dim);margin-left:2px}
-  .ghost{margin-top:12px;width:100%;font-family:inherit;font-size:.82rem;color:var(--soft);cursor:pointer;
-    background:transparent;border:1px solid var(--line);border-radius:11px;padding:9px;
-    transition:border-color .2s,color .2s,background .2s}
-  .ghost:hover{border-color:rgba(233,178,100,.5);color:var(--ink);background:rgba(233,178,100,.06)}
-  .ghost:focus-visible{outline:2px solid var(--sun);outline-offset:2px}
-
-  /* 條件燈：缺一不可 */
-  .cond{margin-top:16px;border-top:1px dashed var(--line);padding-top:14px}
-  .cond h2{margin-bottom:10px}
-  .lights{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
-  .light{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px 8px;text-align:center;
-    transition:border-color .35s ease,background .35s ease}
-  .light .d{width:12px;height:12px;border-radius:50%;margin:0 auto 7px;background:var(--dimmer);
-    transition:background .35s ease,box-shadow .35s ease}
-  .light .nm{font-size:.84rem;font-weight:700;color:var(--soft)}
-  .light .st{font-size:.68rem;color:var(--dim);margin-top:1px;min-height:1.5em;line-height:1.35}
-  .light[data-s="on"]{border-color:rgba(143,214,138,.45);background:rgba(143,214,138,.08)}
-  .light[data-s="on"] .d{background:var(--ok);box-shadow:0 0 12px rgba(143,214,138,.75)}
-  .light[data-s="on"] .nm{color:var(--ink)}
-  .light[data-s="half"]{border-color:rgba(230,181,102,.4);background:rgba(230,181,102,.07)}
-  .light[data-s="half"] .d{background:var(--amber);box-shadow:0 0 10px rgba(230,181,102,.6)}
-  .verdict{margin-top:12px;font-size:.9rem;font-weight:700;text-align:center;padding:9px;border-radius:11px;
-    color:var(--soft);background:var(--panel2);border:1px solid var(--line);transition:color .3s,background .3s,border-color .3s}
-  .verdict.go{color:#0d1a0c;background:linear-gradient(180deg,#a6e59f,#7fce7a);border-color:transparent}
-  .verdict.go.pulse{animation:vp .6s ease}
-  @keyframes vp{0%{transform:scale(.97);opacity:.7}60%{transform:scale(1.02)}100%{transform:scale(1);opacity:1}}
-
-  /* 揭曉：真實事實 */
-  .reveal{margin-top:30px}
-  .reveal h2.sec{font-family:var(--serif);font-size:clamp(1.3rem,3.4vw,1.7rem);font-weight:800;
-    text-align:center;margin:0 0 4px;color:var(--ink)}
-  .reveal .seclede{text-align:center;color:var(--dim);font-size:.9rem;margin:0 auto 20px;max-width:32em}
-  .facts{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
-  @media (max-width:820px){.facts{grid-template-columns:1fr}}
-  .fact{background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:17px 17px 18px;
-    box-shadow:var(--shadow)}
-  .fact .fh{display:flex;align-items:center;gap:9px;margin-bottom:9px}
-  .fact .fi{font-size:1.32rem;line-height:1}
-  .fact .ft{font-family:var(--serif);font-weight:800;font-size:1.06rem;color:var(--ink)}
-  .fact p{margin:0;font-size:.9rem;color:var(--soft)}
-  .fact b{color:var(--ink)}
-  .fact.hi{border-color:rgba(233,178,100,.32)}
-  .fact.hi .ft{color:var(--sun)}
-
-  footer{max-width:820px;margin:30px auto 6px;text-align:center}
-  footer p{margin:0;font-size:.76rem;color:var(--dim)}
-  footer .src{font-family:var(--mono);color:var(--dimmer)}
-
-  .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;
-    clip:rect(0 0 0 0);white-space:nowrap;border:0}
-
-  @media (prefers-reduced-motion:reduce){
-    [data-anim]{animation:none;opacity:1;transform:none}
-    .ribbon-anim,.verdict.go.pulse{animation:none}
-    *{transition-duration:.001ms !important}
-  }
+:root{ --pk-bg:#d3ad79; --pk-ink:#281a0c; --pk-accent:#4a2a7a; --rose:#682127; --ok:#1f5c1f; --pk-h1:clamp(40px,6.4vw,88px); }
+.pk-hero{ padding:60px 0 32px; }
+.pk-hero h1{ margin:0; line-height:1.15; }
+.head{ display:flex; flex-wrap:wrap; align-items:flex-end; gap:8px 40px; margin-bottom:16px; }
+.head .pk-kicker{ margin:0; width:100%; }
+.head .pk-lede{ font-size:16px; margin:0 0 6px; flex:1 1 320px; }
+.app{ display:grid; gap:18px clamp(20px,3vw,36px); }
+@media (min-width:860px){ .app{ grid-template-columns:minmax(0,1fr) 330px; align-items:start; } }
+.stage{ position:relative; border-radius:var(--pk-r); overflow:hidden; box-shadow:0 26px 50px -30px #000; }
+#playa{ display:block; width:100%; aspect-ratio:16/11; cursor:crosshair; touch-action:manipulation; }
+@media (max-width:560px){ #playa{ aspect-ratio:1; } }
+.chip{ position:absolute; top:10px; left:10px; padding:3px 12px; border-radius:99px; font-size:14px; background:#1c1206cc; color:#fbf0da; pointer-events:none; }
+#clue{ left:auto; right:10px; max-width:52%; }
+#ribbon{ top:auto; right:10px; bottom:10px; border-radius:12px; padding:8px 14px; line-height:1.6; }
+#ribbonT{ display:block; font:700 16px var(--pk-serif); }
+.pk-range{ margin:6px 0; }
+#ticks .on{ color:var(--pk-accent); font-weight:700; }
+#playBtn{ width:100%; }
+.wind{ display:flex; gap:14px; align-items:center; }
+#compass{ width:96px; height:96px; flex:none; border-radius:50%; cursor:grab; }
+#dirName{ font:700 22px var(--pk-serif); }
+.lights{ display:grid; grid-template-columns:repeat(3,1fr); gap:8px; text-align:center; line-height:1.5; }
+aside .pk-note{ margin:6px 0; }
+.lights > div{ border-top:5px solid var(--pk-line); padding-top:6px; font-size:14px; }
+.lights b{ display:block; font-size:16px; }
+.lights [data-s=on]{ border-color:var(--ok); } .lights [data-s=half]{ border-color:var(--pk-accent); }
+#verdict{ font-weight:700; font-size:14.5px; } #verdict.go{ color:var(--ok); }
 </style>
 </head>
 <body>
-<div id="bg" aria-hidden="true"></div>
-<a class="home" href="../../../index.html">← 回首頁</a>
+<a class="pk-home" href="../../../index.html">← 回首頁</a>
 
-<div class="wrap">
-  <header class="head">
-    <p class="eyebrow" data-anim style="--i:0">DEATH VALLEY · RACETRACK PLAYA</p>
-    <h1 data-anim style="--i:1">會自己走路的石頭</h1>
-    <p class="sub" data-anim style="--i:2">乾裂的湖床上，幾百公斤的石頭拖著長長的、詭異同步的軌跡。<br>沒有人推、沒有人拉——這謎團困了世人快一百年。按下按鈕，重現那一夜。</p>
-  </header>
-
-  <div class="app">
-    <!-- 舞台 -->
-    <section class="stage-card" data-anim style="--i:3" aria-label="俯視死亡谷湖床的互動場景">
-      <div class="stage">
+<main>
+<header class="pk-hero is-full">
+  <div class="pk-wrap">
+    <div class="head">
+      <p class="pk-kicker">DEATH VALLEY · RACETRACK PLAYA</p>
+      <h1>會自己走路的石頭</h1>
+      <p class="pk-lede">乾裂的湖床上，幾百公斤的石頭拖著長長的、詭異同步的軌跡。<br>沒有人推、沒有人拉——這謎團困了世人快一百年。按下按鈕，重現那一夜。</p>
+    </div>
+    <div class="app">
+      <section class="stage" aria-label="俯視死亡谷湖床的互動場景">
         <canvas id="playa" role="img" aria-label="俯視乾裂湖床：石頭與它們拖出的軌跡"></canvas>
-      </div>
-      <div class="badge" id="badge"><span class="dot"></span><span id="badgeTxt">尚未起風</span></div>
-      <div class="clue" id="clue">點一下畫面，可以再放一顆石頭</div>
-      <div class="ribbon" id="ribbon">
-        <div class="rt" id="ribbonT">按「重現那一夜」，或拖動下方時間軸</div>
-        <div class="rn" id="ribbonN">四個步驟缺一不可，看看是哪一步讓石頭動了起來。</div>
-      </div>
-    </section>
+        <div class="chip" id="badge"><span id="badgeTxt">尚未起風</span></div>
+        <div class="chip" id="clue">點一下畫面，可以再放一顆石頭</div>
+        <div class="chip" id="ribbon"><span id="ribbonT">按「重現那一夜」，或拖動下方時間軸</span><span id="ribbonN">四個步驟缺一不可，看看是哪一步讓石頭動了起來。</span></div>
+      </section>
 
-    <!-- 控制 -->
-    <aside class="panel" data-anim style="--i:4" aria-label="控制面板">
-      <button class="play" id="playBtn" type="button" aria-label="重現那一夜：從下雨、結冰、冰裂到起風，自動播放四個步驟">▶ 重現那一夜</button>
-
-      <div class="grp rail">
-        <div class="lab"><span class="t">四步時間軸</span><span class="v" id="stepV">第 1 步</span></div>
-        <input id="timeline" type="range" min="0" max="400" step="1" value="0"
-          aria-label="四步時間軸，拖曳以在下雨、結冰、冰裂、起風之間移動；停在『起風』石頭就會滑行"
-          aria-valuetext="第 1 步：白天下雨">
-        <div class="ticks" id="ticks">
-          <span data-k="1">下雨</span><span data-k="2">結冰</span><span data-k="3">冰裂</span><span data-k="4">起風</span>
-        </div>
-      </div>
-
-      <div class="grp speed">
-        <div class="lab"><span class="t">風速</span><span class="v"><b id="spV">4.0</b> 公尺/秒</span></div>
-        <input id="speed" type="range" min="0" max="8" step="0.5" value="4"
-          aria-label="風速，單位公尺每秒。真實的帆石只需要每秒幾公尺的微風" aria-valuetext="每秒 4.0 公尺">
-      </div>
-
-      <div class="grp">
-        <div class="lab"><span class="t">風向（風往哪吹）</span></div>
-        <div class="compass-wrap">
+      <aside aria-label="控制面板">
+        <button class="pk-btn" id="playBtn" type="button" aria-label="重現那一夜：從下雨、結冰、冰裂到起風，自動播放四個步驟">▶ 重現那一夜</button>
+        <label class="pk-range">四步時間軸 <output></output><input id="timeline" type="range" min="0" max="400" step="1" value="0" aria-label="四步時間軸，拖曳以在下雨、結冰、冰裂、起風之間移動；停在『起風』石頭就會滑行" aria-valuetext="第 1 步：白天下雨"><span class="pk-ticks" id="ticks"><span>下雨</span><span>結冰</span><span>冰裂</span><span>起風</span></span></label>
+        <label class="pk-range">風速 <output></output><input id="speed" type="range" min="0" max="8" step="0.5" value="4" aria-label="風速，單位公尺每秒。真實的帆石只需要每秒幾公尺的微風" aria-valuetext="每秒 4.0 公尺"></label>
+        <div class="wind">
           <svg class="compass" id="compass" viewBox="0 0 100 100" role="slider"
                tabindex="0" aria-label="風向，風往哪個方向吹"
                aria-valuemin="0" aria-valuemax="359" aria-valuenow="125" aria-valuetext="往東南（125 度）">
-            <circle cx="50" cy="50" r="45" fill="rgba(20,21,27,.7)" stroke="rgba(230,214,180,.2)" stroke-width="1.5"/>
-            <circle cx="50" cy="50" r="45" fill="none" stroke="rgba(143,219,230,.12)" stroke-width="6"/>
-            <g fill="#8f846d" font-size="8" font-weight="700" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">
-              <text x="50" y="15">北</text><text x="88" y="53">東</text>
-              <text x="50" y="91">南</text><text x="12" y="53">西</text>
+            <circle cx="50" cy="50" r="45" fill="color-mix(in srgb, var(--pk-bg) 70%, transparent)" stroke="color-mix(in srgb, var(--pk-ink) 20%, transparent)" stroke-width="1.5"/>
+            <circle cx="50" cy="50" r="45" fill="none" stroke="color-mix(in srgb, var(--pk-ink) 10%, transparent)" stroke-width="6"/>
+            <g fill="currentColor" font-size="13" font-weight="700" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace">
+              <text x="50" y="19">北</text><text x="85" y="55">東</text>
+              <text x="50" y="92">南</text><text x="15" y="55">西</text>
             </g>
             <g id="arrow" transform="rotate(125 50 50)">
-              <line x1="50" y1="50" x2="83" y2="50" stroke="#f2a6a6" stroke-width="3.4" stroke-linecap="round"/>
-              <polygon points="83,44 93,50 83,56" fill="#f2a6a6"/>
-              <circle cx="50" cy="50" r="4.6" fill="#efe7d6"/>
+              <line x1="50" y1="50" x2="83" y2="50" stroke="var(--rose)" stroke-width="3.4" stroke-linecap="round"/>
+              <polygon points="83,44 93,50 83,56" fill="var(--rose)"/>
+              <circle cx="50" cy="50" r="4.6" fill="var(--pk-ink)"/>
             </g>
           </svg>
-          <div class="compass-info">
-            <div class="dir" id="dirName">東南風</div>
-            <div class="deg" id="dirDeg">往 125°</div>
-            <div class="hint">拖動羅盤，或用方向鍵。<br>轉動風向，看所有軌跡一起轉彎。</div>
-          </div>
+          <div class="pk-note">風向（風往哪吹）<br><span id="dirName">東南風</span>　<span id="dirDeg">往 125°</span><br>拖動羅盤，或用方向鍵。<br>轉動風向，看所有軌跡一起轉彎。</div>
         </div>
-      </div>
-
-      <div class="grp">
-        <div class="lab"><span class="t">石頭數量</span></div>
-        <div class="stepper">
-          <button id="minus" type="button" aria-label="減少一顆石頭">−</button>
-          <span class="num" id="stoneNum" aria-live="off">4</span>
-          <button id="plus" type="button" aria-label="增加一顆石頭">＋</button>
-          <span class="cap">顆（多放幾顆看同步）</span>
+        <div class="pk-row">
+          <button class="pk-btn is-ghost is-small" id="minus" type="button" aria-label="減少一顆石頭">−</button>
+          <span class="pk-num"><b id="stoneNum">4</b> 顆石頭</span>
+          <button class="pk-btn is-ghost is-small" id="plus" type="button" aria-label="增加一顆石頭">＋</button>
+          <button class="pk-btn is-ghost is-small" id="resetBtn" type="button" aria-label="清除所有軌跡並回到第一步">↺ 抹平湖床・重新開始</button>
         </div>
-        <button class="ghost" id="resetBtn" type="button" aria-label="清除所有軌跡並回到第一步">↺ 抹平湖床・重新開始</button>
-      </div>
-
-      <div class="cond">
-        <h2>石頭移動的三個條件</h2>
+        <p class="pk-note">多放幾顆看同步　·　石頭移動的三個條件：</p>
         <div class="lights">
-          <div class="light" id="lWater" data-s="off"><div class="d"></div><div class="nm">淺水</div><div class="st" id="stWater">還沒下雨</div></div>
-          <div class="light" id="lIce" data-s="off"><div class="d"></div><div class="nm">薄冰</div><div class="st" id="stIce">尚未結冰</div></div>
-          <div class="light" id="lWind" data-s="off"><div class="d"></div><div class="nm">微風</div><div class="st" id="stWind">無風</div></div>
+          <div id="lWater" data-s="off"><b>淺水</b><span id="stWater">還沒下雨</span></div>
+          <div id="lIce" data-s="off"><b>薄冰</b><span id="stIce">尚未結冰</span></div>
+          <div id="lWind" data-s="off"><b>微風</b><span id="stWind">無風</span></div>
         </div>
-        <div class="verdict" id="verdict">缺一不可：三個條件同時到齊，石頭才會動。</div>
-      </div>
-    </aside>
-  </div>
-
-  <!-- 揭曉 -->
-  <section class="reveal" data-anim style="--i:5" aria-label="真相與科學">
-    <h2 class="sec">那，到底是誰在推它？</h2>
-    <p class="seclede">一個從 1940 年代就被記錄、卻沒人親眼見過的百年謎團，2014 年終於真相大白。</p>
-    <div class="facts">
-      <div class="fact">
-        <div class="fh"><span class="fi">🪨</span><span class="ft">百年懸案</span></div>
-        <p>死亡谷 Racetrack Playa 的乾湖床上，最重約 <b>320 公斤</b>（700 磅）的石頭，會拖出長達<b>數百公尺</b>的軌跡。自 <b>1940 年代</b>就有紀錄，卻從沒有人看過它們移動。強風說、磁力說、甚至外星人，都被搬出來過。</p>
-      </div>
-      <div class="fact hi">
-        <div class="fh"><span class="fi">📸</span><span class="ft">2014，真相大白</span></div>
-        <p><b>2014 年 8 月 27 日</b>，《PLOS ONE》一篇論文首度用縮時攝影＋GPS「當場」拍到石頭滑行——由 Scripps 海洋研究所（UC San Diego）的 <b>Richard Norris</b>、堂弟 James Norris 與行星科學家 <b>Ralph Lorenz</b> 主導。那個冬天，他們看到約 <b>60 顆</b>石頭同時移動。</p>
-      </div>
-      <div class="fact">
-        <div class="fh"><span class="fi">🌬️</span><span class="ft">機制其實很溫柔</span></div>
-        <p>冬夜，淺淺的雨水結成一層薄得像窗玻璃的「<b>窗玻璃冰</b>」；白天陽光把整片冰曬裂成一塊塊<b>浮冰板</b>；只要一陣每秒幾公尺的「<b>微風</b>」，就能推著浮冰、連帶推著嵌在冰裡的石頭，在濕滑泥面上緩緩滑行。不是狂風、不是磁力，更不是外星人。</p>
-      </div>
+        <p class="pk-out" id="verdict">缺一不可：三個條件同時到齊，石頭才會動。</p>
+      </aside>
     </div>
-  </section>
+  </div>
+</header>
 
-  <footer data-anim style="--i:6">
-    <p>石頭一夜可能只滑幾公尺，慢到沒人看得見——但它真的在走。<br>
-    <span class="src">資料來源：Scripps 海洋研究所／PLOS ONE（2014）</span></p>
-  </footer>
-</div>
+<section class="pk-wrap is-wide pk-beat" aria-label="真相與科學">
+  <h2 class="rv">那，到底是誰在推它？</h2>
+  <p class="rv">一個從 1940 年代就被記錄、卻沒人親眼見過的百年謎團，2014 年終於真相大白。</p>
+  <div class="pk-cols">
+    <div class="rv"><h3>🪨 百年懸案</h3>
+      <p>死亡谷 Racetrack Playa 的乾湖床上，最重約 <b>320 公斤</b>（700 磅）的石頭，會拖出長達<b>數百公尺</b>的軌跡。自 <b>1940 年代</b>就有紀錄，卻從沒有人看過它們移動。強風說、磁力說、甚至外星人，都被搬出來過。</p></div>
+    <div class="rv"><h3>📸 2014，真相大白</h3>
+      <p><b>2014 年 8 月 27 日</b>，《PLOS ONE》一篇論文首度用縮時攝影＋GPS「當場」拍到石頭滑行——由 Scripps 海洋研究所（UC San Diego）的 <b>Richard Norris</b>、堂弟 James Norris 與行星科學家 <b>Ralph Lorenz</b> 主導。那個冬天，他們看到約 <b>60 顆</b>石頭同時移動。</p></div>
+    <div class="rv"><h3>🌬️ 機制其實很溫柔</h3>
+      <p>冬夜，淺淺的雨水結成一層薄得像窗玻璃的「<b>窗玻璃冰</b>」；白天陽光把整片冰曬裂成一塊塊<b>浮冰板</b>；只要一陣每秒幾公尺的「<b>微風</b>」，就能推著浮冰、連帶推著嵌在冰裡的石頭，在濕滑泥面上緩緩滑行。不是狂風、不是磁力，更不是外星人。</p></div>
+  </div>
+</section>
+</main>
 
-<span class="sr-only" id="live" role="status" aria-live="polite"></span>
+<footer class="pk-foot">石頭一夜可能只滑幾公尺，慢到沒人看得見——但它真的在走。<br>資料來源：Scripps 海洋研究所／PLOS ONE（2014）</footer>
 
 <script>
 (function(){
@@ -370,18 +156,9 @@
   var REF_M = 180; // 畫布寬度 ≈ 這麼多公尺（用於距離讀數）
 
   // ---- 元素 ----
-  var canvas = document.getElementById('playa');
-  var ctx = canvas.getContext('2d');
-  var stageEl = canvas.parentNode;
-  var timeline = document.getElementById('timeline');
-  var speedEl = document.getElementById('speed');
-  var compass = document.getElementById('compass');
-  var arrow = document.getElementById('arrow');
-  var playBtn = document.getElementById('playBtn');
-  var live = document.getElementById('live');
-
-  var reduceMQ = window.matchMedia('(prefers-reduced-motion: reduce)');
-  var REDUCE = reduceMQ.matches;
+  var $ = PK.$, canvas = $('playa'), ctx = canvas.getContext('2d');
+  var speedEl = $('speed'), compass = $('compass'), arrow = $('arrow'), playBtn = $('playBtn');
+  var view, timeline;
 
   // ---- 狀態 ----
   var state = {
@@ -512,30 +289,20 @@
     return true;
   }
 
-  // ---- 版面（含 dpr 回寫防呆） ----
-  function layout(){
-    var rect = canvas.getBoundingClientRect();
-    var nw = rect.width, nh = rect.height;
-    if(nw<2 || nh<2) return;
+  // ---- 版面：尺寸變了就按比例搬石頭、重畫泥面 ----
+  function layout(nw, nh){
     var ndpr = Math.min(window.devicePixelRatio||1, 2);
-    var tw = Math.round(nw*ndpr), th = Math.round(nh*ndpr);
-    var sizeChanged = (canvas.width!==tw || canvas.height!==th);
-    // 依比例保留石頭與軌跡的相對位置
+    if(nw<2 || nh<2 || (nw===cssW && nh===cssH && ndpr===dpr)) return;
     var ox = cssW, oy = cssH;
     cssW = nw; cssH = nh; dpr = ndpr;
-    if(sizeChanged){
-      if(ox>0 && oy>0 && (ox!==nw || oy!==nh)){
-        var sx=nw/ox, sy=nh/oy;
-        state.stones.forEach(function(s){
-          s.x*=sx; s.y*=sy; s.x0*=sx; s.y0*=sy;
-          s.trail.forEach(function(p){ p.x*=sx; p.y*=sy; });
-        });
-      }
-      canvas.width = tw; canvas.height = th;
-      ctx.setTransform(dpr,0,0,dpr,0,0);
-      buildMud();
-      if(state.stones.length===0) seedStones(state.nStones||4);
+    if(ox>0 && oy>0){
+      var sx=nw/ox, sy=nh/oy;
+      state.stones.forEach(function(s){
+        s.x*=sx; s.y*=sy; s.x0*=sx; s.y0*=sy;
+        s.trail.forEach(function(p){ p.x*=sx; p.y*=sy; });
+      });
     }
+    buildMud();
   }
 
   // ---- 色彩工具 ----
@@ -576,7 +343,7 @@
       ctx.save();
       for(var i=0;i<sparkles.length;i++){
         var sp=sparkles[i];
-        var tw = REDUCE?0.6:(0.5+0.5*Math.sin(state.t*1.6+sp.ph));
+        var tw = PK.reduced()?0.6:(0.5+0.5*Math.sin(state.t*1.6+sp.ph));
         ctx.fillStyle = rgba(220,240,255, 0.16*wa*tw);
         ctx.beginPath(); ctx.arc(sp.x*W, sp.y*H, sp.s*1.5, 0, TAU); ctx.fill();
       }
@@ -620,7 +387,7 @@
     }
 
     // 微風的痕跡（僅推動時）
-    if(!REDUCE && PLAYA_CORE.windActive(p) && state.windSpeed>0){
+    if(!PK.reduced() && PLAYA_CORE.windActive(p) && state.windSpeed>0){
       var a2 = state.windDeg*Math.PI/180, ca=Math.cos(a2), sa=Math.sin(a2);
       ctx.save(); ctx.strokeStyle=rgba(255,255,255,0.05); ctx.lineWidth=1;
       for(var s3=0;s3<9;s3++){
@@ -765,22 +532,7 @@
     syncTimeline();
   }
 
-  // ---- 主迴圈 ----
-  var running=false, rafId=null, last=0;
-  function frame(ts){
-    if(!running) return;
-    var dt=Math.min(0.05,(ts-last)/1000||0); last=ts;
-    state.t += dt;
-    if(state.playing) advance(dt);
-    if(!REDUCE) integrate(dt);
-    draw();
-    refreshUI();
-    rafId=requestAnimationFrame(frame);
-  }
-  function startLoop(){ if(REDUCE){ renderStatic(); return; } if(!running){ running=true; last=performance.now(); rafId=requestAnimationFrame(frame); } }
-  function stopLoop(){ running=false; if(rafId) cancelAnimationFrame(rafId); rafId=null; }
-
-  function renderStatic(){ draw(); refreshUI(); }
+  function renderStatic(){ view.dirty(); refreshUI(); }
 
   // ---- UI 同步 ----
   var STEP_NAMES=['白天下雨','入夜結冰','白天冰裂','微風推動','天亮'];
@@ -799,17 +551,17 @@
     var p=state.phase;
     // ribbon
     var rb=ribbonFor(p);
-    var rt=document.getElementById('ribbonT'), rn=document.getElementById('ribbonN'), rib=document.getElementById('ribbon');
+    var rt=$('ribbonT'), rn=$('ribbonN'), rib=$('ribbon');
     if(rb.t!==rt.textContent){
       rt.textContent=rb.t; rn.textContent=rb.n;
-      if(!REDUCE){ rib.classList.remove('ribbon-anim'); void rib.offsetWidth; rib.classList.add('ribbon-anim'); }
+      if(!PK.reduced()){ PK.replay(rib, 'ribbon-anim'); }
     }
     // 步驟標籤 + ticks
     var sn=currentStepNo(p);
-    document.getElementById('stepV').textContent = p>=4?'已完成':('第 '+sn+' 步');
-    var ticks=document.getElementById('ticks').children;
+    timeline.set(Math.round(p*100), true);
+    var ticks=$('ticks').children;
     for(var i=0;i<ticks.length;i++) ticks[i].classList.toggle('on', (i+1)===sn && p<4);
-    timeline.setAttribute('aria-valuetext','第 '+sn+' 步：'+STEP_NAMES[Math.min(sn,4)-1]);
+    timeline.el.setAttribute('aria-valuetext','第 '+sn+' 步：'+STEP_NAMES[Math.min(sn,4)-1]);
 
     // 條件燈
     var cond=PLAYA_CORE.condAt(p), ist=iceState(p);
@@ -824,9 +576,9 @@
 
     // 判決（缺一不可）
     var allGo = cond.water && (ist==='panels') && windLive && state.windSpeed>0;
-    var vd=document.getElementById('verdict');
+    var vd=$('verdict');
     if(allGo){
-      if(!vd.classList.contains('go')){ vd.classList.add('go'); if(!REDUCE){ vd.classList.remove('pulse'); void vd.offsetWidth; vd.classList.add('pulse'); } }
+      if(!vd.classList.contains('go')){ vd.classList.add('go'); if(!PK.reduced()){ PK.replay(vd, 'pulse'); } }
       vd.textContent='✓ 條件到齊：石頭開始自己滑行';
     } else {
       vd.classList.remove('go','pulse');
@@ -839,7 +591,7 @@
 
     // 徽章 + live 狀態
     var maxd=0; for(var s=0;s<state.stones.length;s++) if(state.stones[s].dist>maxd) maxd=state.stones[s].dist;
-    var badge=document.getElementById('badge'), bt=document.getElementById('badgeTxt');
+    var badge=$('badge'), bt=$('badgeTxt');
     if(state.moving){ badge.classList.add('on'); bt.innerHTML='石頭移動中 · <b>'+Math.round(maxd)+'</b> 公尺'; }
     else { badge.classList.remove('on'); bt.textContent = p>=4? '整夜滑行結束' : (allGo?'即將起步':'尚未起風'); }
 
@@ -848,14 +600,14 @@
     }
   }
   function setLight(id,stId,s,txt){
-    document.getElementById(id).setAttribute('data-s',s);
-    document.getElementById(stId).textContent=txt;
+    $(id).setAttribute('data-s',s);
+    $(stId).textContent=txt;
   }
   var lastLive=0;
-  function liveThrottle(msg){ var now=performance.now(); if(now-lastLive>1400){ lastLive=now; live.textContent=msg; } }
-  function announce(msg){ live.textContent=msg; }
+  function liveThrottle(msg){ var now=performance.now(); if(now-lastLive>1400){ lastLive=now; PK.announce(msg); } }
+  var announce = PK.announce;
 
-  function syncTimeline(){ timeline.value=String(Math.round(state.phase*100)); }
+  function syncTimeline(){ timeline.set(Math.round(state.phase*100), true); }
 
   // ---- 事件 ----
   playBtn.addEventListener('click', function(){
@@ -863,7 +615,7 @@
     state.phase=0; state.wander=0; state.wanderV=0; state.moving=false;
     seedStones(state.nStones);
     syncTimeline();
-    if(REDUCE){
+    if(PK.reduced()){
       // 直接顯示最終結果：跳到起風、算完整段軌跡
       state.phase=3.5;
       simulateTrails();
@@ -877,31 +629,30 @@
     state.playing=true;
     playBtn.textContent='● 播放中…';
     announce('開始重現那一夜：下雨、結冰、冰裂、起風。');
-    startLoop();
+    view.dirty();
   });
 
-  timeline.addEventListener('input', function(){
+  timeline = PK.range('timeline', function(v){
     state.playing=false;
     if(playBtn.textContent.indexOf('播放中')>=0) playBtn.textContent='▶ 重現那一夜';
-    var newP=(+timeline.value)/100;
+    var newP=v/100;
     var enteringPush = newP>=3 && state.phase<3;
     state.phase=newP;
-    if(REDUCE){
+    if(PK.reduced()){
       // 進入起風區 → 顯示最終軌跡；離開 → 清除
       if(newP>=3){ if(state.stones.length && state.stones[0].trail.length<3) simulateTrails(); else if(enteringPush) simulateTrails(); }
       else clearTrails();
       renderStatic();
     } else {
-      startLoop();
+      view.dirty();
     }
-  });
+  }, { fmt: function(v){ return v>=400?'已完成':'第 '+(Math.floor(v/100)+1)+' 步'; } });
 
-  speedEl.addEventListener('input', function(){
-    state.windSpeed=+speedEl.value;
-    document.getElementById('spV').textContent=state.windSpeed.toFixed(1);
+  PK.range(speedEl, function(v){
+    state.windSpeed=v;
     speedEl.setAttribute('aria-valuetext','每秒 '+state.windSpeed.toFixed(1)+' 公尺');
-    if(REDUCE){ if(state.phase>=3){ simulateTrails(); } renderStatic(); }
-  });
+    if(PK.reduced()){ if(state.phase>=3){ simulateTrails(); } renderStatic(); }
+  }, { fmt: function(v){ return v.toFixed(1)+' 公尺/秒'; } });
 
   // 風向羅盤：拖動 + 鍵盤
   function setWind(deg){
@@ -911,24 +662,16 @@
     compass.setAttribute('aria-valuenow', Math.round(deg));
     var nm=dirName(deg);
     compass.setAttribute('aria-valuetext','往'+nm+'（'+Math.round(deg)+' 度）');
-    document.getElementById('dirName').textContent=nm+'風';
-    document.getElementById('dirDeg').textContent='往 '+Math.round(deg)+'°';
-    if(REDUCE && state.phase>=3){ simulateTrails(); renderStatic(); }
+    $('dirName').textContent=nm+'風';
+    $('dirDeg').textContent='往 '+Math.round(deg)+'°';
+    if(PK.reduced() && state.phase>=3){ simulateTrails(); renderStatic(); }
   }
   function dirName(deg){
     var names=['東','東南','南','西南','西','西北','北','東北'];
     return names[Math.round(((deg%360)+360)%360/45)%8];
   }
-  var compassDrag=false;
-  function compassAngle(e){
-    var rect=compass.getBoundingClientRect();
-    var cx=rect.left+rect.width/2, cy=rect.top+rect.height/2;
-    return Math.atan2(e.clientY-cy, e.clientX-cx)*180/Math.PI;
-  }
-  compass.addEventListener('pointerdown', function(e){ compassDrag=true; compass.setPointerCapture&&compass.setPointerCapture(e.pointerId); setWind(compassAngle(e)); e.preventDefault(); });
-  compass.addEventListener('pointermove', function(e){ if(compassDrag) setWind(compassAngle(e)); });
-  compass.addEventListener('pointerup', function(){ compassDrag=false; });
-  compass.addEventListener('pointercancel', function(){ compassDrag=false; });
+  function aim(p){ setWind(Math.atan2(p.y-50, p.x-50)*180/Math.PI); }
+  PK.drag(compass, { start:aim, move:aim });
   compass.addEventListener('keydown', function(e){
     var d=state.windDeg, step=5;
     if(e.key==='ArrowRight'||e.key==='ArrowUp'){ setWind(d+step); e.preventDefault(); }
@@ -943,27 +686,26 @@
   function setCount(n){
     n=clamp(n,1,8);
     state.nStones=n;
-    document.getElementById('stoneNum').textContent=String(n);
-    document.getElementById('minus').disabled=(n<=1);
-    document.getElementById('plus').disabled=(n>=8);
+    $('stoneNum').textContent=String(n);
+    $('minus').disabled=(n<=1);
+    $('plus').disabled=(n>=8);
     seedStones(n);
-    if(REDUCE){ if(state.phase>=3) simulateTrails(); renderStatic(); }
-    else if(!running) startLoop();
+    if(PK.reduced() && state.phase>=3) simulateTrails();
+    renderStatic();
   }
-  document.getElementById('plus').addEventListener('click', function(){ setCount(state.nStones+1); });
-  document.getElementById('minus').addEventListener('click', function(){ setCount(state.nStones-1); });
+  $('plus').addEventListener('click', function(){ setCount(state.nStones+1); });
+  $('minus').addEventListener('click', function(){ setCount(state.nStones-1); });
 
   function clearTrails(){
     state.stones.forEach(function(s){ s.x=s.x0; s.y=s.y0; s.trail=[{x:s.x0,y:s.y0}]; s.dist=0; });
     state.moving=false;
   }
-  document.getElementById('resetBtn').addEventListener('click', function(){
+  $('resetBtn').addEventListener('click', function(){
     state.playing=false; state.phase=0; state.wander=0; state.wanderV=0;
     playBtn.textContent='▶ 重現那一夜';
     seedStones(state.nStones);
     syncTimeline();
     renderStatic();
-    if(!REDUCE) startLoop();
     announce('湖床已抹平，回到第一步。');
   });
 
@@ -973,43 +715,31 @@
     var x=e.clientX-rect.left, y=e.clientY-rect.top;
     if(addStoneAt(x,y)){
       state.nStones=state.stones.length;
-      document.getElementById('stoneNum').textContent=String(state.nStones);
-      document.getElementById('minus').disabled=(state.nStones<=1);
-      document.getElementById('plus').disabled=(state.nStones>=8);
-      if(REDUCE){ if(state.phase>=3) simulateTrails(); renderStatic(); }
+      $('stoneNum').textContent=String(state.nStones);
+      $('minus').disabled=(state.nStones<=1);
+      $('plus').disabled=(state.nStones>=8);
+      if(PK.reduced() && state.phase>=3) simulateTrails();
+      renderStatic();
       announce('放下一顆石頭，現在共 '+state.nStones+' 顆。');
     }
   });
 
-  // ---- 生命週期 ----
-  window.addEventListener('resize', function(){ layout(); if(REDUCE) renderStatic(); });
-  if('ResizeObserver' in window){
-    var ro=new ResizeObserver(function(){ layout(); if(REDUCE) renderStatic(); });
-    ro.observe(stageEl);
-  }
-  var inView = true; // 保養 2026-10-15：切回分頁時，畫布不在視窗內就不重啟迴圈
-  document.addEventListener('visibilitychange', function(){ if(document.hidden) stopLoop(); else if(!REDUCE && inView) startLoop(); });
-  if('IntersectionObserver' in window){
-    new IntersectionObserver(function(es){
-      es.forEach(function(en){ inView = en.isIntersecting; if(en.isIntersecting){ if(!REDUCE) startLoop(); } else stopLoop(); });
-    }, {threshold:0.04}).observe(canvas);
-  }
-  function onReduceChange(){
-    REDUCE=reduceMQ.matches;
-    if(REDUCE){ stopLoop(); if(state.phase>=3) simulateTrails(); renderStatic(); }
-    else if(inView) { startLoop(); }
-  }
-  if(reduceMQ.addEventListener) reduceMQ.addEventListener('change', onReduceChange);
-  else if(reduceMQ.addListener) reduceMQ.addListener(onReduceChange);
-
-  // ---- 初始化 ----
+  // ---- 舞台與初始化 ----
   state.nStones=4;
-  layout();
+  layout(canvas.clientWidth, canvas.clientHeight);
   seedStones(4);
+  view = PK.stage(canvas, function(g, w, h, t, dt){
+    layout(w, h);
+    state.t = t;
+    if(state.playing) advance(dt);
+    if(!PK.reduced()) integrate(dt);
+    draw();
+    refreshUI();
+  }, { animate:true });
+  PK.onMotionChange(function(r){ if(r && state.phase>=3) simulateTrails(); });
   setWind(125);
   syncTimeline();
   refreshUI();
-  if(REDUCE) renderStatic(); else startLoop();
 })();
 </script>
 </body>

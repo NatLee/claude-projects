@@ -23,8 +23,8 @@ var CITIES = [
   { key: 'prn',  name: '普林斯頓',   dist: 389,  brg: 37,  ok: true,  odd: false, lx: -11, ly: 4,   anchor: 'end' },
   { key: 'nyc',  name: '紐約',       dist: 430,  brg: 38,  ok: true,  odd: false, lx: 11,  ly: 4,   anchor: 'start' },
   { key: 'det',  name: '底特律',     dist: 492,  brg: 335, ok: false, odd: true,  lx: -11, ly: 4,   anchor: 'end' },
-  { key: 'pvd',  name: '普羅維登斯', dist: 579,  brg: 43,  ok: false, odd: false, lx: 11,  ly: -9,  anchor: 'start' },
-  { key: 'bos',  name: '波士頓',     dist: 618,  brg: 41,  ok: false, odd: false, lx: 11,  ly: 15,  anchor: 'start' },
+  { key: 'pvd',  name: '普羅維登斯', dist: 579,  brg: 43,  ok: false, odd: false, lx: 11,  ly: -11, anchor: 'start' },
+  { key: 'bos',  name: '波士頓',     dist: 618,  brg: 41,  ok: false, odd: false, lx: 11,  ly: 17,  anchor: 'start' },
   { key: 'mem',  name: '孟菲斯',     dist: 620,  brg: 268, ok: false, odd: false, lx: -11, ly: 4,   anchor: 'end' },
   { key: 'sea',  name: '西雅圖',     dist: 2337, brg: 304, ok: false, odd: false, lx: 0,   ly: -13, anchor: 'middle', offscope: true }
 ];

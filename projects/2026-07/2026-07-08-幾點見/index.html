@@ -1,378 +1,129 @@
 <!DOCTYPE html>
-<html lang="zh-Hant">
+<html lang="zh-Hant-TW" data-skin="card">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>幾點見？· 跨時區會議時間規劃器</title>
+<script src="../../../assets/kit/kit.js" data-use="seg field copy"></script>
 <style>
-  :root{
-    --bg:#070a1a; --bg2:#0b1030; --panel:#0e1436; --panel2:#131a44;
-    --ink:#eaeeff; --muted:#8b93c6; --faint:#5a6296;
-    --gold:#ffd072; --gold-soft:#ffe6a8; --accent:#7aa2ff;
-    --good:#66e0b8; --line:rgba(255,255,255,.08); --line2:rgba(255,255,255,.14);
-    --labelw:246px;
-    --shadow:0 18px 50px rgba(0,0,0,.5);
-    --ease:cubic-bezier(.22,.9,.3,1);
-  }
-  *{box-sizing:border-box}
-  html,body{margin:0}
-  body{
-    font-family:"PingFang TC","Noto Sans TC","Microsoft JhengHei",-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
-    color:var(--ink);
-    background:
-      radial-gradient(1200px 700px at 78% -8%, #1a2456 0%, rgba(26,36,86,0) 58%),
-      radial-gradient(900px 600px at 8% 108%, #14204a 0%, rgba(20,32,74,0) 55%),
-      linear-gradient(180deg,#080b1e 0%, #05070f 100%);
-    background-attachment:fixed;
-    min-height:100vh;
-    -webkit-font-smoothing:antialiased;
-    padding:22px 22px 60px;
-  }
-  /* canvas 是替換元素：只寫 inset:0 會退回內建尺寸（= width/height 屬性，已乘過 dpr），
-     在 dpr≥2 的螢幕上星空只會蓋住左上角。務必補上 CSS 尺寸。 */
-  #sky{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
-  .wrap{max-width:1120px;margin:0 auto;position:relative;z-index:1}
-
-  /* ---------- 聚焦樣式 ---------- */
-  :focus-visible{outline:2px solid rgba(122,162,255,.9);outline-offset:2px;border-radius:6px}
-  .btn:focus-visible,#cityInput:focus-visible,.seg button:focus-visible{outline-offset:1px}
-  .grab:focus-visible{outline:none;box-shadow:inset 0 0 0 2px rgba(122,162,255,.85)}
-  .sr{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap}
-
-  /* ---------- 回首頁 ---------- */
-  .backhome{
-    display:inline-flex;align-items:center;gap:7px;margin-bottom:14px;
-    color:var(--faint);font-size:12.5px;letter-spacing:.5px;text-decoration:none;
-    padding:5px 11px 5px 8px;border:1px solid transparent;border-radius:9px;
-    transition:color .2s,border-color .2s,transform .2s var(--ease);
-  }
-  .backhome .arr{display:inline-block;transition:transform .2s var(--ease)}
-  .backhome:hover{color:var(--gold);border-color:rgba(255,208,114,.28)}
-  .backhome:hover .arr{transform:translateX(-3px)}
-
-  /* ---------- header ---------- */
-  header{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;flex-wrap:wrap;margin-bottom:20px}
-  .brand{display:flex;align-items:center;gap:14px}
-  .globe{
-    width:52px;height:52px;border-radius:50%;flex:0 0 auto;position:relative;
-    background:
-      radial-gradient(circle at 35% 32%, #9fc0ff 0%, #4b6fd6 42%, #24337e 100%);
-    box-shadow:0 0 0 1px rgba(255,255,255,.12), 0 8px 24px rgba(46,72,160,.55), inset -6px -6px 14px rgba(0,0,0,.35);
-    overflow:hidden;animation:spin 26s linear infinite;
-  }
-  .globe::before,.globe::after{content:"";position:absolute;border-radius:50%;background:rgba(120,220,170,.55)}
-  .globe::before{width:16px;height:11px;top:14px;left:9px;box-shadow:20px 6px 0 -2px rgba(120,220,170,.5),8px 20px 0 -3px rgba(120,220,170,.45)}
-  .globe::after{width:9px;height:7px;top:8px;left:30px;box-shadow:-4px 22px 0 0 rgba(120,220,170,.4)}
-  @keyframes spin{to{filter:hue-rotate(18deg)}}
-  h1{font-size:25px;margin:0;letter-spacing:.5px;font-weight:800}
-  h1 .q{color:var(--gold);display:inline-block}
-  .sub{color:var(--muted);font-size:13px;margin-top:3px;letter-spacing:.3px}
-  .headright{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
-
-  .btn{
-    font:inherit;font-size:13px;color:var(--ink);background:rgba(255,255,255,.05);
-    border:1px solid var(--line2);border-radius:11px;padding:8px 13px;cursor:pointer;
-    transition:background .16s,border-color .16s,transform .16s var(--ease),filter .16s;
-    display:inline-flex;align-items:center;gap:6px;white-space:nowrap;
-  }
-  .btn:hover{background:rgba(255,255,255,.11);transform:translateY(-1px)}
-  .btn:active{transform:translateY(0) scale(.97)}
-  .btn.ghost{background:transparent}
-  .btn.gold{background:linear-gradient(180deg,#ffdd8c,#f7b64b);color:#4a2f00;border-color:transparent;font-weight:700;box-shadow:0 6px 18px rgba(247,181,68,.28)}
-  .btn.gold:hover{filter:brightness(1.06);transform:translateY(-1px)}
-  .btn.gold:active{transform:translateY(0) scale(.97)}
-  .seg{display:inline-flex;border:1px solid var(--line2);border-radius:11px;overflow:hidden}
-  .seg button{font:inherit;font-size:12.5px;color:var(--muted);background:transparent;border:0;padding:8px 12px;cursor:pointer;transition:background .18s,color .18s}
-  .seg button.on{background:rgba(122,162,255,.22);color:#fff}
-
-  /* ---------- controls ---------- */
-  .controls{
-    display:flex;gap:14px;flex-wrap:wrap;align-items:center;justify-content:space-between;
-    background:linear-gradient(180deg,var(--panel),var(--bg2));
-    border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:16px;box-shadow:var(--shadow)
-  }
-  .datectrl{display:flex;align-items:center;gap:8px}
-  .datebox{
-    display:flex;align-items:center;gap:9px;background:rgba(0,0,0,.28);border:1px solid var(--line2);
-    border-radius:11px;padding:7px 12px;min-width:190px;justify-content:center
-  }
-  .datebox .dow{color:var(--gold);font-weight:700}
-  .datebox .dt{font-variant-numeric:tabular-nums;letter-spacing:.4px}
-  .rounder{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;font-size:16px;padding:0}
-  .addwrap{position:relative}
-  #cityInput{
-    font:inherit;font-size:13px;color:var(--ink);background:rgba(0,0,0,.28);
-    border:1px solid var(--line2);border-radius:11px;padding:9px 13px;width:230px;outline:none;
-    transition:border-color .18s,box-shadow .18s
-  }
-  #cityInput:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(122,162,255,.18)}
-  #cityInput::placeholder{color:var(--faint)}
-  .dropdown{
-    position:absolute;top:46px;left:0;z-index:40;width:290px;max-height:320px;overflow:auto;
-    background:#0d1338;border:1px solid var(--line2);border-radius:13px;
-    box-shadow:0 20px 44px rgba(0,0,0,.6);padding:6px;display:none;
-    transform-origin:top left;
-  }
-  .dropdown.open{display:block;animation:ddIn .18s var(--ease)}
-  @keyframes ddIn{from{opacity:0;transform:translateY(-6px) scale(.98)}to{opacity:1;transform:none}}
-  .opt{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:9px;cursor:pointer;transition:background .12s}
-  .opt:hover,.opt.active{background:rgba(122,162,255,.18)}
-  .opt .fl{font-size:18px;width:22px;text-align:center}
-  .opt .nm{font-size:13.5px}
-  .opt .cc{color:var(--faint);font-size:11.5px;margin-left:auto}
-  .opt .off{color:var(--muted);font-size:11px;font-variant-numeric:tabular-nums}
-  .noopt{padding:12px;color:var(--faint);font-size:12.5px;text-align:center}
-
-  /* ---------- recommendation ---------- */
-  .reco{
-    display:flex;align-items:center;gap:14px;flex-wrap:wrap;position:relative;overflow:hidden;
-    background:
-      linear-gradient(180deg, rgba(255,208,114,.14), rgba(255,208,114,.04)),
-      var(--panel);
-    border:1px solid rgba(255,208,114,.34);border-radius:16px;padding:14px 18px;margin-bottom:18px;box-shadow:var(--shadow)
-  }
-  .reco::after{ /* 緩慢流過的金色微光 */
-    content:"";position:absolute;inset:0;pointer-events:none;
-    background:linear-gradient(100deg,transparent 42%,rgba(255,224,150,.09) 50%,transparent 58%);
-    transform:translateX(-80%);animation:recoShine 6.5s linear infinite;
-  }
-  @keyframes recoShine{to{transform:translateX(80%)}}
-  .reco .star{font-size:26px;filter:drop-shadow(0 0 10px rgba(255,208,114,.6));animation:starFloat 4.2s ease-in-out infinite}
-  @keyframes starFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
-  .reco .txt{flex:1;min-width:240px}
-  .reco .lead{font-size:12px;color:var(--gold-soft);letter-spacing:2px;text-transform:uppercase;margin-bottom:2px}
-  .reco .big{font-size:20px;font-weight:800}
-  .reco .big b{color:var(--gold);display:inline-block}
-  .reco .note{font-size:12.5px;color:var(--muted);margin-top:3px}
-
-  /* ---------- board ---------- */
-  .board{
-    background:linear-gradient(180deg,var(--panel),var(--bg2));
-    border:1px solid var(--line);border-radius:18px;padding:8px 16px 16px;box-shadow:var(--shadow);
-    overflow-x:auto
-  }
-  .board-inner{min-width:720px}
-
-  .axis-row,.row{display:flex;align-items:center}
-  .info{flex:0 0 var(--labelw);padding-right:12px;min-width:0;overflow:hidden}
-  .strip-area{flex:1 1 0;position:relative}
-
-  /* axis
-     時間刻度列分成三條「互不重疊」的橫帶（由上而下）：
-       0–14px  時間刻度（00:00、03:00 …）
-       18–30px 「此刻」小標
-       35–57px 金色時間籤（含往下指的小三角）
-     注意：.axis-row 必須 align-items:stretch，.strip-area 才會撐滿列高，
-     裡面 height:100% 的 .axis 也才量得到高度；否則 .axis 會塌成 0px，
-     刻度會被擠到列外、藏到第一條色帶底下（此頁原本的 bug）。 */
-  .axis-row{height:58px;align-items:stretch}
-  .axis{position:relative;height:100%;width:100%}
-  .axis .tick{position:absolute;top:0;transform:translateX(-50%);font-size:11px;line-height:14px;
-    color:var(--faint);font-variant-numeric:tabular-nums;white-space:nowrap}
-  .axis .tick.zero{color:var(--muted)}
-  .selchip,.nowchip{position:absolute;transform:translateX(-50%);white-space:nowrap;font-variant-numeric:tabular-nums;pointer-events:none}
-  .selchip{bottom:1px;background:linear-gradient(180deg,#ffdd8c,#f5b544);color:#3a2400;font-weight:800;font-size:12px;line-height:16px;padding:3px 9px;border-radius:9px;box-shadow:0 6px 16px rgba(247,181,68,.45);z-index:6;transition:transform .18s var(--ease)}
-  .selchip::after{content:"";position:absolute;left:50%;bottom:-5px;transform:translateX(-50%);border:5px solid transparent;border-top-color:#f5b544;border-bottom:0}
-  body.drag .selchip{transform:translateX(-50%) scale(1.1)}
-  .selchip.pop{animation:chipPop .5s var(--ease)}
-  @keyframes chipPop{0%{transform:translateX(-50%) scale(1)}40%{transform:translateX(-50%) scale(1.22)}100%{transform:translateX(-50%) scale(1)}}
-  .nowchip{font-size:10px;line-height:12px;color:#ff9e9e;top:18px;letter-spacing:1px}
-  .spark{position:absolute;bottom:6px;width:5px;height:5px;border-radius:50%;background:var(--gold-soft);
-    box-shadow:0 0 8px rgba(255,208,114,.9);pointer-events:none;opacity:0;z-index:7;
-    animation:sparkFly .8s ease-out forwards}
-  @keyframes sparkFly{0%{opacity:1;transform:translate(-50%,0) scale(1)}100%{opacity:0;transform:translate(calc(-50% + var(--dx)),var(--dy)) scale(.3)}}
-
-  /* rows */
-  .row{padding:5px 0}
-  .row.leaving{animation:rowOut .24s ease forwards}
-  @keyframes rowOut{to{opacity:0;transform:translateX(18px)}}
-  .row.arrive{animation:riseIn .5s var(--ease)}
-  .info-card{display:flex;align-items:center;gap:9px;width:100%;min-width:0}
-  .home{width:26px;height:26px;border-radius:8px;border:1px solid var(--line2);background:transparent;color:var(--faint);
-    cursor:pointer;display:grid;place-items:center;font-size:13px;flex:0 0 auto;transition:color .16s,border-color .16s,background .16s,transform .16s var(--ease)}
-  .home:hover{color:var(--gold);border-color:rgba(255,208,114,.5);transform:scale(1.08)}
-  .home:active{transform:scale(.94)}
-  .home.on{background:rgba(255,208,114,.16);border-color:rgba(255,208,114,.6);color:var(--gold)}
-  .home.pulse{animation:homePulse .55s var(--ease)}
-  @keyframes homePulse{0%{transform:scale(1)}40%{transform:scale(1.3)}100%{transform:scale(1)}}
-  .flag{font-size:21px;line-height:1;flex:0 0 auto}
-  .cityname{display:flex;flex-direction:column;min-width:0;flex:1 1 auto;overflow:hidden}
-  .cityname .nm{font-weight:700;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
-  .cityname .now{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums;letter-spacing:.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
-  .cityname .now b{color:var(--good);font-weight:600}
-  .rm{margin-left:auto;width:22px;height:22px;border-radius:7px;border:0;background:transparent;color:var(--faint);
-    cursor:pointer;font-size:15px;flex:0 0 auto;transition:color .16s,background .16s,transform .16s var(--ease)}
-  .rm:hover{color:#ff8f8f;background:rgba(255,80,80,.12);transform:scale(1.1)}
-  .rm:active{transform:scale(.9)}
-
-  /* strip */
-  .strip{position:relative;height:44px;border-radius:9px;overflow:hidden;display:flex;
-    box-shadow:inset 0 0 0 1px rgba(255,255,255,.05)}
-  .strip::after{content:"";position:absolute;inset:0;background:rgba(255,255,255,.045);opacity:0;
-    transition:opacity .22s;pointer-events:none;z-index:2}
-  .row:hover .strip::after{opacity:1}
-  .cell{flex:1 1 0;position:relative}
-  .cell + .cell{box-shadow:inset 1px 0 0 rgba(0,0,0,.18)}
-  .cell.best::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(255,208,114,.42),rgba(255,208,114,.12));
-    box-shadow:inset 0 2px 0 var(--gold)}
-  .cell.dim::after{content:"";position:absolute;inset:0;background:rgba(3,5,15,.30)}
-
-  .sweepband{ /* 「哇」時刻：金色光帶掃過 */
-    position:absolute;inset:0;pointer-events:none;z-index:4;
-    background:linear-gradient(105deg,transparent 32%,rgba(255,224,150,.38) 50%,transparent 68%);
-    transform:translateX(-100%);animation:sweep .9s ease-out forwards;
-  }
-  @keyframes sweep{to{transform:translateX(100%)}}
-
-  .sel{position:absolute;top:-2px;bottom:-2px;width:2px;background:linear-gradient(180deg,#ffe6a8,#f5b544);
-    box-shadow:0 0 10px rgba(247,181,68,.8);transform:translateX(-1px);z-index:4;pointer-events:none;
-    animation:selGlow 2.8s ease-in-out infinite}
-  @keyframes selGlow{0%,100%{opacity:1}50%{opacity:.66}}
-  .nowline{position:absolute;top:0;bottom:0;width:2px;background:repeating-linear-gradient(180deg,#ff8a8a 0 4px,transparent 4px 8px);
-    transform:translateX(-1px);z-index:3;pointer-events:none;opacity:.9}
-
-  .meet{flex:0 0 128px;padding-left:14px;text-align:left}
-  .meet .mt{font-size:15px;font-weight:800;font-variant-numeric:tabular-nums;display:flex;align-items:center;gap:6px}
-  .meet .mt .tm{display:inline-block}
-  .meet .mt .em{font-size:15px}
-  .meet .bd{font-size:11px;color:var(--muted);margin-top:1px}
-  .meet .bd .day{color:var(--gold)}
-  .meet.sleep .mt{color:#ff9c9c}
-  .meet.ok .mt{color:var(--good)}
-  .roll{animation:numroll .3s var(--ease)}
-  @keyframes numroll{from{opacity:0;transform:translateY(.55em)}to{opacity:1;transform:none}}
-
-  .grab{position:absolute;inset:0;cursor:ew-resize;z-index:5}
-
-  /* legend + facts */
-  .foot{display:flex;gap:18px;flex-wrap:wrap;justify-content:space-between;margin-top:18px;align-items:flex-start}
-  .legend{display:flex;gap:16px;flex-wrap:wrap;color:var(--muted);font-size:12px;align-items:center}
-  .legend .it{display:flex;align-items:center;gap:6px}
-  .sw{width:26px;height:12px;border-radius:4px;display:inline-block}
-  .fact{
-    background:linear-gradient(180deg,var(--panel),var(--bg2));border:1px solid var(--line);
-    border-radius:14px;padding:13px 16px;font-size:12.5px;color:var(--muted);max-width:560px;line-height:1.6
-  }
-  .fact b{color:var(--gold-soft)}
-  .fact .t{color:var(--ink);font-weight:700;font-size:13px;display:block;margin-bottom:4px}
-  .hint{color:var(--faint);font-size:11.5px;text-align:center;margin-top:14px;letter-spacing:.3px}
-  .empty{padding:44px;text-align:center;color:var(--faint)}
-
-  /* ---------- 進場編排（只在開頁時演出一次） ---------- */
-  @keyframes riseIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
-  body.intro .backhome{animation:riseIn .5s var(--ease) both}
-  body.intro header{animation:riseIn .55s var(--ease) .05s both}
-  body.intro .controls{animation:riseIn .55s var(--ease) .13s both}
-  body.intro .reco{animation:riseIn .55s var(--ease) .21s both}
-  body.intro .board{animation:riseIn .55s var(--ease) .28s both}
-  body.intro .row{animation:riseIn .48s var(--ease) both;animation-delay:calc(.34s + var(--d,0)*50ms)}
-  body.intro .foot{animation:riseIn .55s var(--ease) .48s both}
-  body.intro .hint{animation:riseIn .55s var(--ease) .58s both}
-
-  @media(max-width:640px){
-    body{padding:16px 12px 48px}
-    :root{--labelw:178px}
-    .meet{flex-basis:96px}
-    h1{font-size:21px}
-  }
-  @media(max-width:560px){
-    header{align-items:flex-start}
-    .controls{flex-direction:column;align-items:stretch}
-    .datectrl{justify-content:center;flex-wrap:wrap}
-    .addwrap,#cityInput,.dropdown{width:100%}
-    .reco{padding:12px 14px}
-    .reco .big{font-size:17px}
-    :root{--labelw:150px}
-    .meet{flex-basis:88px;padding-left:10px}
-    .meet .mt{font-size:13.5px}
-    .foot{flex-direction:column}
-  }
-
-  /* ---------- 動效降級 ---------- */
-  @media (prefers-reduced-motion: reduce){
-    *,*::before,*::after{
-      animation-duration:.01ms!important;animation-delay:0ms!important;
-      animation-iteration-count:1!important;transition-duration:.01ms!important;
-    }
-  }
+:root{ --pk-bg:#d3dbf6; --pk-ink:#171f3a; --pk-accent:#3445b3; --sun:#ffc94d; --night:#0f1636; --now:#b0122f; --pk-h1:clamp(72px,11vw,156px); --pk-wide:1160px; }
+.top{ display:flex; flex-wrap:wrap; justify-content:space-between; align-items:flex-end; gap:16px 40px; padding-top:64px; }
+.top h1{ margin:0; font-size:var(--pk-h1); line-height:1.1; letter-spacing:-.03em; }
+.top h1 span{ color:var(--pk-accent); }
+.reco{ background:var(--night); color:var(--pk-bg); border-radius:var(--pk-r); padding:18px 24px; flex:1 1 320px; max-width:520px; }
+.reco p{ margin:0 0 6px; font-size:15px; }
+.reco .big{ font:900 clamp(26px,3.4vw,40px)/1.35 var(--pk-head); }
+.reco .big b{ color:var(--sun); font-size:1.5em; display:inline-block; }
+.reco .pk-btn{ background:var(--sun); border-color:var(--sun); color:var(--night); }
+.bar{ display:flex; flex-wrap:wrap; align-items:center; gap:10px 14px; margin:18px 0 12px; }
+.date{ font-weight:700; font-variant-numeric:tabular-nums; min-width:10.5em; text-align:center; }
+.addwrap{ position:relative; flex:1 1 260px; }
+.addwrap input{ width:100%; }
+.dropdown{ display:none; position:absolute; inset:calc(100% + 4px) 0 auto; z-index:20; max-height:300px; overflow:auto; background:var(--pk-bg); border:2px solid var(--pk-ink); border-radius:12px; }
+.dropdown.open{ display:block; }
+.opt,.noopt{ display:flex; gap:10px; padding:8px 14px; cursor:pointer; font-size:15px; }
+.opt.active,.opt:hover{ background:var(--pk-ink); color:var(--pk-bg); }
+.opt .off{ margin-left:auto; font-variant-numeric:tabular-nums; }
+.board{ margin:0; padding:14px 16px; }
+.axis-row,.row{ display:grid; grid-template-columns:210px minmax(0,1fr) 112px; gap:0 12px; align-items:center; }
+.axis{ position:relative; height:46px; }
+.tick{ position:absolute; bottom:2px; translate:-50% 0; font-size:12px; font-variant-numeric:tabular-nums; }
+.tick:first-child{ translate:0 0; } .tick:nth-child(9){ translate:-100% 0; }
+.selchip,.nowchip{ position:absolute; top:0; translate:-50% 0; white-space:nowrap; font:700 13px/1 var(--pk-sans); padding:5px 8px; border-radius:99px; }
+.selchip{ background:var(--sun); color:var(--night); z-index:2; }
+.nowchip{ color:var(--now); }
+.row{ padding:7px 0; border-top:1px solid var(--pk-line); }
+.info{ display:flex; align-items:center; gap:6px; min-width:0; }
+.info button{ appearance:none; border:0; background:none; cursor:pointer; width:30px; height:30px; flex:none; border-radius:8px; padding:0; }
+.home{ filter:grayscale(1); opacity:.5; } .home.on{ filter:none; opacity:1; background:var(--sun) !important; }
+.cityname{ flex:1; min-width:0; line-height:1.35; }
+.nm{ display:block; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.nm small,.now{ font-size:13px; font-weight:400; color:var(--pk-dim); font-variant-numeric:tabular-nums; }
+.strip{ position:relative; display:flex; height:42px; border-radius:6px; overflow:hidden; }
+.cell{ flex:1; }
+.cell.best{ box-shadow:inset 0 -7px 0 var(--sun); }
+.sel,.nowline{ position:absolute; top:0; bottom:0; width:4px; translate:-2px 0; pointer-events:none; }
+.sel{ background:var(--sun); box-shadow:0 0 0 1px var(--night); }
+.nowline{ width:3px; background:repeating-linear-gradient(var(--now) 0 5px,#fff 5px 9px); }
+.grab{ position:absolute; inset:0; cursor:ew-resize; touch-action:none; }
+.grab:focus-visible{ outline-offset:-3px; }
+.meet{ text-align:right; line-height:1.4; }
+.tm{ font:900 19px/1.3 var(--pk-head); font-variant-numeric:tabular-nums; }
+.meet .bd{ font-size:13px; color:var(--pk-dim); }
+.meet.sleep .tm{ color:var(--now); }
+.pk-legend i{ width:22px; }
+.empty{ padding:24px; text-align:center; }
+@media (max-width:700px){
+  .axis-row{ grid-template-columns:1fr; } .axis-row > :not(.strip-area){ display:none; }
+  .row{ grid-template-columns:minmax(0,1fr) auto; }
+  .strip-area{ grid-column:1 / -1; grid-row:2; margin-top:4px; }
+  .meet{ grid-column:2; grid-row:1; }
+  .tick:nth-child(even){ display:none; }
+}
 </style>
 </head>
-<body class="intro">
-<canvas id="sky" aria-hidden="true"></canvas>
-<div class="wrap">
-  <a class="backhome" href="../../../index.html" aria-label="回到首頁"><span class="arr">←</span> 回首頁</a>
-  <header>
-    <div class="brand">
-      <div class="globe" aria-hidden="true"></div>
-      <div>
-        <h1>幾點見<span class="q">？</span></h1>
-        <div class="sub">跨時區會議時間規劃器 · 一眼找出大家都清醒的黃金時段</div>
-      </div>
+<body>
+
+<a class="pk-home" href="../../../index.html">← 回首頁</a>
+
+<main class="pk-wrap is-wide" data-look="split">
+  <header class="top">
+    <div>
+      <h1>幾點見<span>？</span></h1>
+      <p class="pk-lede">跨時區會議時間規劃器 · 一眼找出大家都清醒的黃金時段</p>
     </div>
-    <div class="headright">
-      <div class="seg" id="fmtSeg" role="group" aria-label="時間格式">
-        <button data-h="24" class="on" aria-pressed="true">24 時制</button>
-        <button data-h="12" aria-pressed="false">上午/下午</button>
-      </div>
-      <button class="btn" id="copyBtn" aria-label="複製會議摘要到剪貼簿">📋 複製會議摘要</button>
+    <div class="reco" id="reco" aria-live="polite">
+      <p>🌟 建議會議時段</p>
+      <div class="big" id="recoBig">—</div>
+      <p id="recoNote"></p>
+      <button type="button" class="pk-btn is-small" id="jumpBtn" aria-label="把時間軸跳到建議時段">跳到此時段</button>
     </div>
   </header>
 
-  <div class="controls">
-    <div class="datectrl">
-      <button class="btn rounder" id="prevDay" title="前一天" aria-label="前一天">‹</button>
-      <div class="datebox">
-        <span class="dow" id="dowLbl">週三</span>
-        <span class="dt" id="dtLbl">2026 / 07 / 08</span>
-      </div>
-      <button class="btn rounder" id="nextDay" title="後一天" aria-label="後一天">›</button>
-      <button class="btn ghost" id="todayBtn">今天</button>
+  <div class="bar">
+    <div class="pk-row">
+      <button type="button" class="pk-btn is-ghost is-small" id="prevDay" title="前一天" aria-label="前一天">‹</button>
+      <span class="date"><span id="dowLbl">週三</span> <span id="dtLbl">2026 / 07 / 08</span></span>
+      <button type="button" class="pk-btn is-ghost is-small" id="nextDay" title="後一天" aria-label="後一天">›</button>
+      <button type="button" class="pk-btn is-ghost is-small" id="todayBtn">今天</button>
     </div>
     <div class="addwrap">
-      <input id="cityInput" placeholder="＋ 加入城市（打「東京 / paris / 紐約」…）" autocomplete="off"
+      <input class="pk-field" id="cityInput" placeholder="＋ 加入城市（打「東京 / paris / 紐約」…）" autocomplete="off"
              role="combobox" aria-expanded="false" aria-controls="dropdown" aria-autocomplete="list" aria-label="搜尋並加入城市">
       <div class="dropdown" id="dropdown" role="listbox" aria-label="城市選項"></div>
     </div>
+    <div class="pk-seg" id="fmtSeg" role="group" aria-label="時間格式">
+      <button type="button" value="24" aria-pressed="true">24 時制</button>
+      <button type="button" value="12" aria-pressed="false">上午/下午</button>
+    </div>
+    <button type="button" class="pk-btn is-small" id="copyBtn" aria-label="複製會議摘要到剪貼簿">📋 複製會議摘要</button>
   </div>
 
-  <div class="reco" id="reco" aria-live="polite">
-    <div class="star" aria-hidden="true">🌟</div>
-    <div class="txt">
-      <div class="lead">建議會議時段</div>
-      <div class="big" id="recoBig">—</div>
-      <div class="note" id="recoNote"></div>
+  <div class="pk-panel board">
+    <div class="axis-row">
+      <div></div>
+      <div class="strip-area"><div class="axis" id="axis"></div></div>
+      <div></div>
     </div>
-    <button class="btn gold" id="jumpBtn" aria-label="把時間軸跳到建議時段">跳到此時段</button>
+    <div id="rows"></div>
   </div>
 
-  <div class="board">
-    <div class="board-inner">
-      <div class="axis-row">
-        <div class="info"></div>
-        <div class="strip-area"><div class="axis" id="axis"></div></div>
-        <!-- 與城市列的「會議時刻」欄等寬的留白，刻度才會對齊下方色帶 -->
-        <div class="meet" aria-hidden="true"></div>
-      </div>
-      <div id="rows"></div>
-    </div>
-  </div>
+  <p class="pk-legend">
+    <span><i style="background:#0d1234"></i>深夜</span>
+    <span><i style="background:linear-gradient(90deg,#5b4a7d,#c98f6e)"></i>清晨／黃昏</span>
+    <span><i style="background:#8fc7ee"></i>白天</span>
+    <span><i style="--c:var(--sun)"></i>黃金時段</span>
+    <span><i style="--c:var(--now)"></i>此刻</span>
+  </p>
+  <p class="pk-note">拖曳金色時間軸，或點一下任一色帶，即可挑選會議時刻（鍵盤：Tab 聚焦色帶後用 ← → 微調）· 點城市左側 🏠 設為你的基準時區</p>
 
-  <div class="foot">
-    <div class="legend">
-      <span class="it"><span class="sw" style="background:linear-gradient(90deg,#0c1130,#101740)"></span>深夜</span>
-      <span class="it"><span class="sw" style="background:linear-gradient(90deg,#5b4a7d,#c98f6e)"></span>清晨／黃昏</span>
-      <span class="it"><span class="sw" style="background:linear-gradient(90deg,#9cc3e6,#86c9f2)"></span>白天</span>
-      <span class="it"><span class="sw" style="background:linear-gradient(90deg,#ffe6a8,#f5b544)"></span>黃金時段</span>
-      <span class="it"><span class="sw" style="background:repeating-linear-gradient(90deg,#ff8a8a 0 4px,transparent 4px 8px)"></span>此刻</span>
-    </div>
-    <div class="fact">
-      <span class="t">🕰️ 冷知識：世界不只 24 個時區</span>
-      課本說地球分 24 個時區，但實際使用的 UTC 偏移多達 <b>38 種</b>（從 UTC−12:00 到 UTC+14:00）。原因是不少地方採用「半小時」甚至「45 分鐘」的偏移：印度是 <b>UTC+5:30</b>、尼泊爾刻意選 <b>UTC+5:45</b> 以貼近加德滿都經度並與印度區隔、紐西蘭查坦群島更是罕見的 <b>UTC+12:45</b>。試著把「加德滿都」或「查坦群島」加進來，看看那條 45 分鐘的錯位。
-    </div>
-  </div>
-  <div class="hint">拖曳金色時間軸，或點一下任一色帶，即可挑選會議時刻（鍵盤：Tab 聚焦色帶後用 ← → 微調）· 點城市左側 🏠 設為你的基準時區</div>
-  <span class="sr" id="live" role="status" aria-live="polite"></span>
-</div>
+  <section class="pk-beat">
+    <h2 class="rv">🕰️ 冷知識：世界不只 24 個時區</h2>
+    <p class="rv">課本說地球分 24 個時區，但實際使用的 UTC 偏移多達 <b>38 種</b>（從 UTC−12:00 到 UTC+14:00）。原因是不少地方採用「半小時」甚至「45 分鐘」的偏移：印度是 <b>UTC+5:30</b>、尼泊爾刻意選 <b>UTC+5:45</b> 以貼近加德滿都經度並與印度區隔、紐西蘭查坦群島更是罕見的 <b>UTC+12:45</b>。試著把「加德滿都」或「查坦群島」加進來，看看那條 45 分鐘的錯位。</p>
+  </section>
+</main>
+
+<footer class="pk-foot">由「幾點見？」規劃 · 時區運算採用瀏覽器內建的 Intl API，夏令時間自動處理。</footer>
 
 <script>
 /* ============================================================
@@ -436,10 +187,6 @@ const HOURBG = [
   '#a9b8d6','#c99a6e','#a56e77','#5b4a7d',   // 16-19 午後→黃昏
   '#31356f','#182352','#101740','#0c1130'    // 20-23 入夜→深夜
 ];
-
-/* ---------- 動效偏好（prefers-reduced-motion，動態監聽） ---------- */
-const motionMQ = matchMedia('(prefers-reduced-motion: reduce)');
-let reduceMotion = motionMQ.matches;
 
 /* ---------- 狀態 ---------- */
 const LS_KEY = 'whattime.meet.v1';
@@ -558,10 +305,9 @@ function bestHoursSet(deltas){
 }
 
 /* ---------- 渲染 ---------- */
-const $ = s=>document.querySelector(s);
-const rowsEl=$('#rows'), axisEl=$('#axis');
+const $ = PK.$;
+const rowsEl=$('rows'), axisEl=$('axis');
 let deltas=[];
-let justAdded=null, justAnchored=null;
 
 function render(){
   cancelSelAnim();
@@ -570,8 +316,8 @@ function render(){
   const bestH = bestHoursSet(deltas);
 
   // 日期標籤
-  $('#dtLbl').textContent = `${dateY} / ${pad(dateM)} / ${pad(dateD)}`;
-  $('#dowLbl').textContent = weekdayOf(0);
+  $('dtLbl').textContent = `${dateY} / ${pad(dateM)} / ${pad(dateD)}`;
+  $('dowLbl').textContent = weekdayOf(0);
 
   // 軸
   let ax='';
@@ -587,7 +333,7 @@ function render(){
     rowsEl.innerHTML=`<div class="empty">尚未加入任何城市 — 在上方搜尋框加一個吧 🌍</div>`;
     updateReco(null); return;
   }
-  let html=''; let ri=0;
+  let html='';
   for(const d of deltas){
     const {c,off,delta}=d;
     const isAnchor = c.id===state.anchorId;
@@ -596,21 +342,20 @@ function render(){
       // 每格顯示「該城市當地時刻」的天空色，偏移後即可看出日夜錯位
       const localMin=((h*60+delta)%1440+1440)%1440;
       const bg=HOURBG[Math.floor(localMin/60)];
-      const dim = comfort(localMin)===0 ? ' dim':'';
       const best = bestH.has(h) ? ' best':'';
-      cells+=`<div class="cell${best}${dim}" style="background:${bg}"></div>`;
+      cells+=`<div class="cell${best}" style="background:${bg}"></div>`;
     }
     html+=`
-    <div class="row" data-id="${c.id}" data-delta="${delta}" style="--d:${ri}">
-      <div class="info"><div class="info-card">
+    <div class="row" data-id="${c.id}" data-delta="${delta}">
+      <div class="info">
         <button class="home ${isAnchor?'on':''}" title="設為基準時區" aria-label="把${c.zh}設為基準時區" aria-pressed="${isAnchor}" data-home="${c.id}">🏠</button>
-        <span class="flag" aria-hidden="true">${c.flag}</span>
+        <span aria-hidden="true">${c.flag}</span>
         <span class="cityname">
-          <span class="nm">${c.zh} <span style="color:var(--faint);font-weight:400;font-size:11px">${offsetLabel(off)}</span></span>
-          <span class="now">此刻 <b class="liveclock" data-tz="${c.tz}">--:--</b></span>
+          <span class="nm">${c.zh}</span>
+          <span class="now">${offsetLabel(off)}<br>此刻 <b class="liveclock" data-tz="${c.tz}">--:--</b></span>
         </span>
         <button class="rm" title="移除" aria-label="移除${c.zh}" data-rm="${c.id}">✕</button>
-      </div></div>
+      </div>
       <div class="strip-area">
         <div class="strip">
           ${cells}
@@ -621,25 +366,12 @@ function render(){
         </div>
       </div>
       <div class="meet" data-meet>
-        <div class="mt"><span class="tm">--:--</span><span class="em" aria-hidden="true"></span></div>
+        <div><span class="tm">--:--</span> <span class="em" aria-hidden="true"></span></div>
         <div class="bd"></div>
       </div>
     </div>`;
-    ri++;
   }
   rowsEl.innerHTML=html;
-
-  // 剛加入的城市：入場動畫；剛換基準：🏠 脈衝
-  if(justAdded){
-    const el=rowsEl.querySelector(`.row[data-id="${justAdded}"]`);
-    if(el && !reduceMotion){ el.classList.add('arrive'); setTimeout(()=>el.classList.remove('arrive'),620); }
-    justAdded=null;
-  }
-  if(justAnchored){
-    const hb=rowsEl.querySelector(`.home[data-home="${justAnchored}"]`);
-    if(hb && !reduceMotion){ hb.classList.add('pulse'); setTimeout(()=>hb.classList.remove('pulse'),620); }
-    justAnchored=null;
-  }
 
   paintNow(anchorTodays);
   paintSelection();
@@ -653,14 +385,14 @@ function paintNow(anchorTodays){
   const nowMin = nowLocalMinutes(byId[state.anchorId].tz);
   const pct = nowMin/1440*100;
   document.querySelectorAll('[data-now]').forEach(el=>el.style.left=pct+'%');
-  const nc=$('#nowchip'); if(nc) nc.style.left=pct+'%';
+  const nc=$('nowchip'); if(nc) nc.style.left=pct+'%';
 }
 
 // 依 state.sel 更新金線、城市會議時刻
 function paintSelection(){
   const t=state.sel, pct=t/1440*100;
   document.querySelectorAll('[data-sel]').forEach(el=>el.style.left=pct+'%');
-  const chip=$('#selchip'); if(chip){ chip.textContent=fmtHM(t); chip.style.left=pct+'%'; }
+  const chip=$('selchip'); if(chip){ chip.textContent=fmtHM(t); chip.style.left=pct+'%'; }
 
   document.querySelectorAll('.row').forEach(row=>{
     const delta=+row.dataset.delta;
@@ -672,18 +404,13 @@ function paintSelection(){
     const txt=fmtHM(loc);
     if(tmEl.textContent!==txt){
       tmEl.textContent=txt;
-      // 數字滾動：拖曳/掃動中不重播，點按與鍵盤調整時演出
-      if(!dragging && !animatingSel && !reduceMotion){
-        tmEl.classList.remove('roll'); void tmEl.offsetWidth; tmEl.classList.add('roll');
-      }
     }
     meet.querySelector('.em').textContent=emojiFor(loc);
     const cf=comfort(loc);
     meet.classList.toggle('sleep', cf===0);
-    meet.classList.toggle('ok', cf===3);
     const dayTxt = shift===0 ? weekdayOf(0)
-                  : shift<0 ? `<span class="day">前一天</span> ${weekdayOf(shift)}`
-                            : `<span class="day">隔天</span> ${weekdayOf(shift)}`;
+                  : shift<0 ? `前一天 ${weekdayOf(shift)}`
+                            : `隔天 ${weekdayOf(shift)}`;
     meet.querySelector('.bd').innerHTML=dayTxt;
     const g=row.querySelector('[data-grab]');
     if(g){
@@ -695,14 +422,14 @@ function paintSelection(){
 
 // 建議橫幅
 function updateReco(best){
-  if(!best){ $('#recoBig').textContent='—'; $('#recoNote').textContent=''; return; }
+  if(!best){ $('recoBig').textContent='—'; $('recoNote').textContent=''; return; }
   const a=byId[state.anchorId];
-  $('#recoBig').innerHTML=`${a.flag} ${a.zh} <b class="roll">${fmtHM(best.t)}</b> · ${weekdayOf(0)}`;
+  $('recoBig').innerHTML=`${a.flag} ${a.zh} <b>${fmtHM(best.t)}</b> · ${weekdayOf(0)}`;
   let note;
   if(best.mn>=2) note='🎉 所有人都在舒適的清醒時段，放心送出邀請！';
   else if(best.mn>=1) note='👍 大致 OK，個別城市偏早或偏晚一些。';
   else note='😅 各時區橫跨太廣，找不到人人清醒的時段 — 這已是「最不擾人」的折衷方案。';
-  $('#recoNote').textContent=note;
+  $('recoNote').textContent=note;
   jumpTarget=best.t;
 }
 let jumpTarget=null;
@@ -728,13 +455,12 @@ rowsEl.addEventListener('pointerdown',e=>{
   const grab=e.target.closest('[data-grab]'); if(!grab) return;
   cancelSelAnim();
   dragging=true; dragRect=grab.getBoundingClientRect();
-  document.body.classList.add('drag');
   grab.setPointerCapture(e.pointerId);
   setSelFromClientX(e.clientX);
 });
 rowsEl.addEventListener('pointermove',e=>{ if(dragging) setSelFromClientX(e.clientX); });
-rowsEl.addEventListener('pointerup',()=>{ dragging=false; document.body.classList.remove('drag'); saveState(); });
-rowsEl.addEventListener('pointercancel',()=>{ dragging=false; document.body.classList.remove('drag'); });
+rowsEl.addEventListener('pointerup',()=>{ dragging=false; saveState(); });
+rowsEl.addEventListener('pointercancel',()=>{ dragging=false; });
 
 // 鍵盤選時（色帶聚焦後 ← → 以 30 分鐘微調，Home/End 到頭尾）
 rowsEl.addEventListener('keydown',e=>{
@@ -762,105 +488,50 @@ rowsEl.addEventListener('click',e=>{
       const oldOff=offsetMinutes(byId[state.anchorId].tz,ref);
       const newOff=offsetMinutes(byId[id].tz,ref);
       state.sel=(((state.sel+(newOff-oldOff))%1440)+1440)%1440;
-      state.anchorId=id; justAnchored=id; saveState(); render();
+      state.anchorId=id; saveState(); render();
     }
   } else if(r){
     const id=r.dataset.rm;
-    const rowEl=r.closest('.row');
-    const doRemove=()=>{
-      state.cityIds=state.cityIds.filter(x=>x!==id);
-      if(state.anchorId===id && state.cityIds.length) state.anchorId=state.cityIds[0];
-      saveState(); render();
-    };
-    if(reduceMotion || !rowEl){ doRemove(); }
-    else if(!rowEl.classList.contains('leaving')){
-      rowEl.classList.add('leaving');
-      setTimeout(doRemove, 230);
-    }
+    state.cityIds=state.cityIds.filter(x=>x!==id);
+    if(state.anchorId===id && state.cityIds.length) state.anchorId=state.cityIds[0];
+    saveState(); render();
   }
 });
 
 /* ---------- 日期控制 ---------- */
-$('#prevDay').onclick=()=>{ shiftDate(-1); render(); };
-$('#nextDay').onclick=()=>{ shiftDate(1); render(); };
-$('#todayBtn').onclick=()=>{ initDate(); render(); };
+$('prevDay').onclick=()=>{ shiftDate(-1); render(); };
+$('nextDay').onclick=()=>{ shiftDate(1); render(); };
+$('todayBtn').onclick=()=>{ initDate(); render(); };
 
 /* ---------- 12/24 時制 ---------- */
-$('#fmtSeg').addEventListener('click',e=>{
-  const b=e.target.closest('button'); if(!b) return;
-  state.h12=(b.dataset.h==='12');
-  document.querySelectorAll('#fmtSeg button').forEach(x=>{
-    const on=(x===b);
-    x.classList.toggle('on',on); x.setAttribute('aria-pressed',on);
-  });
-  saveState(); paintSelection();
-});
+const fmtSeg=PK.seg('fmtSeg',v=>{ state.h12=(v==='12'); saveState(); paintSelection(); });
 
-/* ---------- 跳到建議時段：金線滑行 + 光帶掃過（哇時刻） ---------- */
-let selAnim=null, selAnimTo=null, animatingSel=false;
+/* ---------- 跳到建議時段：金線滑行 ---------- */
+let selStep=null;
 function cancelSelAnim(){
-  if(selAnim){ cancelAnimationFrame(selAnim); selAnim=null; }
-  if(animatingSel){
-    animatingSel=false;
-    state.sel=Math.max(0,Math.min(1410,Math.round(state.sel/30)*30));
-  }
-  selAnimTo=null;
+  if(!selStep) return;
+  PK.untick(selStep); selStep=null;
+  state.sel=Math.max(0,Math.min(1410,Math.round(state.sel/30)*30));
 }
-function sweepStrips(){
-  document.querySelectorAll('.strip').forEach((s,i)=>{
-    const band=document.createElement('div');
-    band.className='sweepband';
-    band.style.animationDelay=(i*55)+'ms';
-    band.addEventListener('animationend',()=>band.remove());
-    s.appendChild(band);
-  });
-}
-function sparkleAt(pct){
-  const axis=$('#axis'); if(!axis) return;
-  pct=Math.max(3,Math.min(97,pct));
-  for(let i=0;i<10;i++){
-    const s=document.createElement('span');
-    s.className='spark';
-    s.style.left=pct+'%';
-    s.style.setProperty('--dx',(Math.random()*44-22).toFixed(1)+'px');
-    s.style.setProperty('--dy',(Math.random()*24-4).toFixed(1)+'px');
-    s.style.animationDelay=(Math.random()*120|0)+'ms';
-    axis.appendChild(s);
-    setTimeout(()=>s.remove(),1000);
-  }
-}
-function celebrate(){
-  if(reduceMotion) return;
-  sweepStrips();
-  sparkleAt(state.sel/1440*100);
-  const chip=$('#selchip');
-  if(chip){ chip.classList.remove('pop'); void chip.offsetWidth; chip.classList.add('pop'); }
-}
-$('#jumpBtn').onclick=()=>{
+$('jumpBtn').onclick=()=>{
   if(jumpTarget==null) return;
   const to=jumpTarget;
-  if(reduceMotion){ state.sel=to; paintSelection(); saveState(); return; }
   cancelSelAnim();
   const from=state.sel;
-  if(from===to){ celebrate(); return; }
-  const t0=performance.now();
-  const dur=Math.min(900, 380+Math.abs(to-from)*0.45);
-  const ease=x=>1-Math.pow(1-x,3);
-  animatingSel=true; selAnimTo=to;
-  const step=now=>{
-    const p=Math.min(1,(now-t0)/dur);
-    state.sel=Math.round(from+(to-from)*ease(p));
-    if(p<1){ paintSelection(); selAnim=requestAnimationFrame(step); }
-    else{
-      selAnim=null; animatingSel=false; selAnimTo=null;
-      state.sel=to; paintSelection(); saveState(); celebrate();
-    }
+  if(PK.reduced()||from===to){ state.sel=to; paintSelection(); saveState(); return; }
+  const dur=Math.min(900, 380+Math.abs(to-from)*0.45)/1000;
+  let el=0;
+  selStep=dt=>{
+    el+=dt; const p=Math.min(1,el/dur);
+    state.sel=p<1?Math.round(from+(to-from)*PK.ease(p)):to;
+    paintSelection();
+    if(p>=1){ PK.untick(selStep); selStep=null; saveState(); }
   };
-  selAnim=requestAnimationFrame(step);
+  PK.tick(selStep);
 };
 
 /* ---------- 加入城市（搜尋下拉） ---------- */
-const input=$('#cityInput'), dd=$('#dropdown');
+const input=$('cityInput'), dd=$('dropdown');
 let ddIndex=-1, ddList=[];
 function openDropdown(q=''){
   q=q.trim().toLowerCase();
@@ -873,7 +544,7 @@ function openDropdown(q=''){
   dd.innerHTML=ddList.slice(0,40).map((c,i)=>{
     const off=offsetLabel(offsetMinutes(c.tz,ref));
     return `<div class="opt${i===ddIndex?' active':''}" id="opt-${c.id}" role="option" aria-selected="${i===ddIndex}" data-add="${c.id}">
-      <span class="fl" aria-hidden="true">${c.flag}</span><span class="nm">${c.zh}</span>
+      <span aria-hidden="true">${c.flag}</span><span class="nm">${c.zh}</span>
       <span class="off">${off}</span><span class="cc">${c.cc}</span></div>`;
   }).join('');
   dd.classList.add('open');
@@ -883,7 +554,7 @@ function openDropdown(q=''){
 }
 function addCity(id){
   if(!id||state.cityIds.includes(id)||state.cityIds.length>=8) return;
-  state.cityIds.push(id); justAdded=id; saveState();
+  state.cityIds.push(id); saveState();
   input.value=''; ddIndex=-1; closeDropdown(); render();
 }
 function closeDropdown(){ dd.classList.remove('open'); input.setAttribute('aria-expanded','false'); input.removeAttribute('aria-activedescendant'); }
@@ -900,7 +571,7 @@ dd.addEventListener('mousedown',e=>{ const o=e.target.closest('[data-add]'); if(
 document.addEventListener('click',e=>{ if(!e.target.closest('.addwrap')) closeDropdown(); });
 
 /* ---------- 複製會議摘要 ---------- */
-$('#copyBtn').onclick=async()=>{
+PK.copy($('copyBtn'), ()=>{
   const t=state.sel;
   let lines=[`📅 會議時間 · ${dateY}/${pad(dateM)}/${pad(dateD)}`];
   for(const d of deltas){
@@ -910,132 +581,23 @@ $('#copyBtn').onclick=async()=>{
     lines.push(`${d.c.flag} ${d.c.zh}　${fmtHM(loc)} ${weekdayOf(shift)}${day} ${emojiFor(loc)}${anchor}`);
   }
   lines.push('— 由「幾點見？」規劃');
-  const text=lines.join('\n');
-  try{ await navigator.clipboard.writeText(text); flash('✅ 已複製到剪貼簿'); }
-  catch(_){ // 後備：選取提示
-    const ta=document.createElement('textarea'); ta.value=text; document.body.appendChild(ta); ta.select();
-    try{ document.execCommand('copy'); flash('✅ 已複製到剪貼簿'); }catch(e){ flash('複製失敗，請手動選取'); }
-    ta.remove();
-  }
-};
-let flashTimer=null;
-function flash(msg){
-  const b=$('#copyBtn'); const old=b.textContent; b.textContent=msg;
-  const live=$('#live'); if(live) live.textContent=msg;
-  clearTimeout(flashTimer); flashTimer=setTimeout(()=>b.textContent=old,1600);
-}
+  return lines.join('\n');
+}, '✅ 已複製到剪貼簿');
 
 /* ---------- 儲存 / 載入 ---------- */
-function saveState(){ try{ localStorage.setItem(LS_KEY, JSON.stringify(state)); }catch(_){} }
+function saveState(){ PK.store('').set(LS_KEY, state); }
 function loadState(){
-  try{
-    const raw=localStorage.getItem(LS_KEY); if(!raw) return;
-    const s=JSON.parse(raw);
-    if(Array.isArray(s.cityIds)) state.cityIds=s.cityIds.filter(id=>byId[id]).slice(0,8);
-    if(byId[s.anchorId]) state.anchorId=s.anchorId;
-    if(state.cityIds.length && !state.cityIds.includes(state.anchorId)) state.anchorId=state.cityIds[0];
-    if(typeof s.sel==='number') state.sel=Math.max(0,Math.min(1410,Math.round(s.sel/30)*30));
-    if(typeof s.h12==='boolean') state.h12=s.h12;
-  }catch(_){}
+  const s=PK.store('').get(LS_KEY, null); if(!s) return;
+  if(Array.isArray(s.cityIds)) state.cityIds=s.cityIds.filter(id=>byId[id]).slice(0,8);
+  if(byId[s.anchorId]) state.anchorId=s.anchorId;
+  if(state.cityIds.length && !state.cityIds.includes(state.anchorId)) state.anchorId=state.cityIds[0];
+  if(typeof s.sel==='number') state.sel=Math.max(0,Math.min(1410,Math.round(s.sel/30)*30));
+  if(typeof s.h12==='boolean') state.h12=s.h12;
 }
-
-/* ---------- 星空背景（canvas，分頁隱藏時暫停、reduced-motion 靜態） ---------- */
-const sky=document.getElementById('sky');
-const skx=sky.getContext('2d');
-let stars=[], skyW=0, skyH=0, skyRAF=null, lastFrame=0;
-let shoot=null, nextShoot=performance.now()+8000+Math.random()*8000;
-function makeStars(){
-  const n=Math.min(160, Math.round(skyW*skyH/16000));
-  stars=Array.from({length:n},()=>({
-    x:Math.random()*skyW, y:Math.random()*skyH,
-    r:Math.random()*1.25+.35, p:Math.random()*Math.PI*2, s:Math.random()*1.1+.4
-  }));
-}
-function skySize(){
-  const dpr=Math.min(2, window.devicePixelRatio||1);
-  const w=window.innerWidth, h=window.innerHeight;
-  const pw=Math.round(w*dpr), ph=Math.round(h*dpr);
-  if(sky.width===pw && sky.height===ph && skyW===w && skyH===h) return; // 尺寸沒變就不重設、不重生星空
-  skyW=w; skyH=h;
-  sky.width=pw; sky.height=ph;
-  skx.setTransform(dpr,0,0,dpr,0,0);
-  makeStars();
-  if(reduceMotion) drawSky(performance.now());
-}
-function drawSky(t){
-  skx.clearRect(0,0,skyW,skyH);
-  skx.fillStyle='#cdd8ff';
-  for(const st of stars){
-    const a = reduceMotion ? .42 : .26+.44*(.5+.5*Math.sin(t/1000*st.s+st.p));
-    skx.globalAlpha=a;
-    skx.beginPath(); skx.arc(st.x,st.y,st.r,0,6.2832); skx.fill();
-  }
-  skx.globalAlpha=1;
-  if(!reduceMotion){
-    if(!shoot && t>nextShoot){
-      shoot={x:skyW*(0.25+Math.random()*0.6), y:skyH*0.05+Math.random()*skyH*0.25,
-             vx:-(4.2+Math.random()*3), vy:1.6+Math.random()*1.4, life:1};
-    }
-    if(shoot){
-      shoot.x+=shoot.vx; shoot.y+=shoot.vy; shoot.life-=0.02;
-      if(shoot.life<=0 || shoot.x<-60 || shoot.y>skyH+40){
-        shoot=null; nextShoot=t+9000+Math.random()*14000;
-      }else{
-        skx.globalAlpha=Math.max(0,shoot.life)*.8;
-        skx.strokeStyle='#ffe6a8'; skx.lineWidth=1.4;
-        skx.beginPath();
-        skx.moveTo(shoot.x,shoot.y);
-        skx.lineTo(shoot.x-shoot.vx*9, shoot.y-shoot.vy*9);
-        skx.stroke();
-        skx.globalAlpha=1;
-      }
-    }
-  }
-}
-function skyLoop(t){
-  if(document.hidden || reduceMotion){ skyRAF=null; return; }
-  if(t-lastFrame>=33){ lastFrame=t; drawSky(t); }   // 約 30fps，夠柔也省電
-  skyRAF=requestAnimationFrame(skyLoop);
-}
-function startSky(){
-  if(skyRAF==null && !document.hidden && !reduceMotion) skyRAF=requestAnimationFrame(skyLoop);
-}
-document.addEventListener('visibilitychange',()=>{
-  if(document.hidden){ if(skyRAF){ cancelAnimationFrame(skyRAF); skyRAF=null; } }
-  else startSky();
-});
-let skyRszTimer=null;
-window.addEventListener('resize',()=>{ clearTimeout(skyRszTimer); skyRszTimer=setTimeout(skySize,120); });
-
-/* 動態監聽 reduced-motion 切換 */
-function onMotionChange(){
-  reduceMotion=motionMQ.matches;
-  if(reduceMotion){
-    if(skyRAF){ cancelAnimationFrame(skyRAF); skyRAF=null; }
-    if(selAnim){
-      const to=selAnimTo;
-      cancelSelAnim();
-      if(to!=null){ state.sel=to; paintSelection(); saveState(); }
-    }
-    drawSky(performance.now());
-  }else{
-    startSky();
-  }
-}
-if(motionMQ.addEventListener) motionMQ.addEventListener('change',onMotionChange);
-else if(motionMQ.addListener) motionMQ.addListener(onMotionChange);
 
 /* ---------- 啟動 ---------- */
-document.querySelectorAll('#fmtSeg button').forEach(x=>{
-  const on=(x.dataset.h==='12')===state.h12;
-  x.classList.toggle('on',on); x.setAttribute('aria-pressed',on);
-});
+fmtSeg.set(state.h12?'12':'24',true);
 render();
-skySize(); startSky();
-// 進場編排結束後移除 intro（動畫總長 ≤1.2s）
-setTimeout(()=>document.body.classList.remove('intro'),1400);
-// 開幕儀式：金色光帶依序掃過每條日夜色帶
-if(!reduceMotion) setTimeout(()=>{ if(!document.hidden) sweepStrips(); },950);
 </script>
 </body>
 </html>

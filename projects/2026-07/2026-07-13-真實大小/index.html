@@ -1,141 +1,1119 @@
 <!DOCTYPE html>
-<html lang="zh-Hant">
+<html lang="zh-Hant-TW">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>真實大小 · 地圖說的謊，親手拆穿</title>
 <meta name="description" content="把國家從地圖上拿起來，拖到赤道——看麥卡托投影如何把格陵蘭吹成非洲那麼大。互動式地圖投影失真實驗室。">
-<link rel="stylesheet" href="style.css">
+<script src="../../../assets/kit/kit.js" data-use="seg stage bars"></script>
+<style>
+:root{ --pk-bg:#bcd9e6; --pk-ink:#0e2738; --pk-accent:#0b5f4a; --lie:#ff8f86; --warn:#f5a35a; --honest:#5fd3c4; --sun:#ffd86b;
+  --pk-h1:clamp(58px,7.4vw,108px); --pk-wide:1240px; }
+.lab{ display:grid; grid-template-columns:minmax(0,1fr); grid-template-areas:"head" "map" "shelf" "side"; gap:18px; padding-top:64px; }
+.head{ grid-area:head; } .mapcol{ grid-area:map; } .shelf{ grid-area:shelf; } .side{ grid-area:side; }
+.head h1{ margin:0; font-size:var(--pk-h1); line-height:1.02; letter-spacing:-.02em; }
+.head .pk-lede{ margin:10px 0 0; }
+.stage{ position:relative; border-radius:var(--pk-r); overflow:hidden; background:var(--pk-ink); color:var(--pk-bg); }
+#map{ display:block; width:100%; aspect-ratio:1.065; touch-action:none; cursor:grab; }
+#map.dragging{ cursor:grabbing; }
+.hint,.note{ position:absolute; left:50%; translate:-50% 0; width:max-content; max-width:calc(100% - 20px); padding:8px 14px; border-radius:12px;
+  background:var(--pk-bg); color:var(--pk-ink); font-size:14px; line-height:1.5; text-align:center; pointer-events:none; transition:opacity .4s; }
+.hint{ bottom:14px; } .note{ top:14px; opacity:0; }
+.hint.gone{ opacity:0; } .note.show{ opacity:1; }
+.ro{ border-top:3px solid var(--pk-ink); margin-top:22px; padding-top:12px; }
+.ro-name{ margin:0; font:700 22px/1.4 var(--pk-head); }
+.ratio-num{ display:block; font:700 clamp(64px,7vw,92px)/1.1 var(--pk-head); font-variant-numeric:tabular-nums; }
+.is-lie{ color:color-mix(in oklab, var(--lie) 55%, var(--pk-ink)); } .is-warn{ color:color-mix(in oklab, var(--warn) 50%, var(--pk-ink)); } .is-true{ color:var(--pk-accent); }
+.ratio-num.pulse{ animation:pop .55s cubic-bezier(.2,1.4,.4,1); transform-origin:0 50%; }
+@keyframes pop{ 38%{ scale:1.13; } }
+#bars{ font-size:14px; margin:8px 0; }
+.truth{ min-height:5.4em; margin:0 0 12px; font-size:15px; }
+.side .pk-row{ gap:8px; margin-top:10px; }
+.slot-dot{ display:inline-grid; place-items:center; width:20px; height:20px; flex:none; border-radius:50%; background:var(--pk-ink); color:var(--pk-bg); font:700 13px/1 var(--pk-sans); }
+.slot-dot[hidden]{ display:none; }
+.tray h2,.shelf h2{ display:flex; align-items:baseline; gap:10px; font-size:18px; margin:22px 0 8px; }
+.shelf h2{ margin-top:0; }
+.tray h2 span,.shelf h2 span{ font:400 14px var(--pk-sans); }
+.tray h2 button{ margin-left:auto; }
+.tray ul{ list-style:none; margin:0; padding:0; }
+.tray li{ display:flex; border-top:1px solid var(--pk-line); }
+.tray li.is-focus{ background:var(--pk-panel); }
+.tray li button{ appearance:none; border:0; background:none; cursor:pointer; padding:9px 8px; }
+.tray-pick{ flex:1; display:flex; align-items:center; gap:8px; text-align:left; font-weight:600; }
+.tray-ratio{ margin-left:auto; font-variant-numeric:tabular-nums; }
+.tray.is-full{ animation:shake .42s; }
+@keyframes shake{ 20%,80%{ translate:2px; } 30%,50%,70%{ translate:-5px; } 40%,60%{ translate:5px; } }
+.chips{ display:flex; flex-wrap:wrap; gap:6px; }
+.chips button{ appearance:none; cursor:pointer; border:1.5px solid var(--pk-line); border-radius:99px; background:none; padding:5px 11px; font-size:14px; line-height:1.5; }
+.chips button:hover{ border-color:var(--pk-ink); }
+.chips button.found::after{ content:" ✓"; color:var(--pk-accent); }
+.chips button.is-on{ background:var(--pk-ink); border-color:var(--pk-ink); color:var(--pk-bg); }
+.chips button.is-on::after{ content:" ✕"; color:inherit; }
+@media (min-width:900px){
+  .lab{ grid-template-columns:minmax(300px,1fr) minmax(0,1.7fr); grid-template-areas:"head map" "side map" "side shelf"; grid-template-rows:auto auto 1fr; column-gap:clamp(28px,4vw,56px); align-items:start; }
+}
+</style>
 </head>
 <body>
 
-<a class="home-link" href="../../../index.html">← 回首頁</a>
+<a class="pk-home" href="../../../index.html">← 回首頁</a>
 
-<header class="hd">
-  <p class="kicker" data-anim="1">學習新知 · 地圖投影</p>
-  <h1 data-anim="2">真實大小</h1>
-  <p class="sub" data-anim="3">你從小看的世界地圖，把離赤道越遠的地方吹得越大。<br>
-  把國家從它的位置<strong>拿起來</strong>、拖到赤道——看它縮成原形。</p>
-</header>
+<main class="lab pk-wrap is-wide" data-look="split">
+  <header class="head">
+    <p class="pk-kicker">學習新知 · 地圖投影</p>
+    <h1>真實大小</h1>
+    <p class="pk-lede">你從小看的世界地圖，把離赤道越遠的地方吹得越大。把國家從它的位置<strong>拿起來</strong>、拖到赤道——看它縮成原形。</p>
+  </header>
 
-<main class="wrap">
-
-  <section class="stage-col" data-anim="4">
+  <section class="mapcol">
     <div class="stage" id="stage">
       <canvas id="map" tabindex="0" role="application"
         aria-label="世界地圖。從右側清單選國家放到地圖上（最多 4 個可同時比較），用滑鼠拖曳或方向鍵移動焦點國家，Delete 鍵把它移除，觀察面積放大倍率的變化。"></canvas>
       <div class="hint" id="hint">👉 從右邊挑國家（最多 4 個），把它們拖到赤道比大小</div>
-      <div class="toast" id="toast" role="status" aria-live="polite"></div>
+      <div class="note" id="toast" role="status" aria-live="polite"></div>
     </div>
-    <p class="stage-note">灰色虛線＝它原本的位置。地圖上的搬運是<strong>球面上的剛體移動</strong>：形狀與真實面積都沒變，變的只有「投影怎麼畫它」。</p>
+    <p class="pk-note">灰色虛線＝它原本的位置。地圖上的搬運是<strong>球面上的剛體移動</strong>：形狀與真實面積都沒變，變的只有「投影怎麼畫它」。</p>
   </section>
 
+  <div class="shelf">
+    <h2>把國家搬下來 <span id="prog">已揭穿 0 / 26</span></h2>
+    <span class="pk-meter"><i id="progFill"></i></span>
+    <p class="pk-note">點一下放上地圖、再點一下拿掉。把一個國家帶到赤道，就算「揭穿」一次。</p>
+    <div class="chips" id="chips"></div>
+  </div>
+
   <aside class="side">
-
-    <div class="card readout" data-anim="5" aria-live="polite">
-      <div class="ro-head">
-        <span class="ro-emoji" id="roEmoji">🗺️</span>
-        <div>
-          <div class="ro-name">
-            <span class="ro-slot" id="roSlot" aria-hidden="true" hidden></span><span id="roName">還沒挑國家</span>
-          </div>
-          <div class="ro-lat" id="roLat">從下方清單選一個</div>
-        </div>
+    <div class="pk-row">
+      <span>投影法</span>
+      <div class="pk-seg" role="group" aria-label="切換投影法" id="proj">
+        <button type="button" value="0" aria-pressed="true">麥卡托</button>
+        <button type="button" value="1" aria-pressed="false">等積 Equal&nbsp;Earth</button>
       </div>
+    </div>
 
-      <div class="ratio-box">
-        <div class="ratio-label">此刻在地圖上被放大</div>
-        <div class="ratio-num" id="ratioNum">×<span id="ratioVal">—</span></div>
-        <div class="ratio-bar"><div class="ratio-fill" id="ratioFill"></div></div>
-      </div>
-
-      <div class="bars">
-        <div class="bar-row">
-          <span class="bar-key">真實面積</span>
-          <div class="bar-track"><div class="bar-fill true" id="barTrue"></div></div>
-          <span class="bar-val" id="valTrue">—</span>
-        </div>
-        <div class="bar-row">
-          <span class="bar-key">地圖上看起來</span>
-          <div class="bar-track"><div class="bar-fill fake" id="barFake"></div></div>
-          <span class="bar-val" id="valFake">—</span>
-        </div>
-      </div>
-
+    <div class="ro" aria-live="polite">
+      <p class="ro-name"><span id="roEmoji">🗺️</span> <span class="slot-dot" id="roSlot" aria-hidden="true" hidden></span> <span id="roName">還沒挑國家</span></p>
+      <div class="pk-note" id="roLat">從下方清單選一個</div>
+      <div class="pk-note">此刻在地圖上被放大</div>
+      <div class="ratio-num" id="ratioNum">×<span id="ratioVal">—</span></div>
+      <div id="bars"></div>
       <p class="truth" id="truthLine">拖到赤道（0°）就會揭曉它的真面目。</p>
-    </div>
-
-    <div class="card controls" data-anim="6">
-      <div class="proj-switch">
-        <span class="proj-cap">投影法</span>
-        <div class="seg" role="group" aria-label="切換投影法">
-          <button class="seg-btn is-on" id="btnMerc" aria-pressed="true">麥卡托</button>
-          <button class="seg-btn" id="btnEE" aria-pressed="false">等積 Equal&nbsp;Earth</button>
-        </div>
-      </div>
-      <div class="btn-row">
-        <button class="btn primary" id="btnEquator" disabled>⬇ 送焦點到赤道</button>
-        <button class="btn" id="btnHome" disabled>↩ 送回原位</button>
-      </div>
-      <button class="btn wide" id="btnAllEquator" disabled>⬇⬇ 全部拉到赤道一起比</button>
-    </div>
-
-    <div class="card tray" data-anim="7">
-      <!-- 內層 wrapper：進場動畫掛在 .tray[data-anim] 上，「放不下了」的抖動掛在這一層，
-           兩個 animation 才不會爭同一個元素（爭了會把進場動畫的 fill-mode 洗掉 → 整張卡變透明）。 -->
-      <div class="tray-inner" id="trayInner">
-        <div class="tray-head">
-          <h2>地圖上的國家</h2>
-          <span class="tray-count" id="trayCount">0 / 4</span>
-          <button class="tray-clear" id="btnClear" disabled aria-label="把地圖上的國家全部清空">清空</button>
-        </div>
-        <ul class="tray-list" id="trayList"></ul>
-        <p class="tray-note" id="trayNote" aria-live="polite">還沒有國家在地圖上——從下方清單挑一個放上來。</p>
+      <div class="pk-row">
+        <button class="pk-btn is-small" id="btnEquator" type="button" disabled>⬇ 送焦點到赤道</button>
+        <button class="pk-btn is-ghost is-small" id="btnHome" type="button" disabled>↩ 送回原位</button>
+        <button class="pk-btn is-ghost is-small" id="btnAllEquator" type="button" disabled>⬇⬇ 全部拉到赤道一起比</button>
       </div>
     </div>
 
-    <div class="card shelf" data-anim="8">
-      <div class="shelf-head">
-        <h2>把國家搬下來</h2>
-        <span class="prog" id="prog">已揭穿 0 / 26</span>
-      </div>
-      <div class="prog-track"><div class="prog-fill" id="progFill"></div></div>
-      <div class="chips" id="chips"></div>
-      <p class="shelf-note">點一下放上地圖、再點一下拿掉。把一個國家帶到赤道，就算「揭穿」一次。</p>
+    <div class="tray" id="trayInner">
+      <h2>地圖上的國家 <span id="trayCount">0 / 4</span>
+        <button class="pk-btn is-ghost is-small" id="btnClear" type="button" disabled aria-label="把地圖上的國家全部清空">清空</button></h2>
+      <ul id="trayList"></ul>
+      <p class="pk-note" id="trayNote" aria-live="polite">還沒有國家在地圖上——從下方清單挑一個放上來。</p>
     </div>
-
   </aside>
 </main>
 
-<section class="facts" data-anim="9">
-  <h2>為什麼地圖會說謊？</h2>
-  <div class="fact-grid">
-    <article class="fact">
+<section class="pk-beat pk-wrap is-wide">
+  <h2 class="rv">為什麼地圖會說謊？</h2>
+  <div class="pk-cols">
+    <div class="rv">
       <h3>它本來不是拿來比大小的</h3>
       <p>1569 年，佛蘭德製圖家 <strong>Gerardus Mercator</strong> 為<strong>航海</strong>設計了這個投影：它保角，海圖上一條直線就是一個固定羅盤方位，領航員照著開就到得了。代價是——面積得犧牲。</p>
-    </article>
-    <article class="fact">
+    </div>
+    <div class="rv">
       <h3>放大倍率 ≈ sec²(緯度)</h3>
       <p>緯度越高，被吹得越大：<strong>0°→×1、60°→×4、75°→約×15</strong>。取格陵蘭的中位緯度 73°，面積放大約 <strong>11.7 倍</strong>。<br>但格陵蘭整塊橫跨 60°–84°N，越北的部分被吹得越兇——本頁把整個形狀即時積分，算出它實際被放大 <strong>約 16.5 倍</strong>。</p>
-    </article>
-    <article class="fact">
+    </div>
+    <div class="rv">
       <h3>格陵蘭 vs 非洲：差 14 倍</h3>
       <p>地圖上兩者差不多大，實際上格陵蘭 <strong>2,166,086 km²</strong>、非洲 <strong>30,043,862 km²</strong>——非洲是它的 <strong>約 13.9 倍</strong>。格陵蘭甚至比剛果民主共和國（2,344,858 km²）還小。</p>
-    </article>
-    <article class="fact">
+    </div>
+    <div class="rv">
       <h3>這件事今天還在吵</h3>
       <p>2017 年<strong>波士頓公立學校</strong>改採等積的 Gall–Peters 投影；<strong>2025 年 8 月，非洲聯盟表態支持「Correct The Map」運動</strong>，呼籲改用 2018 年發表的 <strong>Equal Earth</strong> 投影——因為被畫小的，從來不只是幾平方公里。</p>
-    </article>
-  </div>
-  <p class="src">資料來源：Wikipedia〈Mercator projection〉、Britannica、Visual Capitalist、NPR（2025-08-21 / 2026-01-07）、The Conversation、correctthemap.org。國界幾何：Natural Earth（110m）。</p>
+    </div>  </div>
 </section>
 
-<footer class="ft">
-  <a href="../../../index.html">← 回每日小專案</a>
-  <span>2026-07-13 · 每日小專案</span>
-</footer>
+<footer class="pk-foot">資料來源：Wikipedia〈Mercator projection〉、Britannica、Visual Capitalist、NPR（2025-08-21 / 2026-01-07）、The Conversation、correctthemap.org。國界幾何：Natural Earth（110m）。<br><a href="../../../index.html">← 回每日小專案</a>　2026-07-13 · 每日小專案</footer>
 
 <script src="data.js"></script>
-<script src="app.js"></script>
+<script>
+/* 真實大小 · 地圖說的謊 — 2026-07-13 每日小專案
+   純靜態、零外部相依。國界幾何：Natural Earth 110m（已內嵌於 data.js）。
+   數學：麥卡托 / Equal Earth 投影、球面剛體旋轉、投影面積 shoelace 積分。
+   倍率 = 投影後面積 ÷ 真實球面面積（piece.sr，立體角）→ 等積投影恆為 ×1.00。 */
+(function () {
+  'use strict';
+
+  // ---------- 常數 ----------
+  var LS = 'truesize.';               // localStorage 前綴（本專案專屬）
+  var D2R = Math.PI / 180;
+  var MAXLAT = 84;                    // 麥卡托上下裁切緯度
+  var TW_KM2 = 36197;                 // 台灣面積，用來當「幾個台灣」的尺
+  var AFRICA_KM2 = 30043862;
+  var SQRT3 = Math.sqrt(3);
+  var A1 = 1.340264, A2 = -0.081106, A3 = 0.000893, A4 = 0.003796; // Equal Earth 係數
+  var STEP = 1.5;                     // 幾何加密步長（度）
+  var MAX_ON_MAP = 4;                 // 地圖上最多同時比較幾個國家
+  var GRAB_TOL = 14;                  // 抓取容錯半徑（px）。台灣在 900px 寬的地圖上只有 5×9 px，
+                                      // 純多邊形命中判定等於抓不到 → 邊界 14px 內都算抓到它。
+  var TINY_PX = 18;                   // 螢幕上小於這個尺寸的國家＝迷你國家，另外畫抓取環
+
+  var PIECES = window.TS_PIECES || [];
+  var BG = window.TS_BG || [];
+
+  // 揭曉時的專屬台詞（未列到的用通用句）
+  var LINES = {
+    Greenland: '格陵蘭比<b>剛果民主共和國</b>（2,344,858 km²）還小。地圖上它跟非洲一樣大——實際上非洲是它的 <b>13.9 倍</b>。',
+    Russia: '俄羅斯確實是世界最大的國家，但沒有地圖上那麼霸道：它其實<b>比非洲小</b>，非洲是它的 1.8 倍。',
+    Canada: '加拿大和<b>中國、美國</b>其實在同一個量級，只是它坐得比較北，就被畫得比較大。',
+    Iceland: '冰島在地圖上看起來跟英國差不多，實際上<b>不到英國的一半</b>（103,000 vs 243,610 km²）。',
+    Sweden: '瑞典看起來很壯，其實只有<b>馬達加斯加的 77%</b>。',
+    Finland: '芬蘭的真實面積，和<b>日本</b>幾乎一樣（338,145 vs 377,930 km²）。',
+    Taiwan: '台灣位在低緯度，麥卡托幾乎沒放大它——<b>放大鏡從來不對準赤道</b>。被相對縮小的，一直是靠近赤道的地方。',
+    Africa: '非洲大到可以把<b>美國、中國、印度和整個西歐</b>一起裝進去，還有剩。30,043,862 km²，這才是它真正的大小。',
+    Mongolia: '蒙古看起來很遼闊，其實只有<b>阿根廷的 56%</b>。',
+    DemRepCongo: '剛果民主共和國比<b>格陵蘭還大</b>——但地圖從來沒這樣告訴過你。'
+  };
+
+  // ---------- DOM ----------
+  const $ = PK.$;
+  var cv = $('map'), ctx = cv.getContext('2d');
+  var hint = $('hint'), toastEl = $('toast');
+  var roEmoji = $('roEmoji'), roName = $('roName'), roLat = $('roLat');
+  var ratioNum = $('ratioNum'), ratioVal = $('ratioVal');
+  var truthLine = $('truthLine'), chipsEl = $('chips'), roSlot = $('roSlot');
+  var btnEquator = $('btnEquator'), btnHome = $('btnHome'), btnClear = $('btnClear');
+  var btnAllEquator = $('btnAllEquator');
+  var trayInner = $('trayInner');
+  var trayList = $('trayList'), trayNote = $('trayNote'), trayCount = $('trayCount');
+  var progEl = $('prog'), progFill = $('progFill');
+
+  // 抖完就把 is-full 拿掉，狀態不黏著（下次再滿才會再抖一次）
+  trayInner.addEventListener('animationend', function (e) {
+    if (e.animationName === 'shake') trayInner.classList.remove('is-full');
+  });
+
+  // 同理：pop 播完收掉 .pulse。updatePanel 已改成不重寫 className，殘留的 class 會一直黏著。
+  ratioNum.addEventListener('animationend', function (e) {
+    if (e.animationName === 'pop') ratioNum.classList.remove('pulse');
+  });
+
+  // ---------- 狀態 ----------
+  var W = 900, H = 845;
+  var t = 0;                 // 0 = 麥卡托, 1 = Equal Earth（中間值＝變形動畫）
+  // onMap：目前放在地圖上的國家，最多 MAX_ON_MAP 個，可同時比較。
+  //   {p, slot(0..3 識別色/編號), lon, lat, ratio, rings(screen px), pill(標籤命中框), el(清單 DOM)}
+  //   陣列順序＝畫圖與命中判定的 z 序（最後一個在最上層）。
+  // sel：目前的「焦點」國家（方向鍵與「送到赤道 / 送回原位」作用的對象）。
+  //   不變式：sel 永遠是 onMap 的最後一個；onMap 空 ⇔ sel === null。
+  var onMap = [];
+  var sel = null;
+  var store = PK.store(LS);
+  var found = store.get('found', []);
+  var drag = null;
+
+  // 跑一段 0→1 的補間；fn(k) 回傳 false 就停。減少動態或分頁在背景時直接跳到終點
+  function anim(ms, fn) {
+    if (PK.reduced() || document.hidden) { fn(1); return; }
+    var el = 0;
+    PK.tick(function step(dt) {
+      el += dt * 1000;
+      var k = Math.min(1, el / ms);
+      if (fn(k) === false || k >= 1) PK.untick(step);
+    });
+  }
+
+  // ---------- 投影 ----------
+  function projMerc(lon, lat) {
+    var f = Math.max(-MAXLAT, Math.min(MAXLAT, lat)) * D2R;
+    return [lon * D2R, Math.log(Math.tan(Math.PI / 4 + f / 2))];
+  }
+  function projEE(lon, lat) {
+    var f = lat * D2R, l = lon * D2R;
+    var th = Math.asin(SQRT3 / 2 * Math.sin(f));
+    var t2 = th * th, t6 = t2 * t2 * t2, t8 = t6 * t2;
+    var den = 3 * (9 * A4 * t8 + 7 * A3 * t6 + 3 * A2 * t2 + A1);
+    return [2 * SQRT3 * l * Math.cos(th) / den, A4 * th * t8 + A3 * th * t6 + A2 * th * t2 + A1 * th];
+  }
+  function invMerc(x, y) {
+    return [x / D2R, (2 * Math.atan(Math.exp(y)) - Math.PI / 2) / D2R];
+  }
+  function invEE(x, y) {
+    var th = y, t2, t6, t8, i;
+    for (i = 0; i < 14; i++) {
+      t2 = th * th; t6 = t2 * t2 * t2; t8 = t6 * t2;
+      var f = A4 * th * t8 + A3 * th * t6 + A2 * th * t2 + A1 * th - y;
+      var fp = 9 * A4 * t8 + 7 * A3 * t6 + 3 * A2 * t2 + A1;
+      th -= f / fp;
+    }
+    var s = Math.max(-1, Math.min(1, 2 * Math.sin(th) / SQRT3));
+    t2 = th * th; t6 = t2 * t2 * t2; t8 = t6 * t2;
+    var lon = 3 * x * (9 * A4 * t8 + 7 * A3 * t6 + 3 * A2 * t2 + A1) / (2 * SQRT3 * Math.cos(th)) / D2R;
+    return [lon, Math.asin(s) / D2R];
+  }
+  // 兩個投影共用同一個尺度 k（單位球）→ 面積可直接互比
+  function K() { return W / (2 * Math.PI); }
+  function screenOf(lon, lat) {
+    var k = K(), cx = W / 2, cy = H / 2;
+    var m = projMerc(lon, lat);
+    var sx = cx + m[0] * k, sy = cy - m[1] * k;
+    if (t <= 0) return [sx, sy];
+    var e = projEE(lon, lat);
+    var ex = cx + e[0] * k, ey = cy - e[1] * k;
+    return [sx + (ex - sx) * t, sy + (ey - sy) * t];
+  }
+  function geoOf(px, py) {           // 只在 t=0 或 t=1 時使用（變形動畫中不接受拖曳）
+    var k = K(), x = (px - W / 2) / k, y = (H / 2 - py) / k;
+    return t >= .5 ? invEE(x, y) : invMerc(x, y);
+  }
+
+  // ---------- 球面剛體旋轉：把 from 搬到 to，形狀與真實面積都不變 ----------
+  function rotator(from, to) {
+    var l0 = from[0] * D2R, p0 = from[1] * D2R, l1 = to[0] * D2R, p1 = to[1] * D2R;
+    var c0 = Math.cos(-l0), s0 = Math.sin(-l0);   // Rz(-l0)
+    var c1 = Math.cos(p0), s1 = Math.sin(p0);     // Ry(p0)
+    var c2 = Math.cos(-p1), s2 = Math.sin(-p1);   // Ry(-p1)
+    var c3 = Math.cos(l1), s3 = Math.sin(l1);     // Rz(l1)
+    return function (lon, lat) {
+      var f = lat * D2R, l = lon * D2R, cf = Math.cos(f);
+      var x = cf * Math.cos(l), y = cf * Math.sin(l), z = Math.sin(f);
+      var xa = x * c0 - y * s0, ya = x * s0 + y * c0, za = z;
+      var xb = xa * c1 + za * s1, yb = ya, zb = -xa * s1 + za * c1;
+      var xc = xb * c2 + zb * s2, yc = yb, zc = -xb * s2 + zb * c2;
+      var xd = xc * c3 - yc * s3, yd = xc * s3 + yc * c3, zd = zc;
+      return [Math.atan2(yd, xd) / D2R, Math.asin(Math.max(-1, Math.min(1, zd))) / D2R];
+    };
+  }
+
+  // 讓一圈座標的經度連續（跨越 ±180 時不要橫貫整張圖）
+  function unwrap(ring) {
+    var out = new Array(ring.length), prev = ring[0][0];
+    out[0] = [prev, ring[0][1]];
+    for (var i = 1; i < ring.length; i++) {
+      var lon = ring[i][0];
+      while (lon - prev > 180) lon -= 360;
+      while (lon - prev < -180) lon += 360;
+      out[i] = [lon, ring[i][1]];
+      prev = lon;
+    }
+    return out;
+  }
+
+  // 加密：把過長的邊切碎，讓「直線段近似曲線」的誤差在兩種投影下都可忽略
+  function densify(ring) {
+    var out = [], i, j;
+    for (i = 0; i < ring.length - 1; i++) {
+      var a = ring[i], b = ring[i + 1];
+      out.push(a);
+      var d = Math.max(Math.abs(b[0] - a[0]) * Math.cos((a[1] + b[1]) / 2 * D2R), Math.abs(b[1] - a[1]));
+      var n = Math.min(64, Math.floor(d / STEP));
+      for (j = 1; j < n; j++) {
+        var f = j / n;
+        out.push([a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]);
+      }
+    }
+    out.push(ring[ring.length - 1]);
+    return out;
+  }
+  var denseCache = {};
+  function densePiece(piece) {
+    if (!denseCache[piece.id]) {
+      // 先 unwrap 再加密：否則跨越 ±180 的俄羅斯會被「繞地球一圈」補點
+      denseCache[piece.id] = piece.g.map(function (poly) {
+        return poly.map(function (ring) { return densify(unwrap(ring)); });
+      });
+    }
+    return denseCache[piece.id];
+  }
+
+  // 把一個 piece 放到 (lon,lat)
+  function placedGeo(piece, lon, lat) {
+    var rot = rotator(piece.c, [lon, lat]);
+    return densePiece(piece).map(function (poly) {
+      return poly.map(function (ring) {
+        return unwrap(ring.map(function (pt) { return rot(pt[0], pt[1]); }));
+      });
+    });
+  }
+
+  // shoelace：投影單位空間的面積（外環加、內環減）
+  function shoelace(ring, proj) {
+    var a = 0, n = ring.length, p0 = proj(ring[0][0], ring[0][1]), p1;
+    for (var i = 1; i < n; i++) {
+      p1 = proj(ring[i][0], ring[i][1]);
+      a += p0[0] * p1[1] - p1[0] * p0[1];
+      p0 = p1;
+    }
+    return Math.abs(a / 2);
+  }
+  function projArea(geo, proj) {
+    var total = 0;
+    for (var i = 0; i < geo.length; i++) {
+      var poly = geo[i];
+      for (var j = 0; j < poly.length; j++) total += (j === 0 ? 1 : -1) * shoelace(poly[j], proj);
+    }
+    return Math.max(total, 1e-12);
+  }
+  function ratioOf(item) {
+    var proj = t >= .5 ? projEE : projMerc;
+    return projArea(placedGeo(item.p, item.lon, item.lat), proj) / item.p.sr;
+  }
+
+  // 整塊形狀都必須留在地圖內：一旦有一角越過 ±84°（翻過極點），
+  // 多邊形會自我摺疊、面積計算失去意義 → 拒絕這次移動。
+  function maxAbsLat(geo) {
+    var m = 0, i, j, k;
+    for (i = 0; i < geo.length; i++)
+      for (j = 0; j < geo[i].length; j++) {
+        var r = geo[i][j];
+        for (k = 0; k < r.length; k++) {
+          var a = Math.abs(r[k][1]);
+          if (a > m) m = a;
+        }
+      }
+    return m;
+  }
+  function placeIfValid(item, lon, lat) {
+    var geo = placedGeo(item.p, lon, lat);
+    if (maxAbsLat(geo) <= MAXLAT) {
+      item.lon = lon; item.lat = lat;
+      item.ratio = projArea(geo, t >= .5 ? projEE : projMerc) / item.p.sr;
+      return true;
+    }
+    if (lat !== item.lat) return placeIfValid(item, lon, item.lat); // 南北卡住，左右仍可動
+    return false;
+  }
+
+  // ---------- 尺寸：畫布比例固定（麥卡托 ±84° 的長寬比），交給 PK.stage ----------
+  var view = PK.stage(cv, function (g, w, h) { W = w; H = h; paint(); });
+  function draw() { view.dirty(); }
+
+  // ---------- 繪圖 ----------
+  function pathRings(rings) {
+    ctx.beginPath();
+    for (var i = 0; i < rings.length; i++) {
+      var r = rings[i];
+      for (var j = 0; j < r.length; j++) {
+        var s = screenOf(r[j][0], r[j][1]);
+        if (j === 0) ctx.moveTo(s[0], s[1]); else ctx.lineTo(s[0], s[1]);
+      }
+      ctx.closePath();
+    }
+  }
+
+  function drawBg() {
+    ctx.fillStyle = PK.color('ink');
+    ctx.fillRect(0, 0, W, H);
+
+    var lon, lat, s, i;
+
+    // 失真熱度帶（緯度越高越紅）— 只在麥卡托時顯示
+    var heat = 1 - t;
+    if (heat > 0.01) {
+      for (lat = -MAXLAT; lat < MAXLAT; lat += 4) {
+        var mid = Math.abs(lat + 2);
+        var f = Math.pow(Math.min(1 / Math.pow(Math.cos(Math.min(mid, 82) * D2R), 2), 12) / 12, 1.1);
+        if (f < 0.02) continue;
+        var y1 = screenOf(0, lat)[1], y2 = screenOf(0, lat + 4)[1];
+        ctx.fillStyle = PK.color('lie', +(f * 0.16 * heat).toFixed(3));
+        ctx.fillRect(0, Math.min(y1, y2), W, Math.abs(y2 - y1) + 1);
+      }
+    }
+
+    // 經緯網
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = PK.color('bg', .16);
+    ctx.setLineDash([2, 5]);
+    for (lon = -180; lon <= 180; lon += 20) {
+      ctx.beginPath();
+      for (lat = -MAXLAT; lat <= MAXLAT; lat += 4) {
+        s = screenOf(lon, lat);
+        if (lat === -MAXLAT) ctx.moveTo(s[0], s[1]); else ctx.lineTo(s[0], s[1]);
+      }
+      ctx.stroke();
+    }
+    for (lat = -80; lat <= 80; lat += 20) {
+      if (lat === 0) continue;
+      ctx.beginPath();
+      for (lon = -180; lon <= 180; lon += 5) {
+        s = screenOf(lon, lat);
+        if (lon === -180) ctx.moveTo(s[0], s[1]); else ctx.lineTo(s[0], s[1]);
+      }
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+
+    // 陸地
+    ctx.fillStyle = PK.color('bg', .92);
+    ctx.strokeStyle = PK.color('ink', .5);
+    ctx.lineWidth = 0.7;
+    for (i = 0; i < BG.length; i++) {
+      pathRings(BG[i].map(unwrap));
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // 赤道
+    ctx.strokeStyle = PK.color('sun', .75);
+    ctx.lineWidth = 1.2;
+    ctx.setLineDash([7, 5]);
+    ctx.beginPath();
+    for (lon = -180; lon <= 180; lon += 5) {
+      s = screenOf(lon, 0);
+      if (lon === -180) ctx.moveTo(s[0], s[1]); else ctx.lineTo(s[0], s[1]);
+    }
+    ctx.stroke();
+    ctx.setLineDash([]);
+    var e0 = screenOf(-176, 0);
+    ctx.fillStyle = PK.color('sun');
+    ctx.font = '11px system-ui, sans-serif';
+    ctx.textBaseline = 'bottom';
+    ctx.fillText('赤道 0°', Math.max(e0[0], 8), e0[1] - 5);
+    ctx.textBaseline = 'alphabetic';
+  }
+
+  // 形狀顏色＝失真程度（紅＝被吹大、綠＝誠實）。這是本頁的主訊號，不拿來當身分色。
+  function color(r) { return r >= 4 ? 'lie' : r >= 1.8 ? 'warn' : 'honest'; }
+  function ratioCls(r) {
+    return r >= 4 ? 'is-lie' : r >= 1.8 ? 'is-warn' : 'is-true';
+  }
+  function pieceOf(id) {
+    for (var i = 0; i < onMap.length; i++) if (onMap[i].p.id === id) return onMap[i];
+    return null;
+  }
+  function freeSlot() {                 // 拿最小的空號，移除後可以被重複利用
+    var used = onMap.map(function (it) { return it.slot; });
+    for (var i = 0; i < MAX_ON_MAP; i++) if (used.indexOf(i) === -1) return i;
+    return 0;
+  }
+
+  function roundRect(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
+
+  function drawPiece(item, isSel) {
+    var geo = placedGeo(item.p, item.lon, item.lat);
+    var rgb = color(item.ratio);
+    var screenRings = [];
+    var x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    var i, j, k, ring;
+
+    ctx.save();
+    for (i = 0; i < geo.length; i++) {
+      pathRings(geo[i]);
+            ctx.fillStyle = PK.color(rgb, isSel ? .65 : .45);
+      ctx.fill();
+      ctx.strokeStyle = PK.color(rgb, isSel ? 1 : .75);
+      ctx.lineWidth = isSel ? 1.8 : 1.2;
+      ctx.stroke();
+      for (j = 0; j < geo[i].length; j++) {
+        ring = geo[i][j].map(function (pt) { return screenOf(pt[0], pt[1]); });
+        for (k = 0; k < ring.length; k++) {
+          if (ring[k][0] < x0) x0 = ring[k][0];
+          if (ring[k][0] > x1) x1 = ring[k][0];
+          if (ring[k][1] < y0) y0 = ring[k][1];
+          if (ring[k][1] > y1) y1 = ring[k][1];
+        }
+        screenRings.push(ring);
+      }
+    }
+    ctx.restore();
+    item.rings = screenRings;
+
+    var s = screenOf(item.lon, item.lat);
+    var tiny = Math.max(x1 - x0, y1 - y0) < TINY_PX;
+
+    // 迷你國家（台灣在地圖上只有幾個像素）：畫一圈抓取環，讓它看得見、也抓得到
+    if (tiny) {
+      ctx.save();
+      ctx.setLineDash([2, 3]);
+      ctx.strokeStyle = PK.color(rgb, isSel ? .9 : .6);
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(s[0], s[1], GRAB_TOL, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 標籤：編號徽章（身分色）＋ 國名 ＋ 倍率（失真色）
+    var name = item.p.zh, rt = '×' + item.ratio.toFixed(1);
+    ctx.font = '600 12px system-ui, sans-serif';
+    var wn = ctx.measureText(name).width, wr = ctx.measureText(rt).width;
+    var w = 22 + wn + 6 + wr + 10;
+    var bx = Math.max(2, Math.min(W - w - 2, s[0] - w / 2));
+    // 迷你國家的標籤往上挪開，才不會把它自己蓋住（原本正是台灣被蓋掉的原因）
+    var by = Math.max(2, Math.min(H - 24, s[1] - (tiny ? GRAB_TOL + 25 : 11)));
+
+    ctx.fillStyle = PK.color('ink', .9);
+    ctx.strokeStyle = PK.color('bg', isSel ? .95 : .5);
+    ctx.lineWidth = isSel ? 1.4 : 1;
+    roundRect(bx, by, w, 22, 11);
+    ctx.fill(); ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(bx + 13, by + 11, 7, 0, Math.PI * 2);
+    ctx.fillStyle = PK.color('bg');
+    ctx.fill();
+
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = PK.color('ink');
+    ctx.font = '700 10px system-ui, sans-serif';
+    ctx.fillText(String(item.slot + 1), bx + 13, by + 11.5);
+
+    ctx.textAlign = 'left';
+    ctx.font = '600 12px system-ui, sans-serif';
+    ctx.fillStyle = PK.color('bg');
+    ctx.fillText(name, bx + 22, by + 11.5);
+    ctx.fillStyle = PK.color(rgb);
+    ctx.fillText(rt, bx + 22 + wn + 6, by + 11.5);
+    ctx.textBaseline = 'alphabetic';
+
+    item.pill = [bx, by, w, 22];   // 標籤本身也是抓取區（尤其對迷你國家）
+  }
+
+  function drawGhost(item) {
+    var geo = placedGeo(item.p, item.p.c[0], item.p.c[1]);
+    ctx.save();
+    ctx.setLineDash([3, 4]);
+    ctx.strokeStyle = PK.color('bg', .45);   // 原位虛線用身分色，多國同時在場才分得清誰是誰
+    ctx.lineWidth = 1;
+    for (var i = 0; i < geo.length; i++) { pathRings(geo[i]); ctx.stroke(); }
+    ctx.restore();
+  }
+
+  var pulses = [];
+  function paint() {
+    drawBg();
+    onMap.forEach(function (it) {
+      if (Math.abs(it.lon - it.p.c[0]) > .01 || Math.abs(it.lat - it.p.c[1]) > .01) drawGhost(it);
+    });
+    onMap.forEach(function (it) { if (it !== sel) drawPiece(it, false); });
+    if (sel) drawPiece(sel, true);
+
+    for (var i = pulses.length - 1; i >= 0; i--) {
+      var p = pulses[i];
+      var age = (performance.now() - p.t0) / 900;
+      if (age >= 1) { pulses.splice(i, 1); continue; }
+      var s = screenOf(p.lon, p.lat);
+      ctx.beginPath();
+      ctx.arc(s[0], s[1], 18 + age * 120, 0, Math.PI * 2);
+      ctx.strokeStyle = PK.color('sun', +(0.8 * (1 - age)).toFixed(3));
+      ctx.lineWidth = 2.5 * (1 - age) + 0.5;
+      ctx.stroke();
+    }
+    if (pulses.length) view.dirty();
+  }
+
+  // ---------- 讀數面板 ----------
+  function jump(r) { ratioVal._pkv = r; }
+  function stopRoll() { if (ratioVal._pkr) PK.untick(ratioVal._pkr); }
+  function bars(real, fake) {
+    var max = Math.max(fake, AFRICA_KM2);
+    PK.bars('bars', [
+      { label: '真實面積', v: real, text: real ? fmtKm(real) : '—', color: 'var(--pk-accent)' },
+      { label: '地圖上看起來', v: fake, text: fake ? fmtKm(fake) : '—', color: 'color-mix(in oklab, var(--lie) 55%, var(--pk-ink))' }], { max: max });
+  }
+  function fmtKm(n) {
+    if (n >= 1e6) return (n / 1e6).toFixed(2) + ' 百萬 km²';
+    return Math.round(n).toLocaleString('en-US') + ' km²';
+  }
+  function updatePanel(animate) {
+    syncTrayRatios();               // 清單上每個國家的倍率都要跟著動，不只焦點那個
+    if (!sel) {
+      stopRoll();                   // 作廢還在跑的滾動，別讓它把「—」又蓋回數字（清空地圖時會發生）
+      roEmoji.textContent = '🗺️';
+      roSlot.hidden = true;
+      roName.textContent = '還沒挑國家';
+      roLat.textContent = '從下方清單選一個';
+      ratioVal.textContent = '—';
+      ratioNum.className = 'ratio-num';
+      bars(0, 0);
+      truthLine.innerHTML = '拖到赤道（0°）就會揭曉它的真面目。';
+      btnEquator.disabled = true; btnHome.disabled = true;
+      jump(1);
+      return;
+    }
+    var p = sel.p, r = sel.ratio;
+    roEmoji.textContent = p.emoji;
+    roSlot.hidden = false;
+    roSlot.textContent = String(sel.slot + 1);
+    roName.textContent = p.zh;
+    roLat.textContent = '目前緯度 ' + Math.abs(sel.lat).toFixed(1) + '° ' + (sel.lat >= 0 ? 'N' : 'S') +
+      (t >= .5 ? ' · 等積投影' : ' · 麥卡托投影');
+    btnEquator.disabled = false; btnHome.disabled = false;
+
+    // PK.roll 同一個元素只會有一輪在跑，後叫的接手
+    PK.roll(ratioVal, r, { ms: animate ? 260 : 1, fmt: function (v) { return v.toFixed(2); } });
+
+    // 只換失真色，不整個重寫 className——否則會把正在播的 .pulse 洗掉
+    //（揭曉之後，還在飛的另一個國家每一幀都會走到這裡）
+    ratioNum.classList.remove('is-lie', 'is-warn', 'is-true');
+    ratioNum.classList.add(ratioCls(r));
+    bars(p.km2, p.km2 * r);
+
+    if (Math.abs(sel.lat) <= 3 || t >= .5) {
+      truthLine.innerHTML = LINES[p.id] || genericLine(p);
+    } else {
+      truthLine.innerHTML = '真實面積 <em>' + p.km2.toLocaleString('en-US') + ' km²</em>（約 ' +
+        Math.round(p.km2 / TW_KM2) + ' 個台灣）。現在它被畫成 <em>' + r.toFixed(2) +
+        ' 倍大</em>——把它拖到赤道看真相。';
+    }
+  }
+  function genericLine(p) {
+    return '真相：<b>' + p.km2.toLocaleString('en-US') + ' km²</b>（約 ' + Math.round(p.km2 / TW_KM2) +
+      ' 個台灣）。非洲是它的 ' + (AFRICA_KM2 / p.km2).toFixed(1) + ' 倍。';
+  }
+
+  // ---------- 揭曉 ----------
+  var toastTimer = null;
+  function toast(html) {
+    toastEl.innerHTML = html;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastEl.classList.remove('show'); }, 5600);
+  }
+  function reveal(item) { revealMany([item]); }
+
+  function revealMany(list) {
+    if (!list.length) return;
+    if (!PK.reduced()) {
+      list.forEach(function (it) {
+        pulses.push({ lon: it.lon, lat: it.lat, t0: performance.now() });   // 光環畫在各自的落點，永遠對得上
+      });
+      // 讀數面板此刻顯示的是 sel。使用者若在飛行途中把焦點切到別的國家（chip 新增 / 點托盤某一列），
+      // 面板上那個數字就不是這批被揭曉的國家了 → 不能把 pulse 播在錯的數字上。
+      if (sel && list.indexOf(sel) !== -1) {
+        PK.replay(ratioNum, 'pulse');
+      }
+      draw();
+    }
+    if (list.length === 1) {
+      toast(LINES[list[0].p.id] || genericLine(list[0].p));
+    } else {
+      // 多國同時落在赤道：直接排出真實大小的名次，這才是多選的意義
+      var rank = list.slice().sort(function (a, b) { return b.p.km2 - a.p.km2; })
+        .map(function (it, i) { return (i + 1) + '. ' + it.p.zh + ' <b>' + fmtKm(it.p.km2) + '</b>'; })
+        .join('　');
+      toast('<b>赤道上見真章</b>——真實大小排名：<br>' + rank);
+    }
+    var gained = false;
+    list.forEach(function (it) {
+      if (found.indexOf(it.p.id) === -1) { found.push(it.p.id); gained = true; }
+    });
+    if (gained) {
+      store.set('found', found);
+      renderProgress();
+      markChips();
+    }
+  }
+
+  // ---------- 地圖上的國家：加入 / 移除 / 切換焦點 ----------
+  function syncAll() {
+    renderTray();
+    markChips();
+    updatePanel(true);
+    draw();
+  }
+
+  function addPiece(p) {
+    var exist = pieceOf(p.id);
+    if (exist) { focusPiece(exist); return; }
+    if (onMap.length >= MAX_ON_MAP) {
+      PK.replay(trayInner, 'is-full');
+      toast('地圖上最多同時放 <b>' + MAX_ON_MAP + '</b> 個國家。先到「地圖上的國家」按 ✕ 移掉一個，再挑新的。');
+      return;
+    }
+    // fly：飛行權杖（0 ＝ 沒在飛）。見 glideMany —— 飛行是「一國一張權杖」，不是一場一張。
+    var item = { p: p, slot: freeSlot(), lon: p.c[0], lat: p.c[1], ratio: 1, rings: null, pill: null, el: null, fly: 0 };
+    item.ratio = ratioOf(item);
+    onMap.push(item);
+    sel = item;
+    jump(item.ratio);
+    hint.classList.add('gone');
+    syncAll();
+    if (cv.focus) cv.focus({ preventScroll: true });
+  }
+
+  function removePiece(item) {
+    var i = onMap.indexOf(item);
+    if (i === -1) return;
+    onMap.splice(i, 1);
+    if (sel === item) {
+      drag = null;                                                          // 正在拖的那個被移除 → 別把位移套到下一個
+      cv.classList.remove('dragging');
+      sel = onMap.length ? onMap[onMap.length - 1] : null;                  // 焦點交給最上層那個
+    }
+    if (sel) jump(sel.ratio);
+    syncAll();
+  }
+
+  function focusPiece(item) {
+    var i = onMap.indexOf(item);
+    if (i === -1) return;
+    onMap.splice(i, 1);
+    onMap.push(item);          // 焦點永遠畫在最上層，也永遠最先被抓到
+    sel = item;
+    jump(item.ratio);
+    syncAll();
+  }
+
+  function clearMap() {
+    cancelGlide();              // 飛行中按清空：所有國家一起退出飛行，沒有人會被落地或揭曉
+    onMap = [];
+    sel = null;
+    drag = null;
+    cv.classList.remove('dragging');
+    pulses.length = 0;          // 光環也一起收掉，別在空地圖上擴散
+    jump(1);
+    hint.textContent = '👉 從右邊挑國家（最多 ' + MAX_ON_MAP + ' 個），把它們拖到赤道比大小';
+    hint.classList.remove('gone');
+    syncAll();
+  }
+
+  // ---------- 互動 ----------
+  function pointIn(rings, x, y) {
+    var inside = false;
+    for (var i = 0; i < rings.length; i++) {
+      var r = rings[i], n = r.length;
+      for (var a = 0, b = n - 1; a < n; b = a++) {
+        var xa = r[a][0], ya = r[a][1], xb = r[b][0], yb = r[b][1];
+        if ((ya > y) !== (yb > y) && x < (xb - xa) * (y - ya) / (yb - ya) + xa) inside = !inside;
+      }
+    }
+    return inside;
+  }
+  function inPill(item, x, y) {          // 標籤也可以抓：迷你國家幾乎只剩標籤看得到
+    var r = item.pill;
+    return !!r && x >= r[0] && x <= r[0] + r[2] && y >= r[1] && y <= r[1] + r[3];
+  }
+  function segDist(px, py, ax, ay, bx, by) {
+    var dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+    var u = l2 ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / l2)) : 0;
+    return Math.hypot(px - (ax + u * dx), py - (ay + u * dy));
+  }
+  function ringDist(rings, x, y) {      // 點到多邊形邊界的最短距離
+    var m = Infinity, i, j, r, d;
+    for (i = 0; i < rings.length; i++) {
+      r = rings[i];
+      for (j = 1; j < r.length; j++) {
+        d = segDist(x, y, r[j - 1][0], r[j - 1][1], r[j][0], r[j][1]);
+        if (d < m) m = d;
+      }
+    }
+    return m;
+  }
+  // 命中判定分兩輪：先「真的點在形狀或標籤裡」（上層優先），
+  // 再放寬到 GRAB_TOL 內的最近者——否則台灣那 5×9 px 的形狀永遠抓不到。
+  function pick(x, y) {
+    var i, it, best = null, bestD = Infinity, d;
+    for (i = onMap.length - 1; i >= 0; i--) {
+      it = onMap[i];
+      if (!it.rings) continue;
+      if (inPill(it, x, y) || pointIn(it.rings, x, y)) return it;
+    }
+    for (i = onMap.length - 1; i >= 0; i--) {
+      it = onMap[i];
+      if (!it.rings) continue;
+      d = ringDist(it.rings, x, y);
+      if (d <= GRAB_TOL && d < bestD) { bestD = d; best = it; }
+    }
+    return best;
+  }
+  function pos(e) {
+    var b = cv.getBoundingClientRect();
+    return [e.clientX - b.left, e.clientY - b.top];
+  }
+
+  cv.addEventListener('pointerdown', function (e) {
+    if (t > 0 && t < 1) return;                 // 變形動畫中不接受拖曳
+    var q = pos(e), hitItem = pick(q[0], q[1]);
+    if (!hitItem) return;                       // 點空海不動任何狀態（不會誤取消選取）
+    e.preventDefault();
+    cancelGlide(hitItem);                       // 只有被抓住的這一個交還給使用者（不揭曉）；其餘還在飛的照飛照揭曉
+    cv.setPointerCapture(e.pointerId);
+    cv.classList.add('dragging');
+    focusPiece(hitItem);                        // 抓誰、焦點就跟到誰（並拉到最上層）
+    var g = geoOf(q[0], q[1]);
+    drag = { dLon: hitItem.lon - g[0], dLat: hitItem.lat - g[1] };
+    hint.classList.add('gone');
+  });
+
+  cv.addEventListener('pointermove', function (e) {
+    if (!drag || !sel) return;
+    var q = pos(e), g = geoOf(q[0], q[1]);
+    if (!isFinite(g[0]) || !isFinite(g[1])) return;
+    var lat = Math.max(-MAXLAT, Math.min(MAXLAT, g[1] + drag.dLat));
+    var lon = ((g[0] + drag.dLon + 180) % 360 + 360) % 360 - 180;
+    if (!placeIfValid(sel, lon, lat)) return;
+    updatePanel(false);
+    draw();
+  });
+
+  function endDrag(e) {
+    if (!drag || !sel) return;
+    drag = null;
+    cv.classList.remove('dragging');
+    if (e && e.pointerId != null && cv.hasPointerCapture(e.pointerId)) cv.releasePointerCapture(e.pointerId);
+    if (Math.abs(sel.lat) <= 3 && sel.lat !== 0) {   // 貼齊赤道 → 揭曉
+      placeIfValid(sel, sel.lon, 0);
+      updatePanel(true);
+      draw();
+      reveal(sel);
+    } else {
+      updatePanel(true);
+    }
+  }
+  cv.addEventListener('pointerup', endDrag);
+  cv.addEventListener('pointercancel', endDrag);
+
+  // 鍵盤操作：方向鍵移動焦點國家、Delete/Backspace 把它從地圖移除、Tab 之外用 1–4 切換焦點
+  cv.addEventListener('keydown', function (e) {
+    if (!sel) return;
+    if (e.key === 'Delete' || e.key === 'Backspace') {
+      e.preventDefault();
+      removePiece(sel);
+      return;
+    }
+    if (e.key >= '1' && e.key <= String(MAX_ON_MAP)) {
+      var want = null, n = +e.key - 1;
+      onMap.forEach(function (it) { if (it.slot === n) want = it; });
+      if (want) { e.preventDefault(); focusPiece(want); }
+      return;
+    }
+    var step = e.shiftKey ? 10 : 2, moved = false;
+    var lat = sel.lat, lon = sel.lon, wasZero = sel.lat === 0;
+    if (e.key === 'ArrowUp') { lat += step; moved = true; }
+    else if (e.key === 'ArrowDown') { lat -= step; moved = true; }
+    else if (e.key === 'ArrowLeft') { lon -= step * 2; moved = true; }
+    else if (e.key === 'ArrowRight') { lon += step * 2; moved = true; }
+    if (!moved) return;
+    e.preventDefault();
+    cancelGlide(sel);                           // 鍵盤接手移動 → 同樣只有焦點這一個退出飛行
+    // 經過赤道時先停在赤道（別一步跨過真相）
+    if (sel.lat * lat < 0 || Math.abs(lat) <= 1.5) lat = 0;
+    lon = ((lon + 180) % 360 + 360) % 360 - 180;
+    if (!placeIfValid(sel, lon, lat)) return;
+    updatePanel(true);
+    draw();
+    if (sel.lat === 0 && !wasZero) reveal(sel);
+  });
+
+  // ---------- 動畫 ----------
+  // 飛行中的國家可能被使用者中途移除 / 清空 / 接手拖曳，
+  // 所以每一幀都要重新確認「它還該飛嗎」，落地與 done() 也一樣——
+  // 否則會對已經不存在的國家揭曉、寫進度、畫光環（正是使用者抱怨的那種殘留）。
+  //
+  // 權杖是「每個國家一張」（item.fly），不是整場飛行一張：
+  //   glideMany 發一個新序號給它要搬的每個國家，rAF 迴圈每幀只留下 fly 還等於自己序號的。
+  //   → 使用者抓住其中一個（或用鍵盤推它）時，只有那一個被 cancelGlide 撤掉權杖、退出飛行，
+  //     其餘國家繼續飛完並正常揭曉。整場飛行的 done() 也只收到「真的落地的那幾個」。
+  var flySeq = 0;
+  // 使用者親手接手某一個國家 → 只讓那一個退出飛行；不給 item ＝ 全部退出（清空地圖）
+  function cancelGlide(item) {
+    if (item) { item.fly = 0; return; }
+    onMap.forEach(function (it) { it.fly = 0; });
+  }
+  function onMapStill(it) { return onMap.indexOf(it) !== -1; }
+
+  // 一次搬多個國家（moves: [{it, lat, lon}]），共用同一個 rAF 迴圈。
+  // done(landed) 收到的是「真的飛完並落地」的 item 陣列（可能是空的）。
+  function glideMany(moves, done) {
+    var myId = ++flySeq;
+    var list = moves
+      .filter(function (m) { return onMapStill(m.it); })
+      .map(function (m) {
+        m.it.fly = myId;                              // 換手：它若還在別場飛行裡，那場下一幀就會放掉它
+        return { it: m.it, lat: m.lat, lon: m.lon, fLat: m.it.lat, fLon: m.it.lon };
+      });
+    var i;
+
+    function alive() {                                // 還在地圖上、而且權杖還是我發的
+      list = list.filter(function (m) { return onMapStill(m.it) && m.it.fly === myId; });
+      return list.length;
+    }
+    function selFlying() {                            // 焦點國家是不是這批裡的一員
+      return !!sel && list.some(function (m) { return m.it === sel; });
+    }
+    // 飛行中每一幀的畫面更新。使用者若中途把焦點切到別的國家（chip 新增 / 點托盤某一列 / 抓住另一個），
+    // 焦點就不在這批裡了 → 別再每幀覆寫讀數面板：面板要留給使用者主動選的那個國家（也不會打斷它的數字滾動）。
+    // 但清單上的倍率仍要跟著飛行即時更新，畫面也照畫。
+    function frame() {
+      if (selFlying()) { jump(sel.ratio); updatePanel(false); }
+      else syncTrayRatios();
+      draw();
+    }
+    function finish() {
+      var landed = list.map(function (m) { return m.it; });
+      for (i = 0; i < list.length; i++) list[i].it.fly = 0;   // 飛完了，權杖歸還
+      if (done) done(landed);
+    }
+    function land() {
+      if (alive()) {
+        for (i = 0; i < list.length; i++) placeIfValid(list[i].it, list[i].lon, list[i].lat);
+        frame();
+      }
+      finish();
+    }
+    if (!list.length) { if (done) done([]); return; }
+    anim(1100, function (k) {
+      // 全被移除 / 被清空 / 被使用者接手 / 被下一場飛行接走 → 這場沒人可飛了，靜靜結束
+      if (!alive()) { frame(); finish(); return false; }
+      if (k >= 1) { land(); return; }
+      var e = PK.ease(k);
+      for (i = 0; i < list.length; i++) {
+        placeIfValid(list[i].it,
+          list[i].fLon + (list[i].lon - list[i].fLon) * e,
+          list[i].fLat + (list[i].lat - list[i].fLat) * e);
+      }
+      frame();
+    });
+  }
+
+function setProj(target) {
+    if (t === target) return;
+    var from = t;
+    anim(950, function (k) {
+      var e = k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+      t = k < 1 ? from + (target - from) * e : target;
+      onMap.forEach(function (it) { it.ratio = ratioOf(it); });
+      updatePanel(k >= 1);
+      draw();
+      if (k >= 1 && target === 1) toast('<b>等積投影：所見即真實。</b>形狀被拉扯了，但每塊土地的面積比例都對——所有倍率都變成 ×1.00。');
+    });
+  }
+
+  PK.seg('proj', function (v) { setProj(+v); });
+  btnEquator.addEventListener('click', function () {
+    if (!sel) return;
+    // done 收到的就是「真的落地」的那幾個：飛行途中被移除或被使用者接手的都不在裡面，
+    // 也就不會被揭曉（不能對不在赤道上、或不在地圖上的國家記進度）
+    glideMany([{ it: sel, lat: 0, lon: sel.lon }], revealMany);
+  });
+  btnHome.addEventListener('click', function () {
+    if (!sel) return;
+    var it = sel;
+    glideMany([{ it: it, lat: it.p.c[1], lon: it.p.c[0] }]);
+  });
+  btnAllEquator.addEventListener('click', function () {
+    if (!onMap.length) return;
+    glideMany(onMap.map(function (it) { return { it: it, lat: 0, lon: it.lon }; }), revealMany);
+  });
+  btnClear.addEventListener('click', clearMap);
+
+  // ---------- 清單（左：可挑的國家；上：已在地圖上的國家） ----------
+  function buildChips() {
+    PIECES.forEach(function (p) {
+      var b = document.createElement('button');
+            b.type = 'button';
+      b.dataset.id = p.id;
+      b.dataset.zh = p.zh;
+      b.innerHTML = '<span aria-hidden="true">' + p.emoji + '</span> ' + p.zh;
+      // 切換式：不在地圖上→放上去；已在地圖上→拿下來
+      b.addEventListener('click', function () {
+        var it = pieceOf(p.id);
+        if (it) removePiece(it); else addPiece(p);
+      });
+      chipsEl.appendChild(b);
+    });
+  }
+  function markChips() {
+    [].forEach.call(chipsEl.children, function (b) {
+      var id = b.dataset.id, zh = b.dataset.zh, it = pieceOf(id);
+      b.classList.toggle('is-on', !!it);                                // 在地圖上（染成它的位置色）
+      b.classList.toggle('found', found.indexOf(id) !== -1);
+      b.setAttribute('aria-pressed', String(!!it));
+      b.setAttribute('aria-label', it ? '把 ' + zh + ' 從地圖上移除' : '把 ' + zh + ' 放到地圖上');
+      b.title = it ? '再點一次：從地圖移除' : '放到地圖上比大小';
+    });
+  }
+
+  // 地圖上的國家：看得到選了誰、切得了焦點、單獨移得掉
+  function renderTray() {
+    trayList.innerHTML = '';
+    onMap.slice()
+      .sort(function (a, b) { return a.slot - b.slot; })   // 列表順序固定（不隨 z 序跳動）
+      .forEach(function (it) {
+        var li = document.createElement('li');
+        li.className = it === sel ? 'is-focus' : '';
+
+        var b = document.createElement('button');
+        b.className = 'tray-pick';
+        b.type = 'button';
+        b.setAttribute('aria-pressed', String(it === sel));
+        b.setAttribute('aria-label', '把焦點切到 ' + it.p.zh);
+        b.innerHTML =
+          '<span class="slot-dot" aria-hidden="true">' + (it.slot + 1) + '</span>' +
+          '<span class="tray-emoji" aria-hidden="true">' + it.p.emoji + '</span>' +
+          '<span class="tray-name">' + it.p.zh + '</span>' +
+          '<span class="tray-ratio"></span>';
+        b.addEventListener('click', function () {
+          focusPiece(it);
+          if (cv.focus) cv.focus({ preventScroll: true });
+        });
+
+        var del = document.createElement('button');
+                del.type = 'button';
+        del.textContent = '✕';
+        del.setAttribute('aria-label', '把 ' + it.p.zh + ' 從地圖上移除');
+        del.addEventListener('click', function () {
+          removePiece(it);                       // renderTray 會重建整張清單 → 這顆按鈕會被銷毀
+          // 焦點不能掉回 <body>：還有國家就接到清單第一顆 ✕，清單空了就交給地圖
+          var next = trayList.querySelector('.tray-del');
+          if (next) next.focus();
+          else if (cv.focus) cv.focus({ preventScroll: true });
+        });
+
+        li.appendChild(b);
+        li.appendChild(del);
+        trayList.appendChild(li);
+        it.el = { ratio: b.querySelector('.tray-ratio') };
+      });
+
+    // trayCount / trayNote 在 aria-live 區裡（#trayNote），而 renderTray 每次點地圖切焦點都會跑。
+    // 只有內容真的變了才寫回 DOM，否則螢幕閱讀器會被同一句話洗版。
+    var cnt = onMap.length + ' / ' + MAX_ON_MAP;
+    if (trayCount.textContent !== cnt) trayCount.textContent = cnt;
+    var note = onMap.length
+      ? '點一列切換焦點（方向鍵移動的就是它），按 ✕ 單獨移除。'
+      : '還沒有國家在地圖上——從下方清單挑一個放上來。';
+    if (trayNote.textContent !== note) trayNote.textContent = note;
+    btnClear.disabled = onMap.length === 0;
+    btnAllEquator.disabled = onMap.length === 0;
+    syncTrayRatios();
+  }
+  // 倍率會隨拖曳/投影切換即時變 → 只改文字，不重建 DOM
+  function syncTrayRatios() {
+    for (var i = 0; i < onMap.length; i++) {
+      var it = onMap[i];
+      if (!it.el) continue;
+      var s = '×' + it.ratio.toFixed(2), c = 'tray-ratio ' + ratioCls(it.ratio);
+      if (it.el.ratio.textContent !== s) it.el.ratio.textContent = s;
+      if (it.el.ratio.className !== c) it.el.ratio.className = c;
+    }
+  }
+  function renderProgress() {
+    progEl.textContent = '已揭穿 ' + found.length + ' / ' + PIECES.length;
+    progFill.style.setProperty('--v', found.length / PIECES.length);
+  }
+
+  // ---------- 啟動 ----------
+  buildChips();
+  renderProgress();
+  renderTray();
+  markChips();
+  updatePanel(false);
+
+  // 開場：格陵蘭已經站在地圖上，等著被拆穿
+  var gl = PIECES.filter(function (p) { return p.id === 'Greenland'; })[0];
+  if (gl) {
+    setTimeout(function () {
+      addPiece(gl);
+      hint.textContent = '👉 抓住格陵蘭拖到赤道——也可以再挑幾個國家一起比（最多 ' + MAX_ON_MAP + ' 個）';
+      hint.classList.remove('gone');
+    }, 950);
+  }
+})();
+</script>
 </body>
 </html>

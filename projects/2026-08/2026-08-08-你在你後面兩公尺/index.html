@@ -1,252 +1,54 @@
 <!DOCTYPE html>
-<html lang="zh-Hant-TW">
+<html lang="zh-Hant-TW" data-skin="night">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>你在你後面兩公尺</title>
 <meta name="description" content="戴上顯示器，畫面來自你背後兩公尺的兩台攝影機。有人要戳你的胸口了——同步，還是差半秒？開關在你手上。">
+<script src="../../../assets/kit/kit.js" data-use="hold seg"></script>
 <style>
-  :root{
-    --ink:#04070b; --ink2:#070c12; --panel:#0a1119;
-    --fg:#e7eef4; --dim:#8698a8; --faint:#4d5f6e;
-    --line:#16232f;
-    --amber:#ffc14d;      /* 「你」 */
-    --cool:#82bcd6;       /* 房間、器材 */
-    --sync:#5fe0b4;
-    --async:#ff8264;
-    --bone:#ded6c6;
-    --mono: ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Noto Sans Mono CJK TC",monospace;
-    --sans: -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang TC","Noto Sans CJK TC","Microsoft JhengHei",sans-serif;
-    --serif:"Iowan Old Style","Songti TC","Noto Serif CJK TC","Source Han Serif TC",Georgia,serif;
-  }
-  *{box-sizing:border-box}
-  [hidden]{display:none !important}
-  html{scroll-behavior:smooth}
-  body{
-    margin:0; background:var(--ink); color:var(--fg);
-    font-family:var(--serif); font-size:18px; line-height:1.9;
-    -webkit-font-smoothing:antialiased; overflow-x:hidden;
-    transition:background .9s ease;
-  }
-  body.off{background:var(--ink2)}
-  a{color:inherit}
-  :focus-visible{outline:2px solid var(--amber); outline-offset:3px}
-
-  .home{
-    position:fixed; top:12px; left:14px; z-index:80;
-    font-family:var(--mono); font-size:11.5px; letter-spacing:.1em;
-    color:var(--dim); text-decoration:none; padding:6px 11px; border-radius:999px;
-    background:rgba(4,7,11,.6); backdrop-filter:blur(6px);
-    border:1px solid rgba(255,255,255,.08); transition:color .2s, border-color .2s;
-  }
-  .home:hover,.home:focus-visible{color:var(--fg); border-color:rgba(255,255,255,.24)}
-
-  /* ══════════ 頭戴顯示器裡的畫面 ══════════ */
-  .feed{position:fixed; inset:0; z-index:0; overflow:hidden}
-  .feed canvas{display:block; width:100%; height:100%}
-  .feed .layer{position:absolute; inset:0; pointer-events:none}
-  .scan{
-    background:repeating-linear-gradient(180deg,
-      rgba(255,255,255,.035) 0 1px, transparent 1px 3px);
-    mix-blend-mode:overlay; opacity:.55; transition:opacity .9s ease;
-  }
-  .vig{
-    background:
-      radial-gradient(130% 105% at 50% 46%, transparent 42%, rgba(2,4,7,.55) 76%, rgba(2,4,7,.94) 100%);
-    transition:opacity .9s ease;
-  }
-  .osd{
-    font-family:var(--mono); font-size:10.5px; letter-spacing:.12em; color:rgba(130,188,214,.5);
-    transition:opacity .9s ease;
-  }
-  .osd span{position:absolute; white-space:nowrap}
-  .osd .tl{top:14px; left:0; right:0; text-align:center}
-  .osd .bl{bottom:14px; left:18px}
-  .osd .br{bottom:14px; right:18px}
-  .osd i{
-    position:absolute; width:16px; height:16px; border:1px solid rgba(130,188,214,.32);
-  }
-  .osd .c1{top:44px; left:22px; border-right:0; border-bottom:0}
-  .osd .c2{top:44px; right:22px; border-left:0; border-bottom:0}
-  .osd .c3{bottom:40px; left:22px; border-right:0; border-top:0}
-  .osd .c4{bottom:40px; right:22px; border-left:0; border-top:0}
-  @media (max-width:560px){ .osd .tl{font-size:9.5px} .osd .c1,.osd .c2,.osd .c3,.osd .c4{display:none} }
-
-  body.off .feed{opacity:.13}
-  body.off .scan,body.off .osd{opacity:0}
-  .feed{transition:opacity .9s ease}
-  .feed.recoil{animation:recoil .34s cubic-bezier(.2,.8,.3,1)}
-  @keyframes recoil{
-    0%{transform:translate3d(0,0,0)}
-    26%{transform:translate3d(0,-7px,0)}
-    62%{transform:translate3d(0,3px,0)}
-    100%{transform:translate3d(0,0,0)}
-  }
-
-  /* ══════════ 文字層 ══════════ */
-  main{position:relative; z-index:2}
-  .wrap{max-width:620px; margin:0 auto; padding:0 24px}
-  p{margin:0 0 1.2em}
-
-  .beat{
-    display:inline-block; max-width:100%;
-    background:rgba(4,7,11,.62); backdrop-filter:blur(9px);
-    border-left:2px solid rgba(255,193,77,.32);
-    padding:14px 20px; margin:0 0 26px; border-radius:0 8px 8px 0;
-  }
-  .beat p{margin:0}
-  .beat p + p{margin-top:.7em}
-
-  .rise{opacity:0; transform:translateY(18px); transition:opacity .85s ease, transform .85s cubic-bezier(.2,.7,.3,1)}
-  .rise.in{opacity:1; transform:none}
-
-  .hero{
-    position:relative; min-height:100vh; min-height:100svh;
-    display:flex; align-items:flex-end; padding-bottom:11vh;
-  }
-  h1{
-    font-size:clamp(2.4rem,8.4vw,4.1rem); line-height:1.12; margin:0;
-    font-weight:500; letter-spacing:-.012em;
-  }
-  .hint{
-    font-family:var(--mono); font-size:11px; letter-spacing:.24em; color:var(--faint);
-    margin:2.6em 0 0; display:flex; align-items:center; gap:11px; flex-wrap:wrap;
-  }
-  .hint i{display:block; width:30px; height:1px; background:linear-gradient(90deg,var(--faint),transparent)}
-  .hint em{font-style:normal; letter-spacing:.1em; opacity:.75}
-
-  .act{padding:22vh 0 8vh}
-  .act.tall{padding-bottom:26vh}
-  .big{font-size:clamp(1.5rem,5.2vw,2.15rem); line-height:1.44; font-weight:500; letter-spacing:-.005em; margin:0}
-  .dim{color:var(--dim)}
-  em.k{font-style:normal; color:var(--amber)}
-  strong{font-weight:600; color:#fff}
-  .mono{font-family:var(--mono); font-size:12px; letter-spacing:.14em; color:var(--cool); opacity:.72}
-
-  /* 高潮段落：由狀態解鎖的句子 */
-  .unlock{
-    opacity:0; transform:translateY(10px); pointer-events:none;
-    transition:opacity .7s ease, transform .7s ease;
-  }
-  .unlock.on{opacity:1; transform:none; pointer-events:auto}
-  .titleline{
-    font-size:clamp(2rem,7.4vw,3.4rem); line-height:1.18; font-weight:500;
-    color:var(--amber); margin:.5em 0 .4em; letter-spacing:-.015em;
-  }
-
-  /* ══════════ 揭曉之後（拿下顯示器） ══════════ */
-  .paper{
-    border-top:1px solid var(--line); border-bottom:1px solid var(--line);
-    padding:26px 0; margin:2.4em 0; font-family:var(--sans); font-size:14.5px; line-height:1.95;
-    color:var(--dim);
-  }
-  .paper b{color:var(--fg); font-weight:600}
-  .paper .cite{font-family:var(--mono); font-size:11.5px; letter-spacing:.06em; color:var(--faint); display:block; margin-top:.9em}
-  .quote{
-    font-size:clamp(1.15rem,3.6vw,1.5rem); line-height:1.6; color:#fff;
-    padding-left:22px; border-left:2px solid var(--amber); margin:2.2em 0;
-  }
-  .quote small{display:block; font-family:var(--mono); font-size:11px; letter-spacing:.14em; color:var(--faint); margin-top:1em}
-  .note{
-    font-family:var(--sans); font-size:14.5px; line-height:1.95; color:var(--dim);
-    border:1px solid var(--line); border-radius:10px; padding:20px 22px; margin:2.4em 0;
-  }
-  .note h2{font-family:var(--mono); font-size:11px; letter-spacing:.24em; color:var(--faint); font-weight:600; margin:0 0 .9em}
-  .note strong{color:#dbe6ee}
-
-  .finale{padding:14vh 0 6vh}
-  .finale p{font-size:clamp(1.15rem,3.6vw,1.5rem); line-height:1.62}
-  .last{color:var(--amber); font-size:clamp(1.4rem,5vw,2.1rem) !important; margin-top:1.6em !important}
-
-  footer{
-    border-top:1px solid var(--line); margin-top:12vh; padding:22px 0 44px;
-    font-family:var(--mono); font-size:11px; letter-spacing:.05em; color:#41525f;
-    display:flex; justify-content:space-between; gap:16px; flex-wrap:wrap;
-  }
-  footer a{color:#41525f; text-decoration:none; border-bottom:1px solid #1c2932}
-  footer a:hover{color:var(--dim)}
-
-  /* ══════════ 控制台 ══════════ */
-  .hud{
-    position:fixed; left:0; right:0; bottom:0; z-index:60;
-    padding:0 14px 14px; display:flex; justify-content:center;
-    opacity:0; visibility:hidden; transform:translateY(16px);
-    transition:opacity .5s ease, transform .5s ease, visibility .5s;
-  }
-  .hud.on{opacity:1; visibility:visible; transform:none}
-  .hud-in{
-    width:100%; max-width:600px; background:rgba(7,12,18,.9); backdrop-filter:blur(12px);
-    border:1px solid rgba(255,255,255,.09); border-radius:14px; padding:13px 14px 11px;
-    font-family:var(--sans); box-shadow:0 14px 40px rgba(0,0,0,.5);
-  }
-  .modes{display:flex; gap:6px; background:rgba(255,255,255,.045); padding:3px; border-radius:9px}
-  .modes button{
-    flex:1; font-family:var(--sans); font-size:12.5px; letter-spacing:.04em; color:var(--dim);
-    background:transparent; border:0; border-radius:7px; padding:8px 4px; cursor:pointer;
-    transition:background .2s, color .2s; line-height:1.3;
-  }
-  .modes button span{display:block; font-family:var(--mono); font-size:9.5px; letter-spacing:.1em; opacity:.6}
-  .modes button[aria-checked=true]{background:rgba(95,224,180,.13); color:var(--sync)}
-  #mAsync[aria-checked=true]{background:rgba(255,130,100,.13); color:var(--async)}
-
-  .row{display:flex; gap:8px; margin-top:9px; align-items:stretch}
-  .poke{
-    flex:1; font-family:var(--sans); font-size:15px; font-weight:600; letter-spacing:.06em;
-    color:#08131a; background:linear-gradient(180deg,#ffd688,#efab35); border:0;
-    border-radius:10px; padding:14px 10px; cursor:pointer; touch-action:manipulation;
-    user-select:none; -webkit-user-select:none; transition:transform .1s ease, filter .2s ease;
-  }
-  .poke:hover{filter:brightness(1.08)}
-  .poke.down{transform:scale(.975); filter:brightness(.9)}
-  .ghost{
-    font-family:var(--sans); font-size:12.5px; color:var(--dim); background:rgba(255,255,255,.05);
-    border:1px solid rgba(255,255,255,.1); border-radius:10px; padding:0 14px; cursor:pointer;
-    transition:background .2s, color .2s; white-space:nowrap;
-  }
-  .ghost:hover{background:rgba(255,255,255,.1); color:var(--fg)}
-  #hammer{border-color:rgba(255,130,100,.35); color:var(--async)}
-
-  .meter{
-    position:relative; height:4px; border-radius:3px; background:rgba(255,255,255,.08);
-    margin:12px 0 6px; overflow:hidden;
-  }
-  .meter i{
-    display:block; height:100%; width:100%; border-radius:3px;
-    background:linear-gradient(90deg,#c98a2a,var(--amber));
-    transform:scaleX(0); transform-origin:0 50%;
-  }
-  .meter b{position:absolute; top:-3px; bottom:-3px; left:60%; width:1px; background:rgba(255,255,255,.34)}
-  .mtext{
-    margin:0; font-family:var(--mono); font-size:11px; letter-spacing:.1em; color:var(--faint);
-    display:flex; justify-content:space-between; gap:10px;
-  }
-  .mtext b{color:var(--amber); font-weight:400}
-  .sr{position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap}
-
-  @media (max-width:560px){
-    body{font-size:17px}
-    .wrap{padding:0 18px}
-    .beat{padding:12px 15px; margin-bottom:20px}
-    .hud{padding:0 8px 8px}
-    .row{flex-wrap:wrap}
-    .ghost{flex:1; padding:10px 8px}
-    .poke{flex-basis:100%}
-  }
-
-  @media (prefers-reduced-motion: reduce){
-    html{scroll-behavior:auto}
-    .rise{opacity:1; transform:none; transition:none}
-    .unlock{transition:none}
-    .feed,.scan,.osd,body{transition:none}
-    *{animation-duration:.001ms !important; animation-iteration-count:1 !important}
-  }
+:root{ --pk-bg:#25415e; --pk-ink:#edf4fa; --pk-accent:#9dd8ff; --you:#ffc14d; --pk-h1:clamp(56px,13vw,176px); --pk-maxw:640px; }
+h2{ font-size:20px; margin:0 0 .6em; }
+.feed{ position:fixed; inset:0; z-index:0; background:#04070b; transition:opacity 1.4s; }
+.feed canvas,.layer{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+.scan{ background:repeating-linear-gradient(transparent 0 3px,rgba(0,0,0,.14) 3px 4px); }
+.vig{ background:radial-gradient(ellipse at center,transparent 52%,rgba(0,0,0,.6)); }
+.osd span{ position:absolute; font:13px var(--pk-mono); color:#82bcd6; }
+.osd .tl{ top:18px; right:22px; } .osd .bl{ left:22px; bottom:18px; } .osd .br{ right:22px; bottom:18px; }
+.osd i{ position:absolute; width:18px; height:18px; border:solid #82bcd6; border-width:0; }
+.osd .c1{ top:10px; left:10px; border-width:2px 0 0 2px; } .osd .c2{ top:10px; right:10px; border-width:2px 2px 0 0; } .osd .c3{ bottom:10px; left:10px; border-width:0 0 2px 2px; } .osd .c4{ bottom:10px; right:10px; border-width:0 2px 2px 0; }
+.feed.recoil{ animation:recoil .42s; } @keyframes recoil{ 20%{ transform:scale(1.05) translateY(10px); } 55%{ transform:translateY(-5px); } }
+body.off .feed{ opacity:0; }
+main{ position:relative; z-index:1; text-shadow:none; }
+.pk-hero.is-full h1{ margin:0; }
+.act{ padding-block:30vh; } .act.tall{ padding-bottom:60vh; }
+.beat{ margin:0 0 34vh; }
+.big{ font:700 clamp(23px,3.8vw,34px)/1.7 var(--pk-serif); background:color-mix(in srgb,var(--pk-bg) 88%,transparent); padding:.12em .3em; -webkit-box-decoration-break:clone; box-decoration-break:clone; }
+.mono{ font:15px var(--pk-mono); background:var(--pk-bg); padding:6px 10px; }
+.big strong,em.k{ color:var(--you); font-style:normal; }
+.unlock{ opacity:.0; transition:opacity .9s; } .unlock.on{ opacity:1; }
+.titleline{ font:900 clamp(38px,8vw,92px)/1.35 var(--pk-serif); color:var(--you); margin:0 0 30vh; word-break:keep-all; }
+#actReveal,#actEnd{ background:var(--pk-bg); }
+.paper{ background:var(--pk-ink); color:var(--pk-bg); padding:24px; margin:2em 0; font-size:16px; }
+.cite{ display:block; margin-top:14px; font:13px/1.7 var(--pk-mono); }
+.quote,.finale .last{ font:700 clamp(25px,4.6vw,40px)/1.65 var(--pk-serif); color:var(--pk-accent); } .quote small{ display:block; font:14px var(--pk-sans); color:var(--pk-dim); }
+.finale{ margin-top:14vh; } .finale > p{ font-size:clamp(19px,3vw,24px); } .finale .last{ font-size:clamp(28px,5vw,44px); }
+.hud{ position:fixed; z-index:20; left:50%; bottom:10px; width:min(520px,calc(100% - 20px)); translate:-50% 0; opacity:0; visibility:hidden; transition:opacity .4s,visibility .4s; }
+.hud.on{ opacity:1; visibility:visible; }
+.hud .pk-panel{ margin:0; padding:14px 16px; background:var(--pk-bg); }
+.modes{ display:flex; } .modes button{ flex:1; line-height:1.3; } .modes span{ display:block; font:400 13px var(--pk-mono); }
+.hud .pk-row{ flex-wrap:nowrap; gap:8px; margin:10px 0; } .hud #poke{ flex:1; touch-action:none; user-select:none; -webkit-user-select:none; }
+#poke.is-down{ transform:translateY(2px); background:var(--you); border-color:var(--you); }
+.meter{ position:relative; } .meter > b{ position:absolute; left:60%; top:-3px; bottom:-3px; width:2px; background:var(--pk-ink); }
+.meter .pk-meter > i{ --c:var(--you); transition-duration:.15s; }
+.mtext{ display:flex; justify-content:space-between; font-size:14px; margin:6px 0 0; }
+@media (max-width:640px){ .osd .tl{ font-size:12px; left:14px; right:auto; top:58px; } .hud .pk-btn{ padding:11px 14px; } }
 </style>
 </head>
 <body>
 
-<a class="home" href="../../../index.html" aria-label="回到首頁：每日小專案">← 回首頁</a>
+<a class="pk-home" href="../../../index.html">← 回首頁</a>
 
-<!-- ══════════ 顯示器裡的畫面 ══════════ -->
 <div class="feed" id="feed" aria-hidden="true">
   <canvas id="cv"></canvas>
   <div class="layer scan" id="scan"></div>
@@ -261,31 +63,28 @@
 
 <main>
 
-<!-- ══════════ 第一屏 ══════════ -->
-<section class="hero">
-  <div class="wrap">
+<header class="pk-hero is-full">
+  <div class="pk-wrap">
     <h1>那是你的背。</h1>
-    <p class="hint"><i></i>往下捲<em>（畫面有緩慢的視角移動）</em></p>
+    <a class="pk-cue" href="#a1">往下捲（畫面有緩慢的視角移動）</a>
+  </div>
+</header>
+
+<section class="act" id="a1">
+  <div class="pk-wrap">
+    <p class="beat rv"><span class="big">兩公尺。與你的眼睛同高。</span></p>
+    <p class="beat rv"><span class="big">你可以稍微轉頭。<span class="pk-dim">移動一下滑鼠，或用手指拖曳。</span></span></p>
+    <p class="beat rv"><span class="big">他沒有回頭。</span></p>
+    <p class="beat rv"><span class="big">你低頭想找自己的胸口。<br>畫面下緣什麼都沒有。</span></p>
+    <p class="beat rv"><span class="mono">房間 3.5 m × 6 m　椅子在正中央</span></p>
+    <p class="beat rv"><span class="big">椅子旁邊站著一個人。<br>他手上有兩根棍子——你只看得見其中一根。</span></p>
   </div>
 </section>
 
-<!-- ══════════ 一、鋪陳 ══════════ -->
-<section class="act">
-  <div class="wrap">
-    <p class="beat rise"><span class="big">兩公尺。與你的眼睛同高。</span></p>
-    <p class="beat rise"><span class="big">你可以稍微轉頭。<span class="dim">移動一下滑鼠，或用手指拖曳。</span></span></p>
-    <p class="beat rise"><span class="big">他沒有回頭。</span></p>
-    <p class="beat rise"><span class="big">你低頭想找自己的胸口。<br>畫面下緣什麼都沒有。</span></p>
-    <p class="beat rise"><span class="mono">房間 3.5 m × 6 m　椅子在正中央</span></p>
-    <p class="beat rise"><span class="big">椅子旁邊站著一個人。<br>他手上有兩根棍子——你只看得見其中一根。</span></p>
-  </div>
-</section>
-
-<!-- ══════════ 二、高潮 ══════════ -->
 <section class="act tall" id="actPoke">
-  <div class="wrap">
-    <p class="beat rise"><span class="big">他要戳你了。</span></p>
-    <p class="beat rise"><span class="big"><strong>按住下面那顆鈕。</strong>他每秒戳一下。</span></p>
+  <div class="pk-wrap">
+    <p class="beat rv"><span class="big">他要戳你了。</span></p>
+    <p class="beat rv"><span class="big"><strong>按住下面那顆鈕。</strong>他每秒戳一下。</span></p>
 
     <div class="unlock" id="u1">
       <p class="beat"><span class="big">你看見的那一下，和你胸口感覺到的那一下，是同一下。</span></p>
@@ -297,7 +96,7 @@
     </div>
 
     <div class="unlock" id="u3">
-      <p class="beat"><span class="big">現在把開關扳到<em class="k">不同步</em>，再按一次。<br><span class="dim">看見和摸到之間，差半秒。</span></span></p>
+      <p class="beat"><span class="big">現在把開關扳到<em class="k">不同步</em>，再按一次。<br><span class="pk-dim">看見和摸到之間，差半秒。</span></span></p>
     </div>
 
     <div class="unlock" id="u4">
@@ -306,78 +105,70 @@
   </div>
 </section>
 
-<!-- ══════════ 三、轉折 ══════════ -->
 <section class="act" id="actReveal">
-  <div class="wrap">
-    <p class="beat rise"><span class="big">你剛剛玩的那個開關，是 2007 年 8 月 24 日《Science》上的一篇論文。</span></p>
+  <div class="pk-wrap">
+    <p class="beat rv"><span class="big">你剛剛玩的那個開關，是 2007 年 8 月 24 日《Science》上的一篇論文。</span></p>
 
-    <div class="paper rise">
+    <div class="paper rv">
       <b>器材清單：</b>一副頭戴顯示器（640×480，對角視角 71.5°）。兩台同步的監視器攝影機，並排、間距抓成兩眼的寬度，放在受試者背後 <b>2 公尺</b>、與眼睛同高。兩根塑膠棒，<b>直徑 1 公分、長 20 公分</b>。一個節拍器，<b>每秒一下</b>。<br>
       實驗者站在受試者旁邊，一根棒子戳他看不見的真胸口，另一根在鏡頭正下方做出一模一樣的動作。受試者看不見戳胸口的那隻手——被自己的身體擋住了。刺激兩分鐘，然後填十道題的問卷：三題問錯覺，七題是誘導性的對照題。
       <span class="cite">H. H. Ehrsson, “The Experimental Induction of Out-of-Body Experiences”, Science 317, 1048 (2007). DOI 10.1126/science.1142175</span>
     </div>
 
-    <p class="rise">十八個人。全部都在錯覺題上點頭，在對照題上搖頭。有人還沒填問卷就先開口了——</p>
+    <p class="rv">十八個人。全部都在錯覺題上點頭，在對照題上搖頭。有人還沒填問卷就先開口了——</p>
 
-    <p class="quote rise">「我剛才坐在那邊，在我自己的後面。」
+    <p class="quote rv">「我剛才坐在那邊，在我自己的後面。」
       <small>—— 實驗紀錄裡的原話之一</small></p>
 
-    <p class="rise">然後 Ehrsson 做了一件更狠的事。他拿鎚子，往鏡頭下方那個看不見的「你」砸下去。</p>
-    <p class="rise dim">十二個人接上皮膚電反應電極。同步刺激之後被砸，反應顯著上升；不同步之後被砸，沒有。焦慮自評：<strong>4.3 對 2.6</strong>。有幾個人真的縮了一下——只在同步那一組。</p>
-    <p class="rise">嘴巴可以說「我知道那不是我」。皮膚不會說謊。</p>
+    <p class="rv">然後 Ehrsson 做了一件更狠的事。他拿鎚子，往鏡頭下方那個看不見的「你」砸下去。</p>
+    <p class="rv pk-dim">十二個人接上皮膚電反應電極。同步刺激之後被砸，反應顯著上升；不同步之後被砸，沒有。焦慮自評：<strong>4.3 對 2.6</strong>。有幾個人真的縮了一下——只在同步那一組。</p>
+    <p class="rv">嘴巴可以說「我知道那不是我」。皮膚不會說謊。</p>
   </div>
 </section>
 
-<!-- ══════════ 四、記憶點 ══════════ -->
 <section class="act" id="actEnd">
-  <div class="wrap">
-    <p class="rise">這不是新把戲。1998 年有人把一隻橡膠手放在桌上，同時刷你看不見的真手和那隻假手。刷一分鐘，你會開始覺得那隻橡膠的是你的。那叫<strong>橡膠手錯覺</strong>。</p>
-    <p class="rise">Ehrsson 做的事只有一件：把那隻手換成整個人。</p>
+  <div class="pk-wrap">
+    <p class="rv">這不是新把戲。1998 年有人把一隻橡膠手放在桌上，同時刷你看不見的真手和那隻假手。刷一分鐘，你會開始覺得那隻橡膠的是你的。那叫<strong>橡膠手錯覺</strong>。</p>
+    <p class="rv">Ehrsson 做的事只有一件：把那隻手換成整個人。</p>
 
     <div class="finale">
-      <p class="rise">所以「我在這裡」不是一個事實，是一個<em class="k">結論</em>。</p>
-      <p class="rise">大腦每一刻都在結算：眼睛說我在這裡，皮膚說我在這裡，肌肉說我在這裡——三票一致，結案，下一秒重算一次。</p>
-      <p class="rise dim">它算得太快、太順、太少出錯，所以你從來沒發現它在作答。</p>
-      <p class="rise">兩根棍子就能讓它答錯。差半秒就能讓它答對。</p>
+      <p class="rv">所以「我在這裡」不是一個事實，是一個<em class="k">結論</em>。</p>
+      <p class="rv">大腦每一刻都在結算：眼睛說我在這裡，皮膚說我在這裡，肌肉說我在這裡——三票一致，結案，下一秒重算一次。</p>
+      <p class="rv pk-dim">它算得太快、太順、太少出錯，所以你從來沒發現它在作答。</p>
+      <p class="rv">兩根棍子就能讓它答錯。差半秒就能讓它答對。</p>
 
-      <div class="note rise">
+      <div class="pk-panel rv">
         <h2>要說清楚的一件事</h2>
         實驗室裡誘發出來的錯覺，和臨床上、癲癇發作時、瀕死狀態下那些自發的出體經驗，<strong>不是同一件事</strong>。Ehrsson 自己在論文的補充資料裡就寫了：這個錯覺背後的多感官機制，是不是神經精神科文獻裡那些出體經驗的機制，「當然仍是一個未解的問題」。
         <br><br>
         這個實驗證明的不是「出體經驗是假的」。它證明的是：<strong>不需要靈魂離開身體，這種感覺也做得出來</strong>。那是一個機制上的候選解釋，不是判決書。
       </div>
 
-      <p class="rise">最後。</p>
-      <p class="rise">這一頁一開始，我寫了一句「那是你的背」。</p>
-      <p class="rise">你連反駁都沒有想過。</p>
-      <p class="rise">而你現在覺得自己在螢幕前面的這個位置——</p>
-      <p class="rise last">那也是算出來的。它正在算。</p>
+      <p class="rv">最後。</p>
+      <p class="rv">這一頁一開始，我寫了一句「那是你的背」。</p>
+      <p class="rv">你連反駁都沒有想過。</p>
+      <p class="rv">而你現在覺得自己在螢幕前面的這個位置——</p>
+      <p class="rv last">那也是算出來的。它正在算。</p>
     </div>
-
-    <footer>
-      <span>資料來源：Ehrsson, Science (2007)</span>
-      <a href="../../../index.html">← 回首頁</a>
-    </footer>
   </div>
 </section>
 
 </main>
+<footer class="pk-foot" style="position:relative;z-index:1;background:var(--pk-bg)">資料來源：Ehrsson, Science (2007)</footer>
 
-<!-- ══════════ 控制台 ══════════ -->
 <div class="hud" id="hud">
-  <div class="hud-in">
-    <div class="modes" role="radiogroup" aria-label="看見的觸碰與感覺到的觸碰，時間關係">
-      <button type="button" id="mSync" role="radio" aria-checked="true">同步<span>時間差 0 ms</span></button>
-      <button type="button" id="mAsync" role="radio" aria-checked="false">不同步<span>時間差 500 ms</span></button>
+  <div class="pk-panel">
+    <div class="pk-seg modes" id="modes" role="group" aria-label="看見的觸碰與感覺到的觸碰，時間關係">
+      <button type="button" value="sync" aria-pressed="true">同步<span>時間差 0 ms</span></button>
+      <button type="button" value="async" aria-pressed="false">不同步<span>時間差 500 ms</span></button>
     </div>
-    <div class="row">
-      <button type="button" class="poke" id="poke" aria-label="按住，讓實驗者戳你的胸口，每秒一下">按住 ─ 戳</button>
-      <button type="button" class="ghost" id="hammer" hidden>揮下鎚子</button>
-      <button type="button" class="ghost" id="reset">重來</button>
+    <div class="pk-row">
+      <button type="button" class="pk-btn pk-hold" id="poke" aria-label="按住，讓實驗者戳你的胸口，每秒一下">按住 ─ 戳</button>
+      <button type="button" class="pk-btn is-ghost is-small" id="hammer" hidden>揮下鎚子</button>
+      <button type="button" class="pk-btn is-ghost is-small" id="reset">重來</button>
     </div>
-    <div class="meter" aria-hidden="true"><i id="bar"></i><b></b></div>
+    <div class="meter" aria-hidden="true"><span class="pk-meter"><i id="bar" style="--v:0"></i></span><b></b></div>
     <p class="mtext" aria-hidden="true"><span>錯覺強度 <b id="pct">0%</b></span><span id="stateTxt">你在椅子上</span></p>
-    <p class="sr" id="live" role="status" aria-live="polite"></p>
   </div>
 </div>
 
@@ -394,7 +185,7 @@
   var THRESHOLD   = 0.60;  /* 「你已經在攝影機那裡」的門檻 */
 
   function clamp01(v){ return v < 0 ? 0 : v > 1 ? 1 : v; }
-  function clamp(v, a, b){ return v < a ? a : (v > b ? b : v); }
+  var clamp = PK.clamp;
   /* 時間差 → 同步程度（0…1）。0 ms 給 1；500 ms 幾乎給 0 */
   function syncGain(offsetMs){
     var d = (offsetMs || 0) / SYNC_TAU_MS;
@@ -421,8 +212,7 @@
   /* ===PURE-END=== */
 
   /* ════════════════ 基本設定 ════════════════ */
-  var mReduced = matchMedia('(prefers-reduced-motion: reduce)');
-  function reduced(){ return mReduced.matches; }
+  var reduced = PK.reduced;
 
   var CONTACT_MS = 360;   /* 看見的棒子碰到虛擬胸口的時刻 */
   var ASYNC_MS   = 500;   /* 不同步模式的時間差 */
@@ -449,7 +239,7 @@
     if (!force && w === W && h === H && d === DPR) return false; /* 尺寸未變就短路 */
     if (!w || !h) return false;
     W = w; H = h; DPR = d;
-    cv.width = Math.round(w * d); cv.height = Math.round(h * d);
+    PK.fitCanvas(cv);
     ctx.setTransform(d, 0, 0, d, 0, 0);
     CX = W / 2; CY = H / 2;
     /* 直向畫面用垂直取景；橫向畫面另外壓一個水平上限，讓房間兩側進得來 */
@@ -1090,14 +880,10 @@
   }
 
   /* ════════════════ rAF 迴圈（分頁隱藏／減少動態／離屏即停） ════════════════ */
-  var running = false, rafId = 0, last = 0, sceneOn = true;
+  var running = false, sceneOn = true;
 
-  function frame(now){
-    if (!running) return;
+  function frame(dt, now){
     var t = now / 1000;
-    var dt = last ? Math.min(0.05, (now - last) / 1000) : 0;
-    last = now;
-
     /* 衰減 */
     if (strength > 0.0005 && dt > 0){
       strength = decayIllusion(strength, dt);
@@ -1121,13 +907,12 @@
       hammers[h].tip = ph.tip; hammers[h].back = ph.back; hammers[h].u = uh;
     }
     render(t);
-    rafId = requestAnimationFrame(frame);
   }
 
   function setRunning(){
     var want = !document.hidden && !reduced() && sceneOn;
-    if (want && !running){ running = true; last = 0; rafId = requestAnimationFrame(frame); }
-    else if (!want && running){ running = false; cancelAnimationFrame(rafId); }
+    if (want && !running){ running = true; PK.tick(frame); }
+    else if (!want && running){ running = false; PK.untick(frame); }
   }
   document.addEventListener('visibilitychange', function(){ setRunning(); if (!running) redraw(); });
 
@@ -1143,8 +928,7 @@
     setRunning();
     if (!running) redraw();
   }
-  if (mReduced.addEventListener) mReduced.addEventListener('change', onReducedChange);
-  else if (mReduced.addListener) mReduced.addListener(onReducedChange);
+  PK.onMotionChange(onReducedChange);
 
   var rzT = null;
   window.addEventListener('resize', function(){
@@ -1173,18 +957,17 @@
   /* ════════════════ 控制台 ════════════════ */
   var hud = document.getElementById('hud');
   var pokeBtn = document.getElementById('poke');
-  var mSync = document.getElementById('mSync'), mAsync = document.getElementById('mAsync');
   var hammerBtn = document.getElementById('hammer');
   var resetBtn = document.getElementById('reset');
   var bar = document.getElementById('bar'), pct = document.getElementById('pct');
-  var stateTxt = document.getElementById('stateTxt'), live = document.getElementById('live');
+  var stateTxt = document.getElementById('stateTxt');
   var u1 = document.getElementById('u1'), u2 = document.getElementById('u2'),
       u3 = document.getElementById('u3'), u4 = document.getElementById('u4');
 
   function say(msg){
     if (msg === lastAnnounce) return;
     lastAnnounce = msg;
-    live.textContent = msg;
+    PK.announce(msg);
   }
 
   var lastPct = -1;
@@ -1193,7 +976,7 @@
     var p = Math.round(s * 100);
     if (p !== lastPct){                    /* 衰減時每幀都會呼叫，數字沒變就別動 DOM */
       lastPct = p;
-      bar.style.transform = 'scaleX(' + s.toFixed(3) + ')';
+      bar.style.setProperty('--v', s.toFixed(3));
       pct.textContent = p + '%';
       stateTxt.textContent = s >= THRESHOLD ? '你在攝影機那裡' : (s > 0.25 ? '正在鬆動' : '你在椅子上');
     }
@@ -1215,13 +998,11 @@
 
   function setMode(m){
     mode = m;
-    mSync.setAttribute('aria-checked', m === 'sync' ? 'true' : 'false');
-    mAsync.setAttribute('aria-checked', m === 'async' ? 'true' : 'false');
+    modeSeg.set(m);
     if (m === 'async'){ everAsync = true; say('切換到不同步：看見的觸碰之後，過半秒你才會感覺到。'); }
     else say('切換到同步：看見的觸碰與感覺到的觸碰同時發生。');
   }
-  mSync.addEventListener('click', function(){ setMode('sync'); });
-  mAsync.addEventListener('click', function(){ setMode('async'); });
+  var modeSeg = PK.seg('modes', setMode);
 
   /* 一次刺激 */
   function beat(){
@@ -1253,30 +1034,11 @@
   }
 
   /* 按住＝每秒一下（照論文的節拍器） */
-  var poking = false, metro = 0;
-  function startPoke(){
-    if (poking) return;
-    poking = true;
-    pokeBtn.classList.add('down');
-    beat();
-    metro = setInterval(beat, BEAT_MS);
-  }
-  function stopPoke(){
-    if (!poking) return;
-    poking = false;
+  var metro = 0;
+  PK.hold(pokeBtn, function(on){
     clearInterval(metro);
-    pokeBtn.classList.remove('down');
-  }
-  pokeBtn.addEventListener('pointerdown', function(e){ e.preventDefault(); pokeBtn.focus(); startPoke(); });
-  pokeBtn.addEventListener('keydown', function(e){
-    if ((e.key === ' ' || e.key === 'Enter') && !e.repeat){ e.preventDefault(); startPoke(); }
+    if (on){ beat(); metro = setInterval(beat, BEAT_MS); }
   });
-  pokeBtn.addEventListener('keyup', function(e){
-    if (e.key === ' ' || e.key === 'Enter'){ e.preventDefault(); stopPoke(); }
-  });
-  pokeBtn.addEventListener('blur', stopPoke);
-  window.addEventListener('pointerup', stopPoke);
-  window.addEventListener('pointercancel', stopPoke);
 
   /* 鎚子 */
   hammerBtn.addEventListener('click', function(){
@@ -1309,34 +1071,11 @@
   });
 
   /* ════════════════ 捲動編排 ════════════════ */
-  var risers = [].slice.call(document.querySelectorAll('.rise'));
-  function revealAll(){ for (var i = 0; i < risers.length; i++) risers[i].classList.add('in'); }
-  if (reduced() || !('IntersectionObserver' in window)) revealAll();
-  else {
-    var io = new IntersectionObserver(function(es, obs){
-      for (var i = 0; i < es.length; i++){
-        if (es[i].isIntersecting){ es[i].target.classList.add('in'); obs.unobserve(es[i].target); }
-      }
-    }, { rootMargin: '0px 0px -10% 0px' });
-    for (var i2 = 0; i2 < risers.length; i2++) io.observe(risers[i2]);
-  }
-
-  if ('IntersectionObserver' in window){
-    new IntersectionObserver(function(es){
-      for (var i = 0; i < es.length; i++) hud.classList.toggle('on', es[i].isIntersecting);
-    }, { rootMargin: '-12% 0px -18% 0px' }).observe(document.getElementById('actPoke'));
-
-    /* 揭曉：把顯示器拿下來 */
-    new IntersectionObserver(function(es){
-      for (var i = 0; i < es.length; i++) document.body.classList.toggle('off', es[i].isIntersecting);
-    }, { rootMargin: '0px 0px -55% 0px' }).observe(document.getElementById('actReveal'));
-
-    /* 走到最後一段（畫面已經淡掉）就把迴圈停下來 */
-    new IntersectionObserver(function(es){
-      for (var i = 0; i < es.length; i++){ sceneOn = !es[i].isIntersecting; }
-      setRunning();
-    }, { rootMargin: '-45% 0px 0px 0px' }).observe(document.getElementById('actEnd'));
-  }
+  PK.seen(document.getElementById('actPoke'), function(v){ hud.classList.toggle('on', v); }, '-12% 0px -18% 0px');
+  /* 揭曉：把顯示器拿下來 */
+  PK.seen(document.getElementById('actReveal'), function(v){ document.body.classList.toggle('off', v); }, '0px 0px -55% 0px');
+  /* 走到最後一段（畫面已經淡掉）就把迴圈停下來 */
+  PK.seen(document.getElementById('actEnd'), function(v){ sceneOn = !v; setRunning(); }, '-45% 0px 0px 0px');
 
   /* ════════════════ 啟動 ════════════════ */
   fitCanvas(true);

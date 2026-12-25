@@ -1,135 +1,463 @@
 <!DOCTYPE html>
-<html lang="zh-Hant">
+<html lang="zh-Hant-TW" data-skin="print" data-look="split">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>費米的餐巾紙 · 數感練習場</title>
-  <link rel="stylesheet" href="static/style.css">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>費米的餐巾紙 · 數感練習場</title>
+<script src="../../../assets/kit/kit.js" data-use="range field paper stamp stage"></script>
+<style>
+:root{ --pk-bg:#f5ecd4; --pk-ink:#2a2117; --pk-accent:#1f4a9a; --red:#a8392c; --pk-h1:clamp(46px,6.6vw,92px); }
+#fx{ position:fixed; inset:0; width:100%; height:100%; pointer-events:none; z-index:40; }
+.pk-hero{ align-items:flex-start; padding-top:64px; }
+.pk-hero h1{ line-height:1.15; }
+#napkin{ margin:0; transform:rotate(.6deg); }
+#napkin h2{ font-size:clamp(23px,2.6vw,32px); margin:.3em 0 .6em; min-height:2.9em; }
+.readout{ display:block; font:700 clamp(38px,5vw,60px)/1.2 var(--pk-head); color:var(--pk-accent); }
+.readout sup{ font-size:.55em; }
+.pair{ display:grid; grid-template-columns:auto minmax(0,1fr); gap:0 22px; align-items:end; margin-bottom:8px; }
+.pair input[type=number]{ width:5.5em; }
+.scale{ position:relative; height:92px; margin:10px 0 0; border-bottom:3px solid var(--pk-ink);
+  background:repeating-linear-gradient(90deg, var(--pk-ink) 0 1px, transparent 1px 8.333%) bottom/100% 10px no-repeat; }
+.pin{ position:absolute; bottom:0; width:0; height:44px; --c:var(--pk-accent); transition:left .7s cubic-bezier(.2,.8,.3,1); }
+.pin::after{ content:""; position:absolute; inset:0 -1.5px; background:var(--c); }
+.pin span{ position:absolute; bottom:100%; left:0; translate:-50% 0; white-space:nowrap; font-weight:700; color:var(--c); }
+.pin.is-true{ height:66px; --c:var(--red); }
+#resultBox{ overflow-wrap:anywhere; overflow:clip; overflow-clip-margin:14px; }
+#verdict{ font-size:24px; margin:4px 0 16px; }
+.val{ display:block; font:700 24px/1.4 var(--pk-head); }
+#recent{ list-style:none; padding:0; }
+#recent li{ display:flex; gap:12px; padding:9px 0; border-bottom:1px solid var(--pk-line); }
+#recent li span:nth-child(2){ flex:1; } #recent b{ color:var(--red); } #recent b.hit{ color:var(--pk-accent); }
+</style>
 </head>
 <body>
-  <!-- 紙片彩帶特效層（純裝飾） -->
-  <canvas id="fxCanvas" aria-hidden="true"></canvas>
+<canvas id="fx" aria-hidden="true"></canvas>
+<a class="pk-home" href="../../../index.html">← 回首頁</a>
 
-  <div class="paper">
-    <!-- 咖啡漬裝飾 -->
-    <div class="coffee-ring" aria-hidden="true"></div>
-
-    <nav class="topbar enter" style="--d:0">
-      <a class="home-link" href="../../../index.html" aria-label="回到首頁"><span class="hl-arrow" aria-hidden="true">←</span> 回首頁</a>
-    </nav>
-
-    <header class="masthead">
-      <div class="kicker enter" style="--d:1">FERMI&rsquo;S NAPKIN · 餐巾紙上的數感實驗</div>
-      <h1 class="enter" style="--d:2">費米的餐巾紙</h1>
-      <p class="tagline enter" style="--d:3">「給我一張餐巾紙，我就能估出整個世界的大小。」</p>
-      <button id="aboutToggle" class="about-toggle enter" style="--d:4" type="button" aria-expanded="false" aria-controls="aboutBox">什麼是費米估算？ &darr;</button>
-      <div id="aboutBox" class="about-box" hidden>
-        <p>1945 年第一顆原子彈試爆，物理學家<strong>費米</strong>把碎紙片撒向空中，
-        憑紙片被衝擊波吹出的距離，<strong>心算</strong>出爆炸當量——和精密儀器的結果同一個數量級。</p>
-        <p>費米估算的精神是：<strong>把難題拆成幾個你「猜得出大概」的小數字，連乘起來</strong>。
-        重點不是猜到剛好，而是<strong>抓對「數量級」（10 的幾次方）</strong>。
-        在這裡，只要你的答案落在正解的 <strong>10 倍以內</strong>，就算命中！</p>
-      </div>
-    </header>
-
-    <div class="layout">
-      <!-- 出題卡 -->
-      <main class="main-col enter" style="--d:5">
-        <div class="napkin-card" id="quizCard">
-          <span class="tape" aria-hidden="true"></span>
-          <div class="card-inner" id="cardInner">
-            <div class="card-top">
-              <span class="cat-chip" id="catChip">載入中</span>
-              <span class="q-counter" id="qCounter"></span>
-            </div>
-
-            <h2 class="question" id="questionText">正在從口袋裡掏餐巾紙&hellip;</h2>
-
-            <!-- 估計建構器 -->
-            <section class="estimator" id="estimator">
-              <div class="est-label">你的估計</div>
-
-              <div class="big-readout">
-                <span id="readoutSci" class="readout-sci">1 × 10<sup>0</sup></span>
-                <span id="readoutUnit" class="readout-unit"></span>
-              </div>
-              <div class="readout-cn" id="readoutCN">約 1</div>
-
-              <div class="dials">
-                <label class="dial mantissa-dial">
-                  <span class="dial-name">係數</span>
-                  <input type="number" id="mantissa" min="1" max="9.9" step="0.1" value="1" aria-label="係數，1 到 9.9">
-                </label>
-                <div class="dial exp-dial">
-                  <span class="dial-name" id="expName">數量級　10<sup id="expLabel">0</sup></span>
-                  <input type="range" id="exponent" min="0" max="26" step="1" value="0" aria-label="數量級：10 的次方">
-                  <div class="ruler" aria-hidden="true">
-                    <span>10⁰</span><span>10⁶</span><span>10¹³</span><span>10²⁰</span><span>10²⁶</span>
-                  </div>
-                </div>
-              </div>
-
-              <button id="revealBtn" class="reveal-btn" type="button">揭曉答案</button>
-            </section>
-
-            <!-- 結果區 -->
-            <section class="result" id="resultBox" aria-live="polite" hidden>
-              <div class="verdict" id="verdict"></div>
-
-              <div class="scale-track" id="scaleTrack">
-                <div class="scale-axis"></div>
-                <div class="pin pin-you" id="pinYou"><span class="pin-flag">你</span></div>
-                <div class="pin pin-true" id="pinTrue"><span class="pin-flag">正解</span></div>
-              </div>
-              <div class="orders-note" id="ordersNote"></div>
-
-              <div class="answer-grid">
-                <div class="ag-cell">
-                  <div class="ag-label">你的估計</div>
-                  <div class="ag-value" id="yourValue"></div>
-                </div>
-                <div class="ag-cell ag-true">
-                  <div class="ag-label">真正的答案</div>
-                  <div class="ag-value" id="trueValue"></div>
-                </div>
-              </div>
-
-              <div class="explain" id="explainBox"></div>
-              <div class="source" id="sourceBox"></div>
-
-              <button id="nextBtn" class="next-btn" type="button">下一張餐巾紙 &rarr;</button>
-            </section>
-          </div>
+<main>
+<header class="pk-hero is-split">
+  <div class="pk-wrap">
+    <div>
+      <p class="pk-kicker">FERMI’S NAPKIN · 餐巾紙上的數感實驗</p>
+      <h1>費米的<br>餐巾紙</h1>
+      <p class="pk-lede">「給我一張餐巾紙，我就能估出整個世界的大小。」</p>
+      <details class="pk-fold">
+        <summary>什麼是費米估算？</summary>
+        <div>
+          <p>1945 年第一顆原子彈試爆，物理學家<strong>費米</strong>把碎紙片撒向空中，憑紙片被衝擊波吹出的距離，<strong>心算</strong>出爆炸當量——和精密儀器的結果同一個數量級。</p>
+          <p>費米估算的精神是：<strong>把難題拆成幾個你「猜得出大概」的小數字，連乘起來</strong>。重點不是猜到剛好，而是<strong>抓對「數量級」（10 的幾次方）</strong>。在這裡，只要你的答案落在正解的 <strong>10 倍以內</strong>，就算命中！</p>
         </div>
-        <p class="key-hint" aria-hidden="true">小技巧：按 <kbd>Enter</kbd> 揭曉／下一題</p>
-      </main>
-
-      <!-- 數感檔案 -->
-      <aside class="side-col enter" style="--d:6">
-        <div class="stats-card" id="statsCard">
-          <span class="paperclip" aria-hidden="true"></span>
-          <div class="stats-head">
-            <h3>你的數感檔案</h3>
-            <button id="resetBtn" class="reset-link" type="button" aria-label="清除所有估算紀錄">清除紀錄</button>
-          </div>
-          <div class="stat-tiles">
-            <div class="tile"><div class="tile-num" id="stTotal">0</div><div class="tile-cap">已估算</div></div>
-            <div class="tile"><div class="tile-num" id="stHit">0%</div><div class="tile-cap">命中數量級率</div></div>
-            <div class="tile"><div class="tile-num" id="stErr">—</div><div class="tile-cap">平均誤差（數量級）</div></div>
-            <div class="tile"><div class="tile-num" id="stStreak">0</div><div class="tile-cap">目前連勝 / 最佳</div></div>
-          </div>
-          <ul class="recent" id="recentList">
-            <li class="recent-empty">還沒有紀錄，先估一題看看吧。</li>
-          </ul>
-        </div>
-      </aside>
+      </details>
     </div>
 
-    <footer class="foot enter" style="--d:7">
-      費米的餐巾紙 · 每日小專案 · 2026-07-01 · 重點不是答對，而是學會用數量級丈量世界
-    </footer>
-  </div>
+    <div class="pk-paper is-grid" id="napkin">
+      <p class="pk-row"><span class="pk-tag" id="catChip">載入中</span><span class="pk-note" id="qCounter"></span></p>
+      <h2 id="questionText">正在從口袋裡掏餐巾紙…</h2>
 
-  <script src="static/app.js"></script>
+      <div id="estimator">
+        <p class="pk-ch">你的估計</p>
+        <p><span class="readout pk-num" id="readoutSci">1</span><span id="readoutUnit"></span>　<span class="pk-dim" id="readoutCN">約 1</span></p>
+        <div class="pair">
+          <label class="pk-field">係數<input type="number" id="mantissa" min="1" max="9.9" step="0.1" value="1" aria-label="係數，1 到 9.9"></label>
+          <label class="pk-range">數量級　10 的 <output></output> 次方<input type="range" id="exponent" min="0" max="26" step="1" value="0" aria-label="數量級：10 的次方"></label>
+        </div>
+        <button id="revealBtn" class="pk-btn" type="button">揭曉答案</button>
+      </div>
+
+      <div id="resultBox" aria-live="polite" hidden>
+        <span class="pk-stamp is-on" id="verdict"></span>
+        <div class="scale" aria-hidden="true"><i class="pin" id="pinYou"><span>你</span></i><i class="pin is-true" id="pinTrue"><span>正解</span></i></div>
+        <p id="ordersNote"></p>
+        <ul class="pk-facts">
+          <li>你的估計<span class="val" id="yourValue"></span></li>
+          <li>真正的答案<span class="val" id="trueValue"></span></li>
+        </ul>
+        <p id="explainBox"></p>
+        <p class="pk-note" id="sourceBox"></p>
+        <button id="nextBtn" class="pk-btn" type="button">下一張餐巾紙 →</button>
+      </div>
+      <p class="pk-note">小技巧：按 <kbd>Enter</kbd> 揭曉／下一題</p>
+    </div>
+  </div>
+</header>
+
+<section class="pk-beat pk-wrap">
+  <h2>你的數感檔案</h2>
+  <ul class="pk-facts pk-num">
+    <li><b id="stTotal">0</b>已估算</li>
+    <li><b id="stHit">0%</b>命中數量級率</li>
+    <li><b id="stErr">—</b>平均誤差（數量級）</li>
+    <li><b id="stStreak">0</b>目前連勝 / 最佳</li>
+  </ul>
+  <ul id="recent"></ul>
+  <button id="resetBtn" class="pk-btn is-ghost is-small" type="button" aria-label="清除所有估算紀錄">清除紀錄</button>
+</section>
+</main>
+
+<footer class="pk-foot">費米的餐巾紙 · 每日小專案 · 2026-07-01 · 重點不是答對，而是學會用數量級丈量世界</footer>
+
+<script>
+'use strict';
+/* 紀錄 key：fermi.attempts */
+const $ = PK.$, store = PK.store('fermi.');
+let currentQ = null, answered = false, parts = [];
+
+/* 題庫：所有數值皆經查證或可直接計算（見 說明.md 的資料來源），answer 以「題目單位」表示 */
+const QUESTIONS = [
+  {
+    id: 1,
+    prompt: "一年大約有多少秒？",
+    answer: 31557600, unit: "秒", category: "時間量級",
+    explanation: "365.25 天 × 24 時 × 60 分 × 60 秒 ≈ 3.16×10⁷。物理學家的口訣是「π×10⁷ 秒 ≈ 一年」，誤差不到 0.5%，超好記。",
+    source: "基本換算",
+  },
+  {
+    id: 2,
+    prompt: "一個成年人的身體大約由多少個細胞組成？",
+    answer: 3.72e13, unit: "個", category: "人體尺度",
+    explanation: "把各器官、各類細胞分別估算再加總。Bianconi 等人 2013 年得到約 3.72×10¹³（37.2 兆）個，其中超過 7 成是紅血球。",
+    source: "Bianconi et al., 2013, Annals of Human Biology",
+  },
+  {
+    id: 3,
+    prompt: "人類大腦大約有多少個神經元（neuron）？",
+    answer: 8.6e10, unit: "個", category: "人體尺度",
+    explanation: "Herculano-Houzel 用「腦湯」法（把腦組織均質化後數細胞核）算出約 860 億個，遠少於過去常說的「一兆」。",
+    source: "Herculano-Houzel, 2009",
+  },
+  {
+    id: 4,
+    prompt: "地球到月球的平均距離大約是多少公里？",
+    answer: 384400, unit: "公里", category: "天文距離",
+    explanation: "約 38.4 萬公里 ≈ 地球直徑的 30 倍。光來回約 2.56 秒，這正是阿波羅任務地月通訊的延遲。",
+    source: "天文常數",
+  },
+  {
+    id: 5,
+    prompt: "陽光從太陽到地球，大約要走多少秒？",
+    answer: 499, unit: "秒", category: "天文距離",
+    explanation: "1 天文單位 ÷ 光速 = 1.5×10⁸ km ÷ 3×10⁵ km/s ≈ 500 秒 ≈ 8 分 20 秒。你看到的太陽，是 8 分鐘前的它。",
+    source: "天文常數",
+  },
+  {
+    id: 6,
+    prompt: "台灣四大超商（7-11、全家、萊爾富、OK）合計大約有多少家門市？",
+    answer: 14000, unit: "家", category: "生活密度",
+    explanation: "約 2,300 萬人口、每約 1,600 人就有一家超商，密度世界數一數二。四大合計逾 1.4 萬家（7-11 約 8,300、全家約 4,500）。",
+    source: "台灣連鎖暨加盟協會 / 經濟日報，2025",
+  },
+  {
+    id: 7,
+    prompt: "一個人活到 80 歲，一生大約眨眼幾次？",
+    answer: 4.2e8, unit: "次", category: "費米經典",
+    explanation: "每分鐘約 15 次 × 清醒 16 時 × 60 分 × 365 天 × 80 年 ≈ 4×10⁸。這是費米估算的經典：拆成可估的小步驟連乘。",
+    source: "估算鏈（眨眼頻率 15 次/分）",
+  },
+  {
+    id: 8,
+    prompt: "聖母峰（珠穆朗瑪峰）的高度大約是多少公尺？",
+    answer: 8849, unit: "公尺", category: "地球尺度",
+    explanation: "8,849 公尺（2020 年中尼聯合測量值），約是台北 101（508 公尺）的 17 倍高。",
+    source: "2020 中尼聯測",
+  },
+  {
+    id: 9,
+    prompt: "台北 101 的高度（含尖頂）大約是多少公尺？",
+    answer: 508, unit: "公尺", category: "地球尺度",
+    explanation: "508 公尺，2004–2010 年間曾是世界最高樓。內部的 660 公噸調諧質量阻尼器是抗風神器。",
+    source: "建築公開資料",
+  },
+  {
+    id: 10,
+    prompt: "地球赤道一圈的周長大約是多少公里？",
+    answer: 40075, unit: "公里", category: "地球尺度",
+    explanation: "40,075 公里。當年「公尺」被定義成『赤道到北極距離的千萬分之一』，所以周長≈4×10⁷ 公尺並非巧合。",
+    source: "大地測量",
+  },
+  {
+    id: 11,
+    prompt: "空中巴士 A380（全球最大客機）最大起飛重量大約多少公噸？",
+    answer: 575, unit: "公噸", category: "工程量級",
+    explanation: "約 575 公噸，相當於約 100 頭非洲象。能裝下 800 多位乘客還飛得起來，本身就是工程奇蹟。",
+    source: "Airbus 規格",
+  },
+  {
+    id: 12,
+    prompt: "全世界現存、已被描述命名的鳥類大約有多少種？",
+    answer: 11000, unit: "種", category: "自然萬象",
+    explanation: "依不同名錄約 10,800–11,000 種（IOC 約 10,800、Clements 約 10,990），幾乎是哺乳類（約 6,500 種）的兩倍。",
+    source: "IOC World Bird List / Clements Checklist, 2024",
+  },
+  {
+    id: 13,
+    prompt: "1 公升的水大約含有多少個水分子？",
+    answer: 3.34e25, unit: "個", category: "微觀世界",
+    explanation: "1000 克 ÷ 18 克/莫耳 × 6.022×10²³ ≈ 3.34×10²⁵ 個。一杯水裡的分子數，比全宇宙的星星還多得多。",
+    source: "亞佛加厥常數計算",
+  },
+  {
+    id: 14,
+    prompt: "馬里亞納海溝最深處（挑戰者深淵）大約有多深，以公尺計？",
+    answer: 10935, unit: "公尺", category: "地球尺度",
+    explanation: "約 10,935 公尺，比聖母峰還高出 2 公里多。若把聖母峰丟進去，峰頂離海面仍有 2 公里深。",
+    source: "海洋測深",
+  },
+  {
+    id: 15,
+    prompt: "地球的年齡大約是多少年？",
+    answer: 4.54e9, unit: "年", category: "天文距離",
+    explanation: "約 45.4 億年，由隕石與地球岩石的鉛同位素定年得出，誤差約 1%。",
+    source: "放射性定年",
+  },
+  {
+    id: 16,
+    prompt: "撒哈拉沙漠的面積大約是多少平方公里？",
+    answer: 9200000, unit: "平方公里", category: "地球尺度",
+    explanation: "約 920 萬平方公里，和整個美國面積相當，約是台灣（3.6 萬）的 250 倍。",
+    source: "地理統計",
+  },
+  {
+    id: 17,
+    prompt: "從台北到東京的直線距離大約是多少公里？",
+    answer: 2100, unit: "公里", category: "生活密度",
+    explanation: "直線約 2,100 公里，搭飛機約 3 小時。比直覺想的遠——東京其實沒那麼近。",
+    source: "大圓距離計算",
+  },
+  {
+    id: 18,
+    prompt: "一隻家貓平均一天大約睡多少小時？",
+    answer: 15, unit: "小時", category: "自然萬象",
+    explanation: "平均 12–16 小時，幼貓與老貓更多。貓是『兼職掠食者』，沒事就省電待機。",
+    source: "動物行為學",
+  },
+];
+
+// 依『差幾倍』回傳評語。費米估算的金標準是『落在一個數量級內』。
+function verdictFor(ratio){
+  if (ratio < 2)   return ["神準", "🎯"];
+  if (ratio < 4)   return ["非常接近", "✨"];
+  if (ratio < 10)  return ["同個數量級，漂亮", "👍"];
+  if (ratio < 100) return ["差了一兩個數量級", "🤔"];
+  return ["差距不小，再想想", "🌀"];
+}
+
+
+function judgeGuess(q, guess){
+  if (guess <= 0) guess = 1e-12;   // 防呆，避免 log 爆掉
+  const ratio = Math.max(guess / q.answer, q.answer / guess);
+  const logError = Math.abs(Math.log10(guess / q.answer));
+  const within_order = ratio < 10 ? 1 : 0;
+  const [verdict, emoji] = verdictFor(ratio);
+  const attempts = store.get('attempts', []);
+  attempts.push({ question_id:q.id, guess, answer:q.answer, log_error:logError, within_order,
+    created_at:new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 19) });
+  store.set('attempts', attempts);
+  return { unit:q.unit, answer:q.answer, guess, ratio, orders:Math.round(logError * 100) / 100,
+    within_order, verdict, emoji, explanation:q.explanation, source:q.source };
+}
+
+/* 費米撒紙片 */
+const FX = ['#fffdf6','#f6f1e4','#d9952f','#1f4a9a','#a8392c','#5a7d4f'];
+const fx = PK.stage('fx', (g, w, h, t, dt) => {
+  parts = parts.filter(p => {
+    p.life += dt;
+    p.vy += 620 * dt;
+    p.vx *= (1 - 1.5 * dt);
+    p.x += (p.vx + Math.sin(p.life * p.sway * 4 + p.phase) * 26) * dt;
+    p.y += p.vy * dt;
+    p.rot += p.vr * dt;
+    if (p.life > p.ttl || p.y > h + 40) return false;
+    const flip = Math.abs(Math.cos(p.life * 6 + p.phase)) * .7 + .3;   // 翻飛感
+    g.save();
+    g.globalAlpha = PK.clamp((p.ttl - p.life) / .45, 0, 1);
+    g.translate(p.x, p.y); g.rotate(p.rot);
+    g.fillStyle = p.color; g.fillRect(-p.w / 2, -p.h * flip / 2, p.w, p.h * flip);
+    g.restore();
+    return true;
+  });
+  if (!parts.length) fx.stop();
+});
+function burst(x, y, n){
+  if (PK.reduced()) return;
+  for (let i = 0; i < n; i++){
+    const ang = -Math.PI / 2 + (Math.random() - .5) * 2, spd = 200 + Math.random() * 360;
+    parts.push({ x, y, vx:Math.cos(ang) * spd, vy:Math.sin(ang) * spd, rot:Math.random() * 6.3, vr:(Math.random() - .5) * 10,
+      w:5 + Math.random() * 7, h:8 + Math.random() * 10, color:FX[(Math.random() * FX.length) | 0],
+      life:0, ttl:1.2 + Math.random() * .7, sway:2 + Math.random() * 3, phase:Math.random() * 6.3 });
+  }
+  fx.play();
+}
+
+function currentGuess(){
+  let m = parseFloat($('mantissa').value);
+  if (isNaN(m)) m = 1;
+  return PK.clamp(m, 1, 9.9) * Math.pow(10, +$('exponent').value);
+}
+function updateReadout(){
+  const g = currentGuess(), cn = fmtCN(g);
+  $('exponent').setAttribute('aria-valuetext', `10 的 ${$('exponent').value} 次方`);
+  $('readoutSci').innerHTML = displayMain(g);
+  $('readoutUnit').textContent = currentQ ? currentQ.unit : '';
+  $('readoutCN').textContent = cn ? `約 ${cn}` : (g >= 1e20 ? '（天文數字！）' : '');
+}
+const exponent = PK.range('exponent', updateReadout);
+
+function loadQuestion(exclude){
+  const pool = QUESTIONS.filter(q => q.id !== exclude);
+  currentQ = pool[Math.floor(Math.random() * pool.length)];
+  answered = false;
+  $('catChip').textContent = currentQ.category;
+  $('qCounter').textContent = `題庫共 ${QUESTIONS.length} 題`;
+  $('questionText').textContent = currentQ.prompt;
+  $('mantissa').value = 1;
+  exponent.set(4, true);
+  $('resultBox').hidden = true;
+  $('estimator').hidden = false;
+  updateReadout();
+}
+function nextQuestion(){ if (answered) loadQuestion(currentQ.id); }
+
+function reveal(){
+  if (!currentQ || answered) return;
+  answered = true;
+  const d = judgeGuess(currentQ, currentGuess()), v = $('verdict'), cn = fmtCN(d.answer);
+  $('estimator').hidden = true;
+  $('resultBox').hidden = false;
+  v.textContent = d.emoji + ' ' + d.verdict;
+  v.style.setProperty('--c', d.within_order ? 'var(--pk-accent)' : 'var(--red)');
+  PK.replay(v, 'is-on');
+  positionPins(d.guess, d.answer);
+  const txt = d.orders < .05 ? '幾乎分毫不差' : `相差 <strong>${d.orders}</strong> 個數量級（約 ${trimNum(d.ratio)} 倍）`;
+  $('ordersNote').innerHTML = d.within_order ? `${txt} — 落在一個數量級內，這就是好估算！` : txt;
+  $('yourValue').innerHTML = displayMain(d.guess) + ' ' + d.unit;
+  $('trueValue').innerHTML = displayMain(d.answer) + ' ' + d.unit + (cn ? `　<small class="pk-dim">≈ ${cn}</small>` : '');
+  $('explainBox').innerHTML = d.explanation;
+  $('sourceBox').textContent = d.source;
+  loadStats();
+  // 命中：像費米一樣撒紙片慶祝
+  if (d.within_order) setTimeout(() => {
+    const r = v.getBoundingClientRect();
+    burst(r.left + r.width / 2, r.top + r.height / 2, d.ratio < 2 ? 96 : 60);
+  }, 320);
+}
+
+// 把「你」與「正解」放到對數軸上
+function positionPins(you, truth){
+  const ly = Math.log10(Math.max(you, 1e-12));
+  const lt = Math.log10(Math.max(truth, 1e-12));
+  let lo = Math.min(ly, lt), hi = Math.max(ly, lt);
+  const pad = Math.max(0.6, (hi - lo) * 0.35);
+  lo -= pad; hi += pad;
+  const span = (hi - lo) || 1;
+  const pos = (l) => Math.min(97, Math.max(3, ((l - lo) / span) * 100));
+  $("pinYou").style.left  = pos(ly) + "%";
+  $("pinTrue").style.left = pos(lt) + "%";
+}
+
+
+function sciParts(x){
+  if (x <= 0) return { m: 0, e: 0 };
+  let e = Math.floor(Math.log10(x));
+  let m = x / Math.pow(10, e);
+  if (m >= 9.995) { m /= 10; e += 1; }   // 浮點修正
+  return { m: Math.round(m * 10) / 10, e };
+}
+function fmtSci(x){
+  const { m, e } = sciParts(x);
+  return `${m.toFixed(1)} × 10<sup>${e}</sup>`;
+}
+function trimNum(x){
+  // 取 3 位有效數字、去除尾端 0
+  let s = x.toPrecision(3);
+  return parseFloat(s).toLocaleString("en-US");
+}
+function fmtCN(x){
+  const units = [[1e16,"京"],[1e12,"兆"],[1e8,"億"],[1e4,"萬"]];
+  for (const [v,u] of units){
+    if (x >= v && x < 1e20) return trimNum(x / v) + " " + u;
+  }
+  return null;
+}
+// 主顯示：小數值用一般寫法，大數值用科學記號（回傳 HTML）
+function displayMain(x){
+  if (x < 1e4) return Math.round(x).toLocaleString("en-US");
+  return fmtSci(x);
+}
+
+function computeStats(){
+  const attempts = store.get("attempts", []);
+  const total = attempts.length;
+  if (total === 0){
+    return {
+      total: 0, hit_rate: 0, avg_log_error: 0,
+      current_streak: 0, best_streak: 0, recent: [],
+    };
+  }
+
+  const hits = attempts.reduce((s, a) => s + (a.within_order ? 1 : 0), 0);
+  const hitRate = Math.round(100 * hits / total);
+  const avgLogError = Math.round(
+    attempts.reduce((s, a) => s + a.log_error, 0) / total * 100
+  ) / 100;
+
+  let best = 0, cur = 0;
+  for (const a of attempts){
+    if (a.within_order){
+      cur += 1;
+      best = Math.max(best, cur);
+    } else {
+      cur = 0;
+    }
+  }
+
+  const byId = {};
+  for (const q of QUESTIONS) byId[q.id] = q;
+  const recent = attempts.slice(-10).map((a) => {
+    const q = byId[a.question_id] || {};
+    return {
+      prompt: q.prompt || "（題目已不存在）",
+      guess: a.guess, answer: a.answer,
+      within_order: a.within_order,
+      log_error: Math.round(a.log_error * 100) / 100,
+      unit: q.unit || "",
+    };
+  }).reverse();
+
+  return {
+    total, hit_rate: hitRate, avg_log_error: avgLogError,
+    current_streak: cur, best_streak: best, recent,
+  };
+}
+
+function loadStats(){
+  const s = computeStats();
+  if (!s.total){
+    $('stTotal').textContent = '0'; $('stHit').textContent = '—'; $('stErr').textContent = '—'; $('stStreak').textContent = '0 / 0';
+  } else {
+    PK.roll($('stTotal'), s.total);
+    PK.roll($('stHit'), s.hit_rate, { fmt:v => Math.round(v) + '%' });
+    PK.roll($('stErr'), s.avg_log_error, { fmt:v => String(Math.round(v * 100) / 100) });
+    $('stStreak').textContent = `${s.current_streak} / ${s.best_streak}`;
+  }
+  $('recent').innerHTML = s.recent.length
+    ? s.recent.map(it => `<li><b class="${it.within_order ? 'hit' : ''}">${it.within_order ? '✓' : '✕'}</b><span>${it.prompt}</span><span class="pk-dim">差 ${it.log_error} 級</span></li>`).join('')
+    : '<li class="pk-dim">還沒有紀錄，先估一題看看吧。</li>';
+}
+
+$('mantissa').addEventListener('input', updateReadout);
+$('revealBtn').onclick = reveal;
+$('nextBtn').onclick = nextQuestion;
+$('resetBtn').onclick = () => {
+  if (!confirm('確定要清除所有估算紀錄嗎？')) return;
+  store.del('attempts'); loadStats();
+};
+// 鍵盤流：Enter 揭曉／下一題（按鈕、連結、摺疊交給原生行為）
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || (e.target.closest && e.target.closest('button,a,summary'))) return;
+  if (!answered) reveal(); else nextQuestion();
+});
+loadQuestion();
+loadStats();
+</script>
 </body>
 </html>

@@ -1,176 +1,87 @@
 <!DOCTYPE html>
-<html lang="zh-Hant">
+<html lang="zh-Hant-TW" data-skin="card" data-look="split">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>排除法 · 誰養了那條魚？</title>
+<script src="../../../assets/kit/kit.js" data-use="seg burst"></script>
 <style>
-  :root{
-    --bg:#0a0f14; --bg2:#0f1620; --ink:#eaf1f4; --dim:#9fb2bd; --faint:#647784;
-    --teal:#5cc9c1; --amber:#f4bd54; --indigo:#8ea2ff; --red:#e2685f; --green:#67d08a;
-    --line:#1e2a33; --panel:rgba(18,26,33,.66); --brd:rgba(92,201,193,.16);
-    --cell:rgba(9,14,19,.6);
-    --ease:cubic-bezier(.22,.61,.36,1); --pop:cubic-bezier(.34,1.56,.64,1);
-  }
-  *{box-sizing:border-box}
-  html,body{margin:0}
-  body{
-    background:
-      radial-gradient(1100px 640px at 12% -8%, #12202a 0%, transparent 58%),
-      radial-gradient(900px 620px at 92% 4%, #191426 0%, transparent 54%),
-      var(--bg);
-    color:var(--ink);
-    font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
-    line-height:1.6; min-height:100vh; -webkit-font-smoothing:antialiased; overflow-x:hidden;
-  }
-  .wrap{max-width:1120px; margin:0 auto; padding:24px 20px 72px}
-
-  .rise{opacity:0; transform:translateY(14px); animation:rise .7s var(--ease) forwards; animation-delay:var(--d,0s)}
-  @keyframes rise{to{opacity:1; transform:none}}
-
-  .home{display:inline-flex; align-items:center; gap:.4em; color:var(--faint); text-decoration:none;
-    font-size:.82rem; letter-spacing:.04em; transition:color .25s, transform .25s}
-  .home:hover,.home:focus-visible{color:var(--teal); transform:translateX(-3px)}
-  .home:focus-visible{outline:2px solid var(--teal); outline-offset:3px; border-radius:6px}
-  header.top{margin:18px 0 6px}
-  .kick{font-size:.72rem; letter-spacing:.4em; color:var(--indigo); text-transform:uppercase; font-weight:700}
-  h1{margin:.1em 0; font-size:clamp(2.6rem,9vw,4.4rem); font-weight:800; letter-spacing:-.01em; line-height:1;
-    background:linear-gradient(96deg,var(--teal),#bfeee9 45%,var(--amber)); -webkit-background-clip:text; background-clip:text; color:transparent}
-  .sub{color:var(--dim); font-size:clamp(1rem,2.3vw,1.12rem); max-width:46ch}
-  .sub b{color:var(--ink); font-weight:600}
-
-  .quest{display:flex; flex-wrap:wrap; align-items:center; gap:10px 14px; margin:18px 0 6px;
-    padding:14px 16px; border-radius:14px; background:var(--panel); border:1px solid var(--brd)}
-  .quest .q{font-size:1.05rem; font-weight:700}
-  .quest .q .big{font-size:1.3rem}
-  .streak{margin-left:auto; color:var(--dim); font-size:.9rem}
-  .streak b{color:var(--amber); font-size:1.05rem; font-variant-numeric:tabular-nums}
-
-  .board{display:grid; grid-template-columns:minmax(0,1fr) 320px; gap:22px; align-items:start; margin-top:14px}
-  @media(max-width:860px){ .board{grid-template-columns:1fr} }
-  .panel{background:var(--panel); border:1px solid var(--brd); border-radius:16px; padding:16px; backdrop-filter:blur(8px)}
-
-  /* 推理格 */
-  .gridwrap{overflow-x:auto; padding-bottom:4px}
-  .puzzle{display:grid; gap:7px; min-width:max-content}
-  .hd{font-size:.78rem; color:var(--faint); text-align:center; font-weight:700; align-self:end; padding-bottom:3px}
-  .hd .hh{display:block; font-size:1.05rem; color:var(--dim)}
-  .rowlab{display:flex; flex-direction:column; justify-content:center; gap:1px; padding-right:6px; white-space:nowrap}
-  .rowlab .ce{font-size:1.15rem} .rowlab .cn{font-size:.72rem; color:var(--faint)}
-  .cell{background:var(--cell); border:1px solid var(--line); border-radius:10px; padding:5px;
-    display:grid; grid-template-columns:repeat(var(--nc,2), 1fr); gap:4px; min-width:calc(var(--nc,2)*34px + 14px);
-    transition:box-shadow .3s, border-color .25s}
-  .cell.solved{border-color:rgba(244,189,84,.55); box-shadow:0 0 0 1px rgba(244,189,84,.3), 0 10px 24px -14px rgba(244,189,84,.5)}
-  .chip{appearance:none; border:0; background:rgba(255,255,255,.045); border-radius:8px; cursor:pointer;
-    width:100%; aspect-ratio:1/1; display:flex; align-items:center; justify-content:center; font-size:1.15rem;
-    padding:0; color:inherit; position:relative; transition:transform .16s var(--pop), background .2s, opacity .2s}
-  .chip:hover{background:rgba(92,201,193,.16); transform:translateY(-1px)}
-  .chip:focus-visible{outline:2px solid var(--teal); outline-offset:1px}
-  .chip.x{opacity:.24; filter:grayscale(1)}
-  .chip.x::after{content:""; position:absolute; left:14%; right:14%; top:48%; height:2px; background:var(--red); transform:rotate(-16deg); border-radius:2px}
-  .cell.solved .chip:not(.x){background:linear-gradient(160deg,rgba(244,189,84,.28),rgba(244,189,84,.08)); transform:scale(1.06)}
-  .chip.ping{animation:ping .5s var(--ease)}
-  @keyframes ping{40%{transform:scale(1.22)}100%{transform:none}}
-
-  /* 線索 */
-  .side{position:sticky; top:14px; display:flex; flex-direction:column; gap:14px}
-  @media(max-width:860px){ .side{position:static} }
-  .lbl{font-size:.72rem; letter-spacing:.16em; color:var(--faint); text-transform:uppercase; font-weight:700; margin:0 0 10px}
-  ol.clues{list-style:none; margin:0; padding:0; counter-reset:c}
-  ol.clues li{counter-increment:c; position:relative; padding:9px 10px 9px 38px; border-radius:10px; cursor:pointer;
-    font-size:.94rem; color:var(--ink); transition:background .2s, opacity .2s; border:1px solid transparent}
-  ol.clues li::before{content:counter(c); position:absolute; left:8px; top:9px; width:22px; height:22px; border-radius:50%;
-    background:rgba(142,162,255,.16); color:var(--indigo); font-size:.76rem; font-weight:800; display:flex; align-items:center; justify-content:center}
-  ol.clues li:hover{background:rgba(255,255,255,.04)}
-  ol.clues li.done{opacity:.4; text-decoration:line-through; text-decoration-color:var(--faint)}
-
-  .ctrls{display:flex; flex-wrap:wrap; gap:8px}
-  .btn{flex:1 1 auto; min-width:64px; appearance:none; border:1px solid var(--brd); background:rgba(255,255,255,.05); color:var(--ink);
-    font-family:inherit; font-size:.9rem; font-weight:600; padding:.6em .7em; border-radius:11px; cursor:pointer;
-    transition:transform .16s var(--pop), background .2s, border-color .2s}
-  .btn:hover{background:rgba(92,201,193,.15); border-color:rgba(92,201,193,.4)}
-  .btn:active{transform:translateY(1px) scale(.98)}
-  .btn:focus-visible{outline:2px solid var(--teal); outline-offset:2px}
-  .seg{display:inline-flex; background:rgba(255,255,255,.05); border:1px solid var(--brd); border-radius:11px; padding:3px}
-  .seg button{appearance:none; border:0; background:transparent; color:var(--dim); font-family:inherit; font-weight:700;
-    font-size:.86rem; padding:.4em .8em; border-radius:8px; cursor:pointer; transition:background .2s,color .2s}
-  .seg button[aria-pressed="true"]{background:linear-gradient(160deg,var(--teal),#3fa89f); color:#04110f}
-  .seg button:focus-visible{outline:2px solid var(--teal); outline-offset:2px}
-
-  .msg{min-height:1.4em; font-size:.9rem; color:var(--dim); margin-top:4px}
-  .msg.warn{color:var(--amber)} .msg.good{color:var(--green)}
-
-  footer{margin-top:32px; color:var(--faint); font-size:.82rem; text-align:center}
-
-  /* 慶祝 */
-  .win{position:fixed; inset:0; z-index:60; display:none; align-items:center; justify-content:center; padding:24px;
-    background:radial-gradient(circle at 50% 40%, rgba(16,28,30,.86), rgba(5,9,12,.95))}
-  .win.on{display:flex; animation:fade .5s ease}
-  @keyframes fade{from{opacity:0}to{opacity:1}}
-  .win .box{max-width:420px; text-align:center; animation:rise .7s var(--pop)}
-  .win .we{font-size:4rem}
-  .win h2{font-size:1.9rem; margin:.15em 0 .3em; background:linear-gradient(96deg,var(--teal),var(--amber)); -webkit-background-clip:text; background-clip:text; color:transparent}
-  .win p{color:var(--dim); line-height:1.7}
-  .win .btn{display:inline-block; flex:0; margin-top:14px; padding:.7em 1.6em}
-  .spark{position:fixed; z-index:70; width:8px; height:8px; border-radius:50%; pointer-events:none; animation:spark .72s var(--ease) forwards}
-  @keyframes spark{to{transform:translate(var(--dx),var(--dy)) scale(.2); opacity:0}}
-
-  @media(prefers-reduced-motion:reduce){
-    *{animation-duration:.001s!important; transition-duration:.05s!important}
-  }
-  .sr{position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap}
+:root{ --pk-bg:#ecdfae; --pk-ink:#23200f; --pk-accent:#1f5a8a; --cross:#ab2323; --pk-h1:clamp(64px,9vw,128px); }
+.game{ max-width:1400px; margin:0 auto; padding:66px clamp(14px,3vw,40px) 0; display:grid; gap:18px clamp(24px,3vw,44px); align-items:start;
+  grid-template-columns:minmax(0,380px) minmax(0,1fr); grid-template-areas:"head board" "clues board"; grid-template-rows:auto 1fr; }
+.head{ grid-area:head; } .board{ grid-area:board; min-width:0; margin:0; } .side{ grid-area:clues; }
+h1{ font-size:var(--pk-h1); line-height:1.05; margin:0 0 .15em; letter-spacing:-.02em; }
+.goal{ font:900 clamp(26px,2.6vw,36px)/1.3 var(--pk-head); color:var(--pk-accent); margin:0 0 .4em; }
+.head p{ margin-bottom:.6em; }
+.tools{ margin-bottom:16px; }
+.gridwrap{ overflow-x:auto; padding-bottom:4px; }
+.puzzle{ display:grid; gap:8px; min-width:max-content; }
+.hd{ font-size:14px; font-weight:700; text-align:center; align-self:end; }
+.hh{ display:block; font-size:22px; }
+.rowlab{ display:flex; flex-direction:column; justify-content:center; padding-right:6px; font-size:14px; font-weight:700; line-height:1.4; white-space:nowrap; }
+.rowlab .ce{ font-size:22px; }
+.cell{ background:var(--pk-bg); border:2px solid transparent; border-radius:12px; padding:5px; display:grid; grid-template-columns:repeat(var(--nc,2),1fr); gap:4px; min-width:calc(var(--nc,2)*34px + 14px); }
+.cell.solved{ border-color:var(--pk-accent); }
+.chip{ appearance:none; border:0; background:var(--pk-panel); border-radius:8px; cursor:pointer; width:100%; aspect-ratio:1; max-height:76px; padding:0; font-size:clamp(18px,2.2vw,30px); position:relative; transition:transform .16s, opacity .2s; }
+.chip:hover{ transform:translateY(-2px); }
+.chip.x{ opacity:.26; filter:grayscale(1); }
+.chip.x::after{ content:""; position:absolute; left:14%; right:14%; top:48%; height:3px; background:var(--cross); transform:rotate(-16deg); }
+.cell.solved .chip:not(.x){ background:color-mix(in oklab,var(--pk-accent) 22%,var(--pk-bg)); transform:scale(1.06); }
+.chip.ping{ animation:ping .5s; }
+@keyframes ping{ 40%{ transform:scale(1.22); } }
+ol.clues{ margin:0; padding:0; list-style:none; counter-reset:c; }
+ol.clues li{ counter-increment:c; display:flex; gap:10px; padding:7px 0; border-top:1px solid var(--pk-line); cursor:pointer; font-size:15.5px; line-height:1.65; }
+ol.clues li::before{ content:counter(c); font:900 18px/1.45 var(--pk-head); color:var(--pk-accent); min-width:1.3em; }
+ol.clues li.done{ opacity:.42; text-decoration:line-through; }
+.win{ position:fixed; inset:0; z-index:60; display:none; place-items:center; padding:24px; text-align:center; background:color-mix(in oklab,var(--pk-bg) 94%,transparent); }
+.win.on{ display:grid; }
+.win .we{ font-size:72px; }
+@media (max-width:980px){ .game{ grid-template-columns:minmax(0,1fr); grid-template-areas:"head" "board" "clues"; grid-template-rows:none; } :root{ --pk-h1:60px; }
+  .board{ padding:12px; } .puzzle{ gap:5px; } .cell{ min-width:calc(var(--nc,2)*28px + 8px); padding:2px; gap:3px; } .rowlab{ padding-right:0; font-size:12px; } .chip{ font-size:17px; } .hd{ font-size:12px; } }
 </style>
 </head>
 <body>
-<div class="wrap">
-  <a class="home rise" href="../../../index.html" style="--d:.02s">← 回每日小專案</a>
-  <header class="top">
-    <div class="kick rise" style="--d:.08s">邏輯推理 · 每日一題</div>
-    <h1 class="rise" style="--d:.14s">排除法</h1>
-    <p class="sub rise" style="--d:.2s">一排房子、幾位鄰居。線索不會直接告訴你答案，但把「不可能」一個個劃掉，剩下的就是真相。點格子裡的圖案＝<b>排除</b>它，每格只剩一個時就確定了。</p>
+<a class="pk-home" href="../../../index.html">← 回首頁</a>
+<main class="game">
+  <header class="head">
+    <p class="pk-kicker">邏輯推理 · 每日一題</p>
+    <h1>排除法</h1>
+    <p class="goal">🎯 目標：<span id="goal">誰養 🐟 ？</span></p>
+    <p>一排房子、幾位鄰居。線索不會直接告訴你答案，但把「不可能」一個個劃掉，剩下的就是真相。點格子裡的圖案＝<b>排除</b>它，每格只剩一個時就確定了。</p>
+    <p class="pk-note">已破解 <b class="pk-num" id="streak">0</b> 題</p>
   </header>
 
-  <div class="quest rise" style="--d:.28s">
-    <div class="q">🎯 目標：<span id="goal">誰養 🐟 ？</span></div>
-    <div class="streak">已破解 <b id="streak">0</b> 題</div>
-  </div>
-
-  <div class="board">
-    <section class="panel rise" style="--d:.34s" aria-label="推理格">
-      <div class="ctrls" style="margin-bottom:14px">
-        <span class="seg" role="group" aria-label="難度">
-          <button id="lvEasy" aria-pressed="true">輕鬆 4×4</button>
-          <button id="lvHard" aria-pressed="false">燒腦 5×5</button>
-        </span>
-        <button class="btn" id="hintBtn" style="flex:0 0 auto">💡 提示</button>
-        <button class="btn" id="checkBtn" style="flex:0 0 auto">✔ 檢查</button>
-        <button class="btn" id="clearBtn" style="flex:0 0 auto">↺ 清空</button>
-        <button class="btn" id="newBtn" style="flex:0 0 auto">🔀 換一題</button>
+  <section class="pk-panel board" aria-label="推理格">
+    <div class="pk-row tools">
+      <div class="pk-seg" role="group" aria-label="難度" id="lv">
+        <button type="button" value="easy" aria-pressed="true">輕鬆 4×4</button>
+        <button type="button" value="hard" aria-pressed="false">燒腦 5×5</button>
       </div>
-      <div class="gridwrap"><div class="puzzle" id="puzzle"></div></div>
-      <p class="msg" id="msg" aria-live="polite"></p>
-    </section>
+      <button class="pk-btn is-small" id="checkBtn">✔ 檢查</button>
+      <button class="pk-btn is-small is-ghost" id="hintBtn">💡 提示</button>
+      <button class="pk-btn is-small is-ghost" id="clearBtn">↺ 清空</button>
+      <button class="pk-btn is-small is-ghost" id="newBtn">🔀 換一題</button>
+    </div>
+    <div class="gridwrap"><div class="puzzle" id="puzzle"></div></div>
+    <p class="pk-out" id="msg" aria-live="polite"></p>
+  </section>
 
-    <aside class="side rise" style="--d:.42s">
-      <div class="panel">
-        <p class="lbl">線索（點一下可劃掉已用過的）</p>
-        <ol class="clues" id="clues"></ol>
-      </div>
-    </aside>
-  </div>
+  <aside class="side">
+    <p class="pk-ch">線索（點一下可劃掉已用過的）</p>
+    <ol class="clues" id="clues"></ol>
+  </aside>
+</main>
 
-  <footer>謎題由程式即時生成，保證唯一解、且純靠邏輯就能推出，不必猜。</footer>
-</div>
+<footer class="pk-foot">謎題由程式即時生成，保證唯一解、且純靠邏輯就能推出，不必猜。</footer>
 
 <div class="win" id="win" role="dialog" aria-modal="true" aria-labelledby="winTitle">
   <div class="box">
     <div class="we">🎉</div>
     <h2 id="winTitle">破解了！</h2>
     <p id="winMsg"></p>
-    <button class="btn" id="winNext">再來一題 →</button>
+    <button class="pk-btn" id="winNext">再來一題 →</button>
   </div>
 </div>
-<p class="sr" id="live" aria-live="polite"></p>
 
 <script>
 /* === ZEBRA_CORE_START === 邏輯謎題 solver + 生成器（唯一資料來源；tools 測試會抽這段） ===
@@ -182,7 +93,7 @@
  *   left  (c1,v1) 緊鄰在 (c2,v2) 左邊（p1+1=p2）
  *   dir   (c1,v1) 在 (c2,v2) 左邊某處（p1<p2）
  */
-function mulberry32(a){ return function(){ a|=0; a=a+0x6D2B79F5|0; var t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
+function mulberry32(a) { return PK.rng(a); }
 function popcount(m){ var c=0; while(m){ m&=m-1; c++; } return c; }
 function bits(m){ var r=[],p=0; while(m){ if(m&1) r.push(p); m>>>=1; p++; } return r; }
 function onlyBit(m){ return (m&(m-1))===0 && m!==0 ? Math.log2(m)|0 : -1; }
@@ -260,7 +171,7 @@ function trueClues(sol,N,M){
   }
   return out;
 }
-function shuffle(arr,rnd){ for(var i=arr.length-1;i>0;i--){ var j=(rnd()*(i+1))|0; var t=arr[i]; arr[i]=arr[j]; arr[j]=t; } return arr; }
+function shuffle(arr, rnd) { return PK.shuffle(arr, rnd); }
 function clueWeight(q){ return q.type==='dir'?0.35 : q.type==='pos'?0.8 : q.type==='same'?1 : q.type==='nbr'?0.9 : 0.9; }
 function generate(N,M,seed){
   var rnd=mulberry32(seed>>>0);
@@ -288,10 +199,6 @@ if(typeof module!=='undefined') module.exports={ generate, countSolutions, solva
 <script>
 (function(){
   "use strict";
-  var RM=window.matchMedia("(prefers-reduced-motion: reduce)"); var reduce=RM.matches;
-  var onRM=function(e){ reduce=e.matches; };
-  if(RM.addEventListener) RM.addEventListener("change",onRM); else if(RM.addListener) RM.addListener(onRM); /* 舊 Safari */
-
   // 主題：5 類別 × 5 值（依難度切片）。cat 0=名字,1=顏色,2=寵物,3=飲料,4=嗜好
   var CATS=[
     {name:"鄰居", emoji:"🙂", vals:[{e:"🧒",l:"小明"},{e:"👧",l:"小美"},{e:"🧑",l:"阿豪"},{e:"👩",l:"婷婷"},{e:"👴",l:"老王"}]},
@@ -328,18 +235,16 @@ if(typeof module!=='undefined') module.exports={ generate, countSolutions, solva
   var chipEls, cellEls;
   var LV={ easy:{N:4,M:4}, hard:{N:5,M:5} };
 
+  const LS='zebra.', store=PK.store(LS);
   var msg=document.getElementById("msg");
-  var live=document.getElementById("live");
   var puzzleEl=document.getElementById("puzzle");
   var cluesEl=document.getElementById("clues");
   var streakEl=document.getElementById("streak");
   var goalEl=document.getElementById("goal");
 
-  function getStreak(){ try{ return parseInt(localStorage.getItem("zebra.streak")||"0",10)||0; }catch(e){ return 0; } }
-  function setStreak(n){ try{ localStorage.setItem("zebra.streak",String(n)); }catch(e){}; streakEl.textContent=n; }
-  function saveProgress(){
-    try{ localStorage.setItem("zebra.save", JSON.stringify({lvl:lvl, seed:P.seed, elim:elim})); }catch(e){}
-  }
+  function getStreak(){ return +store.get("streak",0)||0; }
+  function setStreak(n){ store.set("streak",n); streakEl.textContent=n; }
+  function saveProgress(){ store.set("save",{lvl:lvl, seed:P.seed, elim:elim}); }
   function todaySeed(N){ var d=new Date(); return ((d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate())*31 + N)>>>0; }
 
   function newElim(N,M){ var e=[]; for(var c=0;c<M;c++){ e[c]=[]; for(var v=0;v<N;v++){ e[c][v]=[]; for(var h=0;h<N;h++) e[c][v][h]=false; } } return e; }
@@ -400,7 +305,7 @@ if(typeof module!=='undefined') module.exports={ generate, countSolutions, solva
   function toggle(c,v,h,btn){
     if(won) return;
     elim[c][v][h]=!elim[c][v][h];
-    if(!reduce && btn){ btn.classList.remove("ping"); void btn.offsetWidth; btn.classList.add("ping"); }
+    if(!PK.reduced() && btn){ PK.replay(btn, 'ping'); }
     assist();
     updateView(); saveProgress();
     checkWin();
@@ -431,8 +336,7 @@ if(typeof module!=='undefined') module.exports={ generate, countSolutions, solva
     }
   }
 
-  function setMsg(t,cls){ msg.className="msg"+(cls?" "+cls:""); msg.textContent=t; }
-  function announce(t){ live.textContent=""; setTimeout(function(){ live.textContent=t; },30); }
+  function setMsg(t,cls){ msg.style.color=cls==="warn"?"var(--pk-bad)":cls==="good"?"var(--pk-good)":""; msg.textContent=t; }
 
   // 檢查：只點出硬矛盾，不洩漏正解；全對則獲勝
   function checkBtn(){
@@ -458,21 +362,11 @@ if(typeof module!=='undefined') module.exports={ generate, countSolutions, solva
     var nm=CATS[NAME].vals[nameV];
     document.getElementById("winMsg").innerHTML="養 "+CATS[PET].vals[FISH].e+" 的是 <b>"+nm.e+nm.l+"</b>（第 "+(fishHouse+1)+" 間）。";
     setStreak(getStreak()+1);
-    setMsg("破解！","good"); announce("恭喜破解，養魚的是"+nm.l);
-    try{ localStorage.removeItem("zebra.save"); }catch(e){}
+    setMsg("破解！","good"); PK.announce("恭喜破解，養魚的是"+nm.l);
+    store.del("save");
     var w=document.getElementById("win"); w.classList.add("on");
-    if(!reduce){ var box=w.querySelector(".box"); for(var i=0;i<24;i++) setTimeout(function(){ burst(box); }, Math.random()*600); }
+    PK.burst(w.querySelector(".box"), { n:130, r:300, colors:["accent","ink","cross","good"] });
     document.getElementById("winNext").focus();
-  }
-
-  function burst(anchor){
-    if(reduce||!anchor) return;
-    var r=anchor.getBoundingClientRect(), cx=r.left+r.width/2, cy=r.top+r.height/2;
-    var cols=["#5cc9c1","#f4bd54","#8ea2ff","#67d08a"];
-    for(var i=0;i<12;i++){ var s=document.createElement("div"); s.className="spark";
-      var a=Math.PI*2*i/12, d=36+Math.random()*30; s.style.left=cx+"px"; s.style.top=cy+"px";
-      s.style.background=cols[i%cols.length]; s.style.setProperty("--dx",Math.cos(a)*d+"px"); s.style.setProperty("--dy",Math.sin(a)*d+"px");
-      document.body.appendChild(s); s.addEventListener("animationend",function(){ this.remove(); }); }
   }
 
   // 提示：在某個未定格裡，排除一個「錯的」候選
@@ -485,7 +379,7 @@ if(typeof module!=='undefined') module.exports={ generate, countSolutions, solva
     for(var i=0;i<cells.length;i++){ var c=cells[i].c, h=cells[i].h;
       for(var v=0;v<P.N;v++){ if(!elim[c][v][h] && P.sol[c][v]!==h){ // 這個候選是錯的 → 排除
         elim[c][v][h]=true; assist(); updateView(); saveProgress();
-        var b=chipEls[c+"_"+v+"_"+h]; if(b && !reduce){ b.classList.add("ping"); }
+        var b=chipEls[c+"_"+v+"_"+h]; if(b && !PK.reduced()){ b.classList.add("ping"); }
         setMsg("提示：第 "+(h+1)+" 間不是「"+CATS[c].vals[v].l+"」，幫你劃掉了一個。","");
         checkWin(); return; } }
     }
@@ -502,21 +396,15 @@ if(typeof module!=='undefined') module.exports={ generate, countSolutions, solva
   document.getElementById("winNext").addEventListener("click",function(){ document.getElementById("win").classList.remove("on"); build((Math.random()*4294967296)>>>0); });
   document.addEventListener("keydown",function(e){ /* 慶祝視窗可按 Esc 關閉，留在已破解的盤面 */
     var w=document.getElementById("win"); if(e.key==="Escape" && w.classList.contains("on")){ w.classList.remove("on"); var hb=document.getElementById("newBtn"); if(hb) hb.focus(); } });
-  function pick(l){ if(lvl===l && P) return; lvl=l;
-    document.getElementById("lvEasy").setAttribute("aria-pressed", l==="easy"?"true":"false");
-    document.getElementById("lvHard").setAttribute("aria-pressed", l==="hard"?"true":"false");
-    build(todaySeed(LV[l].N)); }
-  document.getElementById("lvEasy").addEventListener("click",function(){ pick("easy"); });
-  document.getElementById("lvHard").addEventListener("click",function(){ pick("hard"); });
+  var seg=PK.seg("lv",function(l){ if(lvl===l && P) return; lvl=l; build(todaySeed(LV[l].N)); });
 
   // ---------- 啟動：優先接續存檔，否則今日題 ----------
   streakEl.textContent=getStreak();
   (function start(){
-    var saved=null; try{ saved=JSON.parse(localStorage.getItem("zebra.save")||"null"); }catch(e){}
+    var saved=store.get("save",null);
     if(saved && (saved.lvl==="easy"||saved.lvl==="hard") && typeof saved.seed==="number"){
       lvl=saved.lvl;
-      document.getElementById("lvEasy").setAttribute("aria-pressed", lvl==="easy"?"true":"false");
-      document.getElementById("lvHard").setAttribute("aria-pressed", lvl==="hard"?"true":"false");
+      seg.set(lvl,true);
       var cfg=LV[lvl];
       // 還原 elim 需維度相符
       var ok=Array.isArray(saved.elim)&&saved.elim.length===cfg.M;

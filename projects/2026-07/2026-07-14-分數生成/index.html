@@ -1,51 +1,78 @@
 <!DOCTYPE html>
-<html lang="zh-Hant-TW">
+<html lang="zh-Hant-TW" data-skin="lab">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>分數生成 — 在瀏覽器裡訓練一個分數網路，看隨機點順著箭頭流成形狀</title>
 <meta name="description" content="AI 生成模型的另一條路：不學機率分布本身，而是學它的梯度場——分數 ∇log p，也就是「指向資料密度變高的方向」的箭頭。當場訓練一個 noise-conditional 分數網路，畫出它的分數場，再用退火 Langevin 動力學讓一群隨機點順著箭頭流回目標形狀。重現 Song & Ermon 2019 的 NCSN。">
-<link rel="stylesheet" href="style.css">
+<script src="../../../assets/kit/kit.js" data-use="seg range stage cloudnet"></script>
+<style>
+:root{ --pk-bg:#d8ebc8; --pk-ink:#17260f; --pk-accent:#285f0e; --arrow:#7a3800; --pk-h1:clamp(50px,9vw,116px); }
+.glyph-art{ justify-self:stretch; background:var(--pk-ink); color:var(--pk-bg); border-radius:var(--pk-r); padding:24px; text-align:center; display:grid; align-content:center; min-height:min(56vw,460px); }
+.glyph-art b{ font:900 clamp(120px,22vw,280px)/1.1 Georgia,var(--pk-serif); } .glyph-art span{ font:600 clamp(18px,2.4vw,26px)/1.6 var(--pk-mono); }
+@media (max-width:859px){ .pk-hero .pk-wrap{ display:flex; flex-direction:column; gap:20px; } .glyph-art{ order:-1; min-height:0; padding:8px 16px 14px; } .glyph-art b{ font-size:84px; } .glyph-art span{ font-size:16px; } }
+.pk-hero h1{ margin:0 0 .3em; }
+.pk-row.steps{ gap:8px; }
+section.pk-wrap h2 .pk-num{ color:var(--pk-accent); margin-right:.4em; }
+.head{ max-width:760px; }
+code{ font-family:var(--pk-mono); font-size:.9em; background:color-mix(in oklab, var(--pk-ink) 9%, transparent); padding:.05em .3em; overflow-wrap:anywhere; }
+.locked canvas{ opacity:.3; }
+.lock-note{ color:var(--pk-accent); font-weight:700; } section:not(.locked) .lock-note{ display:none; }
+.train-grid,.dual-view{ display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr)); gap:20px; margin-bottom:12px; align-items:start; }
+.train-grid h3{ margin-bottom:.4em; }
+.pk-cloud{ background:color-mix(in oklab, #fff 70%, var(--pk-bg)); }
+#targetCv{ max-width:340px; margin:0 auto 12px; }
+.pk-loss{ margin:10px 0 4px; }
+.setting{ display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; margin:10px 0; font-size:15px; font-weight:600; }
+.stats{ gap:12px 32px; margin:10px 0; } .stats b{ font-size:26px; }
+.view-cap{ display:flex; justify-content:space-between; flex-wrap:wrap; gap:4px 12px; font-size:15px; font-weight:700; margin-bottom:6px; } .view-cap .lvl{ font-weight:400; }
+.view-col{ margin:0; min-width:0; }
+.draw-tools,.glyph-wrap{ display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-top:10px; font-size:14.5px; }
+.sources li{ font-size:15px; margin-bottom:8px; overflow-wrap:anywhere; }
+.field-wrap{ display:grid; grid-template-columns:minmax(0,1.3fr) minmax(0,1fr); gap:24px; align-items:start; }
+@media (max-width:760px){ .field-wrap{ grid-template-columns:1fr; } }
+.sig-readout b{ font-size:34px; margin-left:6px; } .field-legend{ list-style:none; padding:0; font-size:14.5px; }
+.field-legend .dot{ display:inline-block; width:14px; height:14px; border-radius:50%; margin-right:8px; background:#006c5c; } .field-legend .arrow{ background:var(--arrow); border-radius:0; height:4px; vertical-align:middle; }
+.view-mid{ display:none; } .glyph-input{ width:4em; text-align:center; font-size:22px; padding:6px; border:2px solid var(--pk-ink); background:#fff; }
+.verdict{ font-size:19px; font-weight:700; }
+</style>
 </head>
 <body>
 
-<a class="skip" href="#main">跳到主要內容</a>
-
-<header class="topbar" id="topbar">
-  <a class="home" href="../../../index.html">← 回首頁</a>
-  <span class="kicker">學習新知</span>
-</header>
+<a class="pk-home" href="../../../index.html">← 回首頁</a>
 
 <main id="main">
 
-  <section class="hero">
-    <p class="eyebrow" data-stagger>2026 · 07 · 14</p>
-    <h1 data-stagger>分數生成</h1>
-    <p class="lede" data-stagger>
+  <header class="pk-hero is-split"><div class="pk-wrap"><div>
+    <p class="pk-kicker">2026 · 07 · 14</p>
+    <h1>分數生成</h1>
+    <p class="pk-lede">
       要教電腦「畫出像資料的東西」，最直覺的想法是學會資料的<strong>機率分布</strong> p(x)。
       但 2019 年 Song &amp; Ermon 提出一條美得驚人的捷徑——<strong>別學分布，學它的箭頭</strong>。
       每個點都畫一個箭頭，指向<strong>密度變高的方向</strong>，這個箭頭場就叫<strong>分數</strong>
       <code>s(x) = ∇ₓ log p(x)</code>。學會箭頭之後，從隨機點出發、<strong>順著箭頭一步步走</strong>，就長出新樣本。
     </p>
-    <p class="sub" data-stagger>
+    <p class="pk-note">
       這一頁不放假動畫：你會在瀏覽器裡<strong>真的訓練</strong>一個分數網路（用 denoising score matching、真的反向傳播），
       <strong>親眼看見那張分數場</strong>，再讓一群隨機點<strong>順著箭頭流回你選的形狀</strong>。
       而且會當場拆穿論文的靈魂：為什麼<strong>只用單一噪聲級會迷路</strong>，非得用<strong>多噪聲級退火</strong>不可。
     </p>
-    <div class="steps" data-stagger>
-      <span class="step"><b>1</b> 選一個分布 · 訓練分數網路</span>
+    <div class="pk-row steps">
+      <span class="pk-tag"><b>1</b> 選一個分布 · 訓練分數網路</span>
       <span class="arrow" aria-hidden="true">→</span>
-      <span class="step"><b>2</b> 看見分數場（箭頭）</span>
+      <span class="pk-tag"><b>2</b> 看見分數場（箭頭）</span>
       <span class="arrow" aria-hidden="true">→</span>
-      <span class="step"><b>3</b> 順著箭頭流回家</span>
+      <span class="pk-tag"><b>3</b> 順著箭頭流回家</span>
     </div>
-  </section>
+    </div>
+    <div class="glyph-art" aria-hidden="true"><b>∇</b><span>∇ log p(x)</span></div>
+  </div></header>
 
   <!-- ============ 步驟一：訓練分數網路 ============ -->
-  <section class="card" id="trainCard" data-stagger>
-    <div class="card-head">
-      <h2><span class="num">01</span> 訓練一個分數網路</h2>
-      <p class="card-sub">
+  <section class="pk-beat pk-wrap is-wide" id="trainCard">
+    <div class="head">
+      <h2><span class="pk-num">01</span> 訓練一個分數網路</h2>
+      <p >
         選一個 2D 目標分布（用點雲表示），或自己塗一團點。接著訓練一個小 MLP
         <code>s_θ(x, y, σ)</code>：對一個「被加了 σ 級高斯噪聲的點」，它要吐出<strong>把它推回乾淨點的方向</strong>
         （這就是分數，數學上 <code>≈ −(x̃−x)/σ²</code>）。用的是 <strong>denoising score matching</strong>——
@@ -54,11 +81,11 @@
     </div>
 
     <div class="train-grid">
-      <div class="panel">
-        <h3 class="panel-title">目標分布（點雲）</h3>
-        <canvas id="targetCv" class="cloud-cv target" role="img"
+      <div class="pk-panel">
+        <h3 >目標分布（點雲）</h3>
+        <canvas id="targetCv" class="pk-cloud" role="img"
           aria-label="目前選擇的目標分布點雲，也是自己畫時的繪圖區"></canvas>
-        <div class="seg wrap" id="shapeSeg" role="group" aria-label="選擇目標分布">
+        <div class="pk-seg" id="shapeSeg" role="group" aria-label="選擇目標分布">
           <button type="button" data-v="twopeak" aria-pressed="true">雙峰</button>
           <button type="button" data-v="blobs" aria-pressed="false">星系</button>
           <button type="button" data-v="moons" aria-pressed="false">雙月</button>
@@ -67,22 +94,22 @@
           <button type="button" data-v="draw" aria-pressed="false">自己畫</button>
         </div>
         <div class="glyph-wrap" id="glyphWrap" hidden>
-          <label for="glyphInput" class="hint-sm">打一個字：</label>
+          <label for="glyphInput" class="pk-dim">打一個字：</label>
           <input id="glyphInput" class="glyph-input" type="text" maxlength="2" value="分"
             aria-label="要生成的字" autocomplete="off">
-          <span class="hint-sm">會把這個字的筆畫取樣成點雲。</span>
+          <span class="pk-dim">會把這個字的筆畫取樣成點雲。</span>
         </div>
         <div class="draw-tools" id="drawTools" hidden>
-          <span class="hint-sm">用滑鼠或手指在上面塗，塗越多點越好。</span>
-          <button class="btn tiny ghost" id="clearDraw" type="button">清空</button>
+          <span class="pk-dim">用滑鼠或手指在上面塗，塗越多點越好。</span>
+          <button class="pk-btn is-ghost is-small" id="clearDraw" type="button">清空</button>
         </div>
       </div>
 
-      <div class="panel">
-        <h3 class="panel-title">設定與學習曲線</h3>
+      <div class="pk-panel">
+        <h3 >設定與學習曲線</h3>
         <div class="setting">
           <label id="rangeLabel">噪聲範圍 σ</label>
-          <div class="seg small" id="rangeSeg" role="group" aria-labelledby="rangeLabel">
+          <div class="pk-seg" id="rangeSeg" role="group" aria-labelledby="rangeLabel">
             <button type="button" data-v="narrow" aria-pressed="false">窄</button>
             <button type="button" data-v="std" aria-pressed="true">標準</button>
             <button type="button" data-v="wide" aria-pressed="false">寬</button>
@@ -90,35 +117,34 @@
         </div>
         <div class="setting">
           <label id="effLabel">訓練程度</label>
-          <div class="seg small" id="effortSeg" role="group" aria-labelledby="effLabel">
+          <div class="pk-seg" id="effortSeg" role="group" aria-labelledby="effLabel">
             <button type="button" data-v="fast" aria-pressed="false">快</button>
             <button type="button" data-v="std" aria-pressed="true">標準</button>
             <button type="button" data-v="fine" aria-pressed="false">精細</button>
           </div>
         </div>
-        <canvas id="curve" class="curve" role="img"
+        <canvas id="curve" class="pk-loss" role="img"
           aria-label="訓練損失隨步數下降的曲線（紫到青漸層）"></canvas>
-        <div class="legend"><span class="lg lg-loss">DSM 損失 ‖s_θ − 目標‖²（越低越好）</span></div>
-        <div class="stats">
-          <div class="stat"><span class="stat-k">步數</span><span class="stat-v" id="statStep">0 / 3800</span></div>
-          <div class="stat"><span class="stat-k">Loss</span><span class="stat-v accent" id="statLoss">—</span></div>
-        </div>
-        <div class="progress"><span class="progress-fill" id="trainBar"></span></div>
+        <div class="pk-legend"><span class="lg lg-loss">DSM 損失 ‖s_θ − 目標‖²（越低越好）</span></div>
+        <ul class="pk-facts stats">
+          <li><b id="statStep">0 / 3800</b>步數</li>
+          <li><b id="statLoss">—</b>Loss</li></ul>
+        <span class="pk-meter"><i id="trainBar"></i></span>
       </div>
     </div>
 
-    <div class="row">
-      <button class="btn primary" id="trainBtn" type="button">開始訓練</button>
-      <p class="status" id="trainStatus" role="status" aria-live="polite">
+    <div class="pk-row">
+      <button class="pk-btn" id="trainBtn" type="button">開始訓練</button>
+      <p class="pk-out" id="trainStatus" role="status" aria-live="polite">
         選好分布就按「開始訓練」。這個網路現在還沒學過任何東西。</p>
     </div>
   </section>
 
   <!-- ============ 哇時刻一：分數場 ============ -->
-  <section class="card locked" id="fieldCard" data-stagger>
-    <div class="card-head">
-      <h2><span class="num">02</span> 看見分數場</h2>
-      <p class="card-sub">
+  <section class="pk-beat pk-wrap is-wide locked" id="fieldCard">
+    <div class="head">
+      <h2><span class="pk-num">02</span> 看見分數場</h2>
+      <p >
         這就是網路學到的<strong>那張箭頭場</strong>：每一格的琥珀色箭頭，指向該處<strong>資料密度變高的方向</strong>。
         拉動下面的 σ 滑桿切換噪聲級——<strong>大噪聲時場很平滑、指向整團資料的重心；小噪聲時場很銳利、緊貼形狀輪廓。</strong>
         （亮點會沿著箭頭慢慢流動，那是示蹤粒子。）
@@ -127,7 +153,7 @@
     </div>
 
     <div class="field-wrap">
-      <canvas id="fieldCv" class="field-cv" role="img"
+      <canvas id="fieldCv" class="pk-cloud" role="img"
         aria-label="分數場：一格一格的箭頭，指向資料密度變高的方向"></canvas>
       <div class="field-side">
         <div class="sig-readout">
@@ -136,11 +162,10 @@
         </div>
         <p class="field-mode" id="fieldMode" role="status" aria-live="polite">拉滑桿看場怎麼變。</p>
         <div class="slider-row">
-          <label for="sigSlider" class="scrub-label">σ：小 ←→ 大</label>
-          <input type="range" id="sigSlider" min="0" max="100" value="50" step="1"
-            aria-label="噪聲級 σ，左端最小、右端最大">
+          <label class="pk-range">σ：小 ←→ 大<input type="range" id="sigSlider" min="0" max="100" value="50" step="1"
+            aria-label="噪聲級 σ，左端最小、右端最大"></label>
         </div>
-        <button class="chip" id="fieldShowData" type="button" aria-pressed="false">顯示目標點雲</button>
+        <button class="pk-btn is-ghost is-small" id="fieldShowData" type="button" aria-pressed="false">顯示目標點雲</button>
         <ul class="field-legend">
           <li><span class="dot arrow"></span>箭頭：分數方向 ∇log p（長度＝強度）</li>
           <li><span class="dot data"></span>亮點：沿分數流動的示蹤粒子</li>
@@ -150,10 +175,10 @@
   </section>
 
   <!-- ============ 哇時刻二：粒子順著分數流回家 ============ -->
-  <section class="card locked" id="sampleCard" data-stagger>
-    <div class="card-head">
-      <h2><span class="num">03</span> 順著分數流回家：單一噪聲級 vs 多噪聲級退火</h2>
-      <p class="card-sub">
+  <section class="pk-beat pk-wrap is-wide locked" id="sampleCard">
+    <div class="head">
+      <h2><span class="pk-num">03</span> 順著分數流回家：單一噪聲級 vs 多噪聲級退火</h2>
+      <p >
         撒一群<strong>隨機點</strong>，讓它們順著分數場走 <strong>Langevin 動力學</strong>：
         <code>x ← x + (α/2)·s_θ(x,σ) + √α·z</code>——一半是「往箭頭方向走」，一半是「隨機抖動」。
         兩邊<strong>從同一團噪聲出發</strong>：左邊只用<strong>單一（最小）噪聲級</strong>，
@@ -168,7 +193,7 @@
           <span class="dir">單一噪聲級 · 只用 σ 最小</span>
           <span class="lvl">平均離目標 <b id="nnSingle">—</b></span>
         </figcaption>
-        <canvas id="singleCv" class="sample-cv" role="img" aria-label="只用單一噪聲級的 Langevin 採樣，粒子多半在低密度區迷路"></canvas>
+        <canvas id="singleCv" class="pk-cloud" role="img" aria-label="只用單一噪聲級的 Langevin 採樣，粒子多半在低密度區迷路"></canvas>
       </figure>
       <div class="view-mid" aria-hidden="true">
         <span class="mid-vs">vs</span>
@@ -178,22 +203,22 @@
           <span class="dir accent">多噪聲級退火 · σ 由大到小</span>
           <span class="lvl"><b id="nnAnneal">—</b> · <span id="annealSig">σ = —</span> · <span id="annealPct">0%</span></span>
         </figcaption>
-        <canvas id="annealCv" class="sample-cv hero-cv" role="img" aria-label="多噪聲級退火 Langevin 採樣，粒子順著分數場流動、聚成目標形狀"></canvas>
+        <canvas id="annealCv" class="pk-cloud" role="img" aria-label="多噪聲級退火 Langevin 採樣，粒子順著分數場流動、聚成目標形狀"></canvas>
       </figure>
     </div>
 
-    <p class="verdict" id="verdict" role="status" aria-live="polite">訓練完後，按「撒一團隨機點」開始對照。</p>
-    <p class="live" id="sampleLive" role="status" aria-live="polite"></p>
+    <p class="pk-out verdict" id="verdict" role="status" aria-live="polite">訓練完後，按「撒一團隨機點」開始對照。</p>
+    <p class="pk-out" id="sampleLive" role="status" aria-live="polite"></p>
 
-    <div class="transport">
-      <button class="btn primary" id="sampleBtn" type="button" disabled>撒一團隨機點，開始採樣</button>
-      <button class="btn ghost" id="replayBtn" type="button">重撒一團</button>
+    <div class="pk-row transport">
+      <button class="pk-btn" id="sampleBtn" type="button" disabled>撒一團隨機點，開始採樣</button>
+      <button class="pk-btn is-ghost" id="replayBtn" type="button">重撒一團</button>
     </div>
 
     <div class="tune-grid">
       <div class="setting">
         <label id="lLabel">噪聲級數 L</label>
-        <div class="seg small" id="lSeg" role="group" aria-labelledby="lLabel">
+        <div class="pk-seg" id="lSeg" role="group" aria-labelledby="lLabel">
           <button type="button" data-v="5" aria-pressed="false">5</button>
           <button type="button" data-v="10" aria-pressed="true">10</button>
           <button type="button" data-v="20" aria-pressed="false">20</button>
@@ -201,7 +226,7 @@
       </div>
       <div class="setting">
         <label id="stepsLabel">每級步數</label>
-        <div class="seg small" id="stepsSeg" role="group" aria-labelledby="stepsLabel">
+        <div class="pk-seg" id="stepsSeg" role="group" aria-labelledby="stepsLabel">
           <button type="button" data-v="12" aria-pressed="false">12</button>
           <button type="button" data-v="24" aria-pressed="true">24</button>
           <button type="button" data-v="40" aria-pressed="false">40</button>
@@ -209,7 +234,7 @@
       </div>
       <div class="setting">
         <label id="epsLabel">Langevin 步長</label>
-        <div class="seg small" id="epsSeg" role="group" aria-labelledby="epsLabel">
+        <div class="pk-seg" id="epsSeg" role="group" aria-labelledby="epsLabel">
           <button type="button" data-v="small" aria-pressed="true">小</button>
           <button type="button" data-v="mid" aria-pressed="false">中</button>
           <button type="button" data-v="large" aria-pressed="false">大</button>
@@ -217,11 +242,11 @@
       </div>
     </div>
 
-    <p class="counter">你已經採樣 <b id="runCount">0</b> 次</p>
+    <p class="pk-note">你已經採樣 <b id="runCount">0</b> 次</p>
   </section>
 
   <!-- ============ 說明 ============ -->
-  <section class="prose" data-stagger>
+  <section class="pk-beat pk-wrap">
     <h2>分數（∇log p）到底是什麼？</h2>
     <p>
       想像資料分布是一片地形，<strong>密度越高的地方越高</strong>。分數就是這片地形每一點的<strong>坡度方向</strong>——
@@ -284,7 +309,7 @@
     </p>
   </section>
 
-  <section class="sources" data-stagger>
+  <section class="pk-beat pk-wrap sources">
     <h2>資料來源</h2>
     <ul>
       <li><a href="https://arxiv.org/abs/1907.05600" target="_blank" rel="noopener">Song &amp; Ermon (2019) — Generative Modeling by Estimating Gradients of the Data Distribution (NeurIPS 2019, arXiv:1907.05600)</a>：本頁重現的 NCSN 原論文，提出多噪聲級分數估計 + 退火 Langevin。</li>
@@ -297,10 +322,280 @@
   </section>
 </main>
 
-<footer class="foot">
+<footer class="pk-foot">
   <p>每日小專案 · 2026-07-14 · 全部在你的瀏覽器裡跑，沒有任何網路請求、沒有外部模型檔。</p>
 </footer>
 
-<script src="app.js"></script>
+<script>
+/* 分數生成 — 在瀏覽器裡當場訓練一個 noise-conditional 分數網路，
+ * 畫出它的分數場（∇log p 的箭頭場），再用退火 Langevin 讓一群隨機點順著箭頭流回目標形狀。
+ * 重現 Song & Ermon（NeurIPS 2019, arXiv:1907.05600）NCSN 的 2D 教學版。
+ *
+ * 零外部資源：目標形狀是程序化生成的，分數網路是純 JS 寫的，梯度是自己反向傳播算的（都在共用元件 cloudnet）。
+ * 這裡只有 NCSN 自己的部分：噪聲級、退火 Langevin、分數場，和後兩區的畫面。
+ *
+ * 演算法骨架（跟真實 NCSN 一模一樣，只是這裡資料是 2D 點、網路是小 MLP）：
+ *   分數：s_θ(x,σ) ≈ ∇ₓ log p_σ(x)                         （Stein score，指向密度變高的方向）
+ *   訓練：denoising score matching（Vincent 2011）——
+ *         對加噪點 x̃ = x + σ·ε，讓網路原始輸出 o 去預測 −ε；則 s_θ = o/σ ≈ −(x̃−x)/σ²
+ *         損失 ½‖o − (−ε)‖² 即論文用 λ(σ)=σ² 加權後的 DSM（不需歸一化常數 Z）
+ *   採樣：退火 Langevin（annealed Langevin dynamics）——
+ *         σ₁>σ₂>…>σ_L 由大到小，α_i = ε·σ_i²/σ_L²，
+ *         x ← x + (α_i/2)·s_θ(x,σ_i) + √α_i·z    （先在大噪聲找團塊，再逐級降噪精修）
+ */
+(function () {
+  'use strict';
+  var LS = 'ncsn.';
+  var C = PK.cloudnet, gauss = PK.gauss, kv = PK.store(LS), el = {};
+  PK.$$('[id]').forEach(function (e) { el[e.id] = e; });
+
+  /* ---- 這頁自己的目標分布（星系用元件內建的 blobs） ---- */
+  // 分離、不等重的分布（雙峰）最能凸顯單噪聲級的失敗（低密度鴻溝 + 混不動）；
+  // 連通分布（螺旋）則兩法差不多——這正是論文的重點，頁面誠實呈現。
+  var SHAPES = {
+    twopeak: function (r, n) {                           // 雙峰：75% 落在左團（重）、25% 在右團（輕），彼此分離
+      var P = [];
+      while (n--) P.push((r() < 0.75 ? -1.8 : 1.8) + gauss(r) * 0.15, gauss(r) * 0.15);
+      return P;
+    },
+    moons: function (r, n) { return C.shapes.moons(r, n, 0.045); },
+    spiral: function (r, n) {                            // 螺旋：一條連續彎曲的細帶（連通分布）
+      var P = [];
+      while (n--) { var f = r(), a = f * 3.1 * Math.PI, R = 0.18 + f; P.push(R * Math.cos(a) + gauss(r) * 0.035, R * Math.sin(a) + gauss(r) * 0.035); }
+      return P;
+    },
+    glyph: function (r, n) {                             // 一個字：把筆畫取樣成點雲
+      var W = 200, c = PK.el('canvas', { width: W, height: W }), g = c.getContext('2d'), hits = [], P = [];
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.font = 'bold 150px "Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif';
+      g.fillText(S.glyph, W / 2, W / 2 + 6);
+      var im = g.getImageData(0, 0, W, W).data;
+      for (var y = 0; y < W; y += 2) for (var x = 0; x < W; x += 2) if (im[(y * W + x) * 4 + 3] > 100) hits.push([(x / W - 0.5) * 3, -(y / W - 0.5) * 3]);
+      if (hits.length < 20) return C.shapes.blobs(PK.rng(1), n);
+      r = PK.rng(0x9e3 + S.glyph.charCodeAt(0));
+      while (n--) { var p = hits[(r() * hits.length) | 0]; P.push(p[0] + gauss(r) * 0.02, p[1] + gauss(r) * 0.02); }
+      return P;
+    }
+  };
+
+  /* ---- 噪聲級：幾何等比數列 σ₁>σ₂>…>σ_L（index 0 = 最大） ---- */
+  function sigmaAt(R, u) { return Math.exp(Math.log(R.min) + u * (Math.log(R.max) - Math.log(R.min))); }          // u∈[0,1]，1=σmax
+  function level(R, sigma) { return PK.clamp((Math.log(sigma) - Math.log(R.min)) / (Math.log(R.max) - Math.log(R.min)), 0, 1); }   // 反過來：網路看到的是正規化的 log σ
+  function geomSigmas(R, L) {
+    var hi = Math.log(R.max), lo = Math.log(R.min), s = [];
+    for (var i = 0; i < L; i++) s.push(Math.exp(hi + (lo - hi) * i / (L - 1)));
+    return s;
+  }
+  /* ---- 一筆訓練樣本：隨機挑一級 σ，加上 σ·ε，要網路猜 −ε（把它推回乾淨點的方向） ---- */
+  function noiseSample(R) {
+    return function (x, y, r) {
+      var s = sigmaAt(R, r()), ex = gauss(r), ey = gauss(r);                       // σ ~ log-uniform[σmin,σmax]
+      return [x + s * ex, y + s * ey, level(R, s), -ex, -ey];
+    };
+  }
+  /* ---- 退火 Langevin 採樣器 ---- */
+  // 預設走過整條 σ 階梯（σ₁→σ_L），α_i = ε·σ_i²/σ_L²。
+  // single：只用最小的 σ_L，α = ε，跑同樣多的總步數（算力對等的對照組）。
+  function makeSampler(net, R, sigmas, steps, eps, X, single) {
+    var last = sigmas[sigmas.length - 1], total = sigmas.length * steps, idx = 0;
+    var api = {
+      X: X, near: new Float64Array(X.length / 2), sigma: sigmas[0], phase: 0,       // near：每顆粒子離目標多遠（著色用）
+      isDone: function () { return idx >= total; },
+      step: function (r) {                                                         // 走一個 Langevin sweep（全部粒子一步）
+        if (idx >= total) return false;
+        var sigma = single ? last : sigmas[(idx / steps) | 0], alpha = single ? eps : eps * sigma * sigma / (last * last), u = level(R, sigma), q = Math.sqrt(alpha);
+        for (var m = 0; m < X.length; m += 2) {
+          var o = C.run(net, X[m], X[m + 1], u);                                    // s = o/σ
+          X[m] = X[m] + alpha / 2 * (o[0] / sigma) + q * gauss(r);
+          X[m + 1] = X[m + 1] + alpha / 2 * (o[1] / sigma) + q * gauss(r);
+        }
+        api.sigma = sigma; api.phase = ++idx / total;
+        return true;
+      },
+      runAll: function (r) { while (api.step(r)); }
+    };
+    return api;
+  }
+
+  var SHAPE_LABELS = { twopeak: '雙峰（一大一小）', blobs: '星系（四團）', moons: '雙月', spiral: '螺旋', glyph: '一個字', draw: '自己畫' };
+  var RANGES = { narrow: { min: 0.06, max: 1.1 }, std: { min: 0.04, max: 2.0 }, wide: { min: 0.03, max: 2.8 } };   // σ 範圍（改它需要重訓）；σmax 要大到能跨越資料最大間距
+  var EFFORT = { fast: 2200, std: 3800, fine: 5400 };
+  var EPSOPT = { small: 0.0003, mid: 0.0006, large: 0.0012 };   // Langevin 步長 ε（小步長最能凸顯單噪聲級迷路）
+  var GRID = 19, VB = 3;                             // 分數場網格解析度；view 半寬（資料座標），容納 N(0,σmax²) 的初始噪聲雲
+  var rng = PK.rng(Date.now() ^ 0x9e3779b9);
+  var S = { shape: 'twopeak', range: 'std', effort: 'std', glyph: '分', L: 10, steps: 24, eps: 'small' }, runCount = kv.get('runCount', 0);
+  Object.keys(S).forEach(function (k) { S[k] = kv.get(k, S[k]); });
+  function say(t) { el.trainStatus.textContent = t; }
+  function lock(on) { el.fieldCard.classList.toggle('locked', on); el.sampleCard.classList.toggle('locked', on); el.sampleBtn.disabled = on; }
+  function markStale(why) { if (bench.ready) { say(why + ' 分數網路需要重新訓練，才能反映新設定。'); lock(true); } }
+
+  /* ---- 訓練 ---- */
+  var U = 22 / 320, DOT = { px: 22, mid: 0.4, a: 0.4 }, HOME = C.sprite('#006c5c', DOT), LOST = C.sprite('#5c2da0', DOT);   // 青綠：目標資料、已歸位；紫：還在迷路
+  var net = null, learned = null;                    // 練好的網路，和它學的那團點
+  var pad = C.pad('targetCv', { ext: VB, size: 0.7 * U, spr: HOME, tools: 'drawTools', clear: 'clearDraw', ink: 'rgba(92,52,170,0.55)', spread: 0.1, max: 1200, rng: rng, change: markStale });
+  function goal() { return (pad.cloud || learned).pts; }
+  function showShape() {
+    pad.set(S.shape === 'draw' ? null : C.cloud(S.shape, 800, SHAPES[S.shape]));
+    el.glyphWrap.hidden = S.shape !== 'glyph';
+  }
+  var bench = C.bench({
+    at: 'trainCard', btn: 'trainBtn', step: 'statStep', loss: 'statLoss', bar: 'trainBar', curve: 'curve', tint: '#5c34aa', top: 1.15, ms: 13,
+    start: function () {
+      sampling = false;
+      if (!pad.cloud || pad.cloud.n < 40) { say('請先在上面塗出至少一小團點（越多越好），再開始訓練。'); return; }
+      lock(true);
+      say('正在做 denoising score matching：每步一個 128 點的 minibatch，對加了隨機噪聲級的點預測「把它推回乾淨點的方向」，梯度自己反向傳播。');
+      return C.trainer({ data: pad.cloud, steps: EFFORT[S.effort], sample: noiseSample(RANGES[S.range]), out: 0.4, jitter: 0.008, ema: 0.996, smooth: 0.92, lr: 0.004, rng: rng, netRng: PK.rng((rng() * 1e9) | 0) });
+    },
+    done: function (t) {
+      net = t.ema; learned = t.data;
+      say('訓練完成：DSM 損失從約 1.0 降到 ' + t.loss.toFixed(3) + '。這一個網路已經同時學會所有噪聲級的分數——往下看它的分數場，再讓隨機點順著它流回家。');
+      lock(false);
+      tracers = new Float64Array(56).map(function () { return gauss(rng) * RANGES[S.range].max; });
+      showField(); resetSampler(); sync();
+      if (!PK.reduced()) el.fieldCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+  });
+
+  /* ---- 哇時刻一：分數場 ---- */
+  var fieldSigma = 0, tracers = null;                // 目前顯示的 σ；場上的示蹤粒子（沿分數往資料聚，離開就重生）
+  function dots(g, w, h, P, size, alpha) { C.dots(g, w, h, P, { ext: VB, size: size * U, alpha: alpha, spr: HOME }); }
+  var field = PK.stage('fieldCv', function (g, w, h) {
+    if (!tracers) return;
+    if (el.fieldShowData.getAttribute('aria-pressed') === 'true') dots(g, w, h, goal(), 0.6, 0.28);        // 底：淡淡的目標點雲
+    var A = C.axes(w, h, VB), cell = 2 * VB / GRID, u = level(RANGES[S.range], fieldSigma);
+    for (var i = 0; i < GRID * GRID; i++) {
+      var x = -VB + cell * (i % GRID + 0.5), y = -VB + cell * (((i / GRID) | 0) + 0.5);
+      var o = C.run(net, x, y, u), mag = Math.hypot(o[0], o[1]), t = Math.min(1, mag / 1.3);          // 畫原始輸出 o（= σ·s），尺度在各 σ 間可比
+      if (mag >= 1e-4) drawArrow(g, A.x(x), A.y(y), o[0] / mag, -o[1] / mag, cell * 0.62 * A.k * (0.28 + 0.72 * t), 0.22 + 0.6 * t);
+    }
+    dots(g, w, h, tracers, 0.5, 0.9);
+  });
+  function drawArrow(g, x, y, dx, dy, len, alpha) {
+    var ex = x + dx * len, ey = y + dy * len, ah = len * 0.42, aw = ah * 0.5;
+    g.strokeStyle = g.fillStyle = 'rgba(98,45,0,' + alpha + ')'; g.lineWidth = 1.4; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(x, y); g.lineTo(ex, ey); g.stroke();
+    g.beginPath(); g.moveTo(ex, ey);
+    g.lineTo(ex - dx * ah - dy * aw, ey - dy * ah + dx * aw); g.lineTo(ex - dx * ah + dy * aw, ey - dy * ah - dx * aw);
+    g.closePath(); g.fill();
+  }
+  function showField() {
+    var u = el.sigSlider.value / 100;
+    fieldSigma = sigmaAt(RANGES[S.range], u);
+    el.sigVal.textContent = fieldSigma.toFixed(3);
+    el.fieldMode.textContent = u > 0.66 ? '大噪聲：場很平滑，指向整團資料的重心'
+      : u < 0.34 ? '小噪聲：場很銳利，緊貼形狀的輪廓' : '中噪聲：場開始收攏到各個團塊';
+    field.dirty();
+  }
+  function fieldFrame() {
+    var R = RANGES[S.range], u = level(R, fieldSigma), k = Math.min(0.09, 0.5 * fieldSigma);
+    for (var i = 0; i < tracers.length; i += 2) {
+      var x = tracers[i], y = tracers[i + 1], o = C.run(net, x, y, u), nx = x + k * o[0], ny = y + k * o[1];
+      if (Math.abs(nx) > VB || Math.abs(ny) > VB || Math.hypot(nx - x, ny - y) < 0.002) { nx = gauss(rng) * R.max; ny = gauss(rng) * R.max; }   // 聚了或跑出去 → 重生
+      tracers[i] = nx; tracers[i + 1] = ny;
+    }
+    field.dirty();
+  }
+
+  /* ---- 哇時刻二：退火 vs 單一噪聲級 ---- */
+  var anneal = null, single = null, nnAnneal = 0, nnSingle = 0, sampling = false, sampRng = null, lastSay = 0;     // 兩個採樣器；兩邊平均離目標多遠
+  var annealView = sampleView('annealCv'), singleView = sampleView('singleCv');
+  var sync = C.loops([
+    ['fieldCard', function () { return bench.ready && !PK.reduced(); }, fieldFrame],
+    ['sampleCard', function () { return sampling; }, sampleFrame]
+  ]);
+  function sampleView(id) {                          // 底下是淡淡的目標；粒子離目標夠近變青綠，否則是紫色
+    return C.view(id, { ext: VB, size: 0.72 * U, under: function (g, w, h, s) { dots(g, w, h, s.aim, 0.6, 0.16); } });
+  }
+  function showSample(view, s) {
+    view.show(s.X, 0, { aim: goal(), spr: function (i, g) { var home = s.near[i] < 0.16; g.globalAlpha = home ? 0.9 : 0.72; return home ? HOME : LOST; } });
+    return C.nearest(s.X, goal(), s.near);
+  }
+  function measure() { nnAnneal = showSample(annealView, anneal); nnSingle = showSample(singleView, single); }
+  function resetSampler() {
+    if (!bench.ready) return;
+    var M = window.innerWidth < 560 ? 170 : 260, R = RANGES[S.range], sig = geomSigmas(R, S.L), r = PK.rng((rng() * 1e9) | 0);
+    var X = new Float64Array(M * 2).map(function () { return gauss(r) * R.max; });      // 從寬高斯 N(0,σmax²) 撒出的一團隨機噪聲，兩邊共用
+    anneal = makeSampler(net, R, sig, S.steps, EPSOPT[S.eps], X);
+    single = makeSampler(net, R, sig, S.steps, EPSOPT[S.eps], X.slice(), true);
+    sampling = false;
+    measure();
+    el.sampleBtn.textContent = '撒一團隨機點，開始採樣';
+    el.verdict.textContent = '兩邊都從同一團隨機噪聲出發（平均離目標 ' + nnAnneal.toFixed(2) + '）。按下採樣，看誰能流回家。';
+    el.sampleLive.textContent = '準備好了：左邊只用最小的單一噪聲級，右邊走完整條退火階梯。';
+  }
+  function startSampling() {
+    if (!bench.ready) return;
+    if (anneal.isDone() || single.isDone()) resetSampler();
+    kv.set('runCount', ++runCount); el.runCount.textContent = runCount;
+    sampRng = PK.rng((rng() * 1e9) | 0);
+    if (PK.reduced()) {                              // 減少動態：直接算完、顯示結果
+      anneal.runAll(sampRng); single.runAll(PK.rng((rng() * 1e9) | 0));
+      finishSampling(); return;
+    }
+    sampling = true;
+    el.sampleBtn.textContent = '採樣中…';
+    el.sampleLive.textContent = '退火 Langevin 進行中：右邊先在大噪聲下找到團塊，再逐級降噪精修。';
+    sync();
+  }
+  function sampleFrame() {
+    var t0 = performance.now(), more = true;
+    while (more && performance.now() - t0 < 15) { more = anneal.step(sampRng); more = single.step(sampRng) || more; }
+    measure(); showNumbers(false);
+    if (anneal.isDone() && single.isDone()) finishSampling();
+  }
+  function finishSampling() {
+    sampling = false;
+    measure(); showNumbers(true);
+    el.sampleBtn.textContent = '再撒一團，重新採樣';
+    var ratio = nnSingle / Math.max(nnAnneal, 1e-6), label = SHAPE_LABELS[S.shape];
+    if (ratio >= 1.5) {
+      el.verdict.innerHTML = '退火收斂到平均 <b>' + nnAnneal.toFixed(3) + '</b>；單一噪聲級卡在 <b>'
+        + nnSingle.toFixed(3) + '</b>——差了約 <b>' + ratio.toFixed(1) + ' 倍</b>。左邊有一群點迷在兩團中間的低密度鴻溝裡，'
+        + '而且左右團的比例也錯了。這就是論文要用多噪聲級的原因。';
+      el.sampleLive.textContent = '採樣完成。右邊順著分數場流回了「' + label + '」；左邊只有靠近資料的點被收攏，一大群在低密度區迷了路。';
+    } else {
+      el.verdict.innerHTML = '這個分布是連通、沒有低密度鴻溝的，所以單一噪聲級（<b>' + nnSingle.toFixed(3)
+        + '</b>）也能收斂，和退火（<b>' + nnAnneal.toFixed(3) + '</b>）差不多——這也是論文誠實的一面。'
+        + '換成「<b>雙峰</b>」這種分離、不等重的分布，單一噪聲級立刻就迷路了。';
+      el.sampleLive.textContent = '採樣完成。連通的「' + label + '」兩法都收斂了；想看差距，換成「雙峰」再跑一次。';
+    }
+  }
+  function showNumbers(quiet) {
+    var pct = Math.round(anneal.phase * 100), now = performance.now();
+    el.nnSingle.textContent = nnSingle.toFixed(3); el.nnAnneal.textContent = nnAnneal.toFixed(3);
+    el.annealSig.textContent = 'σ = ' + anneal.sigma.toFixed(3); el.annealPct.textContent = pct + '%';
+    if (quiet || now - lastSay < 400) return;
+    lastSay = now;
+    el.sampleLive.textContent = '退火進度 ' + pct + '%，目前噪聲級 σ=' + anneal.sigma.toFixed(3);
+  }
+
+  /* ---- 綁定 ---- */
+  function pick(id, key, fn) {                       // 切換鈕：還原上次的選擇，改了就記住
+    PK.seg(id, function (v) { S[key] = isNaN(v) ? v : +v; kv.set(key, S[key]); fn(); }).set(S[key], true);
+  }
+  function showSteps() { el.statStep.textContent = '0 / ' + EFFORT[S.effort]; }
+  pick('shapeSeg', 'shape', function () { showShape(); markStale('你換了目標分布，'); });
+  pick('rangeSeg', 'range', function () { markStale('你改了噪聲範圍 σ，'); });
+  pick('effortSeg', 'effort', function () { showSteps(); markStale('你改了訓練程度，'); });
+  pick('lSeg', 'L', resetSampler);
+  pick('stepsSeg', 'steps', resetSampler);
+  pick('epsSeg', 'eps', resetSampler);
+  el.glyphInput.value = S.glyph;
+  el.glyphInput.addEventListener('input', function () {
+    S.glyph = (el.glyphInput.value || '分').slice(0, 1); kv.set('glyph', S.glyph);
+    if (S.shape === 'glyph') { showShape(); markStale('你改了字，'); }
+  });
+  el.sampleBtn.addEventListener('click', startSampling);
+  el.replayBtn.addEventListener('click', function () { resetSampler(); startSampling(); });
+  PK.range('sigSlider', showField);
+  el.fieldShowData.addEventListener('click', function () {
+    this.setAttribute('aria-pressed', this.getAttribute('aria-pressed') !== 'true');
+    field.dirty();
+  });
+  el.runCount.textContent = runCount;
+  showShape(); showSteps();
+})();
+</script>
 </body>
 </html>

@@ -1,212 +1,195 @@
 <!DOCTYPE html>
-<html lang="zh-Hant">
+<html data-look="corner" lang="zh-Hant-TW" data-skin="poster">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>搶跑生成 · 小模型打草稿、大模型驗收</title>
 <meta name="description" content="Speculative decoding 看得見的動畫：便宜的小模型一口氣猜好幾個字，貴的大模型一次平行驗收——接受猜對的、修正第一個猜錯的，最後產生的文字和大模型慢慢寫的一模一樣，卻快了好幾倍。">
-<link rel="stylesheet" href="style.css">
+<script src="../../../assets/kit/kit.js" data-use="range seg"></script>
+<style>
+:root{ --pk-bg:#ff9d4d; --pk-ink:#271003; --pk-accent:#4a1060; --ok:#0a4f1c; --no:#8c001b; --pk-h1:clamp(70px,15vw,200px); }
+.pk-hero{ align-items:flex-start; min-height:0; padding:62px 0 10px; }
+.pk-hero h1{ margin:0; line-height:1.05; letter-spacing:-.05em; white-space:nowrap; }
+.pk-hero h1 i{ font-style:normal; color:var(--pk-accent); display:inline-block; translate:.08em 0; }
+.pk-hero .pk-lede{ max-width:56em; margin:.6em 0 0; font-size:17px; }
+h2 span{ color:var(--pk-accent); margin-right:.4em; }
+code,.formula{ font-family:var(--pk-mono); font-size:.92em; }
+.formula{ border-left:0; font-weight:700; padding:8px 12px; background:var(--pk-panel); }
+.set{ display:grid; gap:20px 56px; align-items:start; }
+.set > *{ min-width:0; }
+.set .pk-facts{ grid-template-columns:1fr 1fr; margin:0 0 18px; } .set .pk-facts b{ font-size:clamp(34px,5vw,60px); }
+.set .pk-meter{ height:6px; }
+#sweet{ display:flex; align-items:flex-end; gap:8px; height:110px; margin-top:6px; }
+#sweet button{ flex:1; height:100%; display:flex; flex-direction:column; justify-content:flex-end; align-items:center; gap:2px; border:0; background:none; padding:0; cursor:pointer; font-weight:700; }
+#sweet i{ width:100%; height:calc(var(--v) * 84px); background:color-mix(in oklab, var(--pk-ink) 26%, var(--pk-bg)); transition:height .3s; }
+#sweet .cur i{ background:var(--pk-accent); } #sweet .best i{ background:var(--pk-ink); } #sweet .cur span{ color:var(--pk-accent); text-decoration:underline; }
+.pk-band{ --pk-bg:#2e0a3c; --pk-ink:#ffeedd; --pk-accent:#ffac61; --ok:#8fe39a; --no:#ff8c9a; }
+#commit{ font:700 clamp(24px,3.6vw,38px)/1.6 var(--pk-serif); min-height:3.2em; }
+.tk.done{ color:var(--pk-accent); }
+#stage{ display:flex; flex-wrap:wrap; gap:10px; min-height:84px; margin:10px 0; transition:opacity .2s; }
+#stage.verifying{ opacity:.55; }
+.slot{ position:relative; width:clamp(52px,7vw,84px); aspect-ratio:1; display:grid; place-items:center; font:800 clamp(28px,4vw,48px) var(--pk-serif); border:3px solid var(--pk-line); transition:background .2s,opacity .2s; }
+.slot.draft{ border-color:var(--pk-ink); }
+.slot.accept,.slot.correct{ border-color:var(--ok); background:var(--ok); color:var(--pk-bg); }
+.slot.reject{ border-color:var(--no); background:var(--no); color:var(--pk-bg); }
+.slot.off{ opacity:.3; }
+.slot small{ position:absolute; top:0; right:4px; font:700 15px var(--pk-sans); }
+.t-ok{ color:var(--ok); font-weight:700; } .t-no{ color:var(--no); font-weight:700; }
+.race{ display:grid; gap:24px; grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr)); margin-bottom:18px; }
+.race > div{ border-top:6px solid var(--pk-ink); padding-top:10px; } .race > .spec{ border-color:var(--pk-accent); }
+.race h3{ margin:0; } .race small{ font-weight:400; font-size:14px; }
+.out{ font:600 22px/1.9 var(--pk-serif); min-height:7.6em; }
+.rtk.acc{ background:color-mix(in oklab, var(--ok) 22%, var(--pk-bg)); } .rtk.cor{ background:color-mix(in oklab, var(--pk-accent) 22%, var(--pk-bg)); }
+.bar{ display:flex; align-items:center; gap:12px; } .bar .pk-meter{ flex:1; } .bar b{ font-size:28px; }
+.spec .pk-meter > i{ background:var(--pk-accent); } .pk-meter > i{ background:var(--pk-ink); }
+.big-n{ font:900 40px var(--pk-head); }
+@media (min-width:860px){ .set{ grid-template-columns:1fr 1.1fr; } }
+</style>
 </head>
 <body>
-<a class="back" href="../../../index.html" aria-label="回到每日小專案首頁">← 回首頁</a>
+<a class="pk-home" href="../../../index.html">← 回首頁</a>
 
-<main class="page">
+<header class="pk-hero">
+  <div class="pk-wrap is-wide">
+    <p class="pk-kicker">科學趣聞 · 大模型推論加速</p>
+    <h1>搶跑<i>生成</i></h1>
+    <p class="pk-lede">大模型一次只吐一個字、很慢。有個聰明的加速法叫 <strong>推測解碼（speculative decoding）</strong>：讓一個<b>便宜的小模型</b>先一口氣猜好幾個字（草稿），再讓<b>貴的大模型一次平行驗收</b>——接受前面猜對的、在第一個猜錯的地方修正並繼續。神奇的是：<strong>最後產生的文字和大模型自己慢慢生成的一模一樣，卻快了好幾倍。</strong>這頁把這個過程做成看得見的動畫。</p>
+  </div>
+</header>
 
-  <header class="hero">
-    <p class="eyebrow" data-fade="1">科學趣聞 · 大模型推論加速</p>
-    <h1 data-fade="1">搶跑生成</h1>
-    <p class="lede" data-fade="2">
-      大模型一次只吐一個字、很慢。有個聰明的加速法叫 <strong>推測解碼（speculative decoding）</strong>：
-      讓一個<span class="hl">便宜的小模型</span>先一口氣猜好幾個字（草稿），再讓<span class="hl">貴的大模型一次平行驗收</span>——
-      接受前面猜對的、在第一個猜錯的地方修正並繼續。神奇的是：<strong>最後產生的文字和大模型自己慢慢生成的一模一樣，卻快了好幾倍。</strong>
-      這頁把這個過程做成看得見的動畫。
-    </p>
-  </header>
-
-  <!-- ① 設定 -->
-  <section class="panel" data-fade="2" aria-labelledby="h-set">
-    <div class="panel-head">
-      <h2 id="h-set"><span class="step">1</span>設定</h2>
-      <p>選一份語料，調小模型的聰明度與草稿長度。右邊四個數字會即時反應。</p>
-    </div>
-
-    <div class="chips" id="corpusChips" role="group" aria-label="選擇語料"><span class="lbl">語料</span></div>
-
-    <div class="controls" style="margin-top:14px">
-      <label class="slider" for="gamma">
-        <span class="top"><span>草稿長度 γ<em>（一次猜幾個）</em></span><b id="gammaVal">4</b></span>
-        <input type="range" id="gamma" min="1" max="8" step="1" value="4" aria-describedby="gammaVal">
-      </label>
-      <label class="slider" for="kappa">
-        <span class="top"><span>小模型聰明度<em>（越高越常猜中）</em></span><b id="kappaVal">62%</b></span>
-        <input type="range" id="kappa" min="0" max="100" step="1" value="62" aria-describedby="kappaVal">
-      </label>
-      <label class="slider" for="cost">
-        <span class="top"><span>小模型成本比 c<em>（相對大模型一次）</em></span><b id="costVal">15%</b></span>
-        <input type="range" id="cost" min="5" max="50" step="1" value="15" aria-describedby="costVal">
-      </label>
-    </div>
-
-    <div class="readouts" aria-live="polite">
-      <div class="rd">
-        <span class="k">實測猜中率 α</span><span class="v" id="alpha">—</span>
-        <span class="track"></span><span class="fill" id="alphaBar"></span>
+<main>
+  <section class="pk-wrap is-wide pk-beat">
+    <h2><span>1</span>設定</h2>
+    <p>選一份語料，調小模型的聰明度與草稿長度。右邊四個數字會即時反應。</p>
+    <div class="set">
+      <div>
+        <div class="pk-row"><span>語料</span><div class="pk-seg" id="corpusChips" role="group" aria-label="選擇語料"></div></div>
+        <label class="pk-range">草稿長度 γ（一次猜幾個） <output></output><input type="range" id="gamma" min="1" max="8" step="1" value="4"></label>
+        <label class="pk-range">小模型聰明度（越高越常猜中） <output data-unit="%"></output><input type="range" id="kappa" min="0" max="100" step="1" value="62"></label>
+        <label class="pk-range">小模型成本比 c（相對大模型一次） <output data-unit="%"></output><input type="range" id="cost" min="5" max="50" step="1" value="15"></label>
       </div>
-      <div class="rd"><span class="k">每輪平均產出（字／呼叫）</span><span class="v" id="tpr">—</span></div>
-      <div class="rd"><span class="k">加速 · 大模型呼叫次數</span><span class="v" id="spCalls">—</span></div>
-      <div class="rd"><span class="k">加速 · 估計時間（含草稿成本）</span><span class="v" id="spTime">—</span></div>
-    </div>
-
-    <div class="sweet-wrap">
-      <div class="sweet-head">
-        <span>加速（估計時間）如何隨草稿長度 γ 變化 →有個甜蜜點</span>
-        <span>點長條可切換 γ</span>
+      <div>
+        <ul class="pk-facts" aria-live="polite">
+          <li><b id="alpha">—</b>實測猜中率 α<span class="pk-meter"><i id="alphaBar"></i></span></li>
+          <li><b id="tpr">—</b>每輪平均產出（字／呼叫）</li>
+          <li><b id="spCalls">—</b>加速 · 大模型呼叫次數</li>
+          <li><b id="spTime">—</b>加速 · 估計時間（含草稿成本）</li>
+        </ul>
+        <p class="pk-note">加速（估計時間）如何隨草稿長度 γ 變化 →有個甜蜜點。點長條可切換 γ</p>
+        <div id="sweet" role="group" aria-label="不同草稿長度的估計加速"></div>
+        <p class="pk-note" id="sweetNote"></p>
       </div>
-      <div class="sweet" id="sweet" role="list" aria-label="不同草稿長度的估計加速"></div>
-      <p class="sweet-note" id="sweetNote"></p>
     </div>
   </section>
 
-  <!-- ② 一輪推測解碼 -->
-  <section class="panel" data-fade="2" aria-labelledby="h-round">
-    <div class="panel-head">
-      <h2 id="h-round"><span class="step">2</span>看一輪推測解碼</h2>
-      <p>小模型一口氣吐 γ 個草稿 → 大模型<strong>一次平行驗收</strong> → 接受猜對的（<span class="tag-green">綠</span>）、在第一個不一致處<span class="tag-red">拒絕</span>並由大模型修正，再從修正處繼續。</p>
-    </div>
-
-    <div class="commit-box" id="commit" aria-label="已生成的文字"></div>
-
-    <div class="stage-wrap">
-      <div class="stage-label">
-        <span class="pill">小模型草稿</span> → <span class="pill">大模型驗收</span>
+  <section class="pk-band pk-theme">
+    <div class="pk-wrap is-wide">
+      <h2><span>2</span>看一輪推測解碼</h2>
+      <p>小模型一口氣吐 γ 個草稿 → 大模型<strong>一次平行驗收</strong> → 接受猜對的（<span class="t-ok">綠</span>）、在第一個不一致處<span class="t-no">拒絕</span>並由大模型修正，再從修正處繼續。</p>
+      <div id="commit" aria-label="已生成的文字"></div>
+      <span class="pk-ch">小模型草稿 → 大模型驗收</span>
+      <div id="stage" aria-hidden="true"></div>
+      <p class="pk-out" id="roundStatus" aria-live="polite"></p>
+      <ul class="pk-facts">
+        <li><b id="tCallsA">0</b>大模型呼叫次數</li>
+        <li><b id="genCount">0</b>已生成字數</li>
+        <li><b id="spA">×—</b>目前加速（字／呼叫）</li>
+      </ul>
+      <div class="pk-row">
+        <button class="pk-btn" id="stepBtn">▶ 跑一輪</button>
+        <button class="pk-btn is-ghost" id="autoBtn" aria-pressed="false">自動播放</button>
+        <button class="pk-btn is-ghost" id="resetBtn">重來</button>
       </div>
-      <div class="stage" id="stage" aria-hidden="true"></div>
-    </div>
-
-    <p class="round-status" id="roundStatus" aria-live="polite"></p>
-
-    <div class="mini-metrics">
-      <div class="mini"><span class="k">大模型呼叫次數</span><span class="v" id="tCallsA">0</span></div>
-      <div class="mini"><span class="k">已生成字數</span><span class="v" id="genCount">0</span></div>
-      <div class="mini"><span class="k">目前加速（字／呼叫）</span><span class="v" id="spA">×—</span></div>
-    </div>
-
-    <div class="actions">
-      <button class="btn primary" id="stepBtn"><span class="ico" aria-hidden="true">▶</span>跑一輪</button>
-      <button class="btn" id="autoBtn" aria-pressed="false">自動播放</button>
-      <button class="btn ghost" id="resetBtn">重來</button>
     </div>
   </section>
 
-  <!-- ③ 計速對照 -->
-  <section class="panel" id="race" data-fade="2" aria-labelledby="h-race">
-    <div class="panel-head">
-      <h2 id="h-race"><span class="step">3</span>哇時刻：計速對照</h2>
-      <p>並排跑「大模型自己一個一個生成」與「推測解碼」。用<strong>大模型被呼叫的次數</strong>當成本指標——每個刻度＝一次大模型呼叫。看兩邊產生<strong>完全相同</strong>的文字，但右邊用的呼叫次數少很多。</p>
-    </div>
-
-    <div class="race-grid">
-      <div class="race-col big">
-        <div class="race-head"><span class="name">大模型逐字</span><span class="sub">每次呼叫吐 1 個字</span></div>
-        <div class="race-out" id="raceBig" aria-label="大模型逐字輸出"></div>
-        <div class="bar-row">
-          <div class="bar-track"><div class="bar-fill" id="barBig"></div></div>
-          <span class="bar-num">呼叫 <b id="tickBig">0</b></span>
-        </div>
+  <section class="pk-wrap is-wide pk-beat" id="race">
+    <h2><span>3</span>哇時刻：計速對照</h2>
+    <p>並排跑「大模型自己一個一個生成」與「推測解碼」。用<strong>大模型被呼叫的次數</strong>當成本指標——每個刻度＝一次大模型呼叫。看兩邊產生<strong>完全相同</strong>的文字，但右邊用的呼叫次數少很多。</p>
+    <div class="race">
+      <div>
+        <h3>大模型逐字 <small>每次呼叫吐 1 個字</small></h3>
+        <div class="out" id="raceBig" aria-label="大模型逐字輸出"></div>
+        <div class="bar"><span class="pk-meter"><i id="barBig"></i></span>呼叫 <b id="tickBig">0</b></div>
       </div>
-      <div class="race-col spec">
-        <div class="race-head"><span class="name">推測解碼</span><span class="sub">每次呼叫吐一整輪</span></div>
-        <div class="race-out" id="raceSpec" aria-label="推測解碼輸出"></div>
-        <div class="bar-row">
-          <div class="bar-track"><div class="bar-fill" id="barSpec"></div></div>
-          <span class="bar-num">呼叫 <b id="tickSpec">0</b></span>
-        </div>
+      <div class="spec">
+        <h3>推測解碼 <small>每次呼叫吐一整輪</small></h3>
+        <div class="out" id="raceSpec" aria-label="推測解碼輸出"></div>
+        <div class="bar"><span class="pk-meter"><i id="barSpec"></i></span>呼叫 <b id="tickSpec">0</b></div>
       </div>
     </div>
-
-    <div class="race-foot">
-      <div class="actions">
-        <button class="btn primary" id="raceBtn" aria-pressed="false">開始賽跑</button>
-        <button class="btn ghost" id="raceReset">重來</button>
-      </div>
-      <span class="race-speed">加速 <b id="raceSpeed">×—</b></span>
-      <span class="identical" id="raceIdentical" aria-live="polite"></span>
+    <div class="pk-row">
+      <button class="pk-btn" id="raceBtn" aria-pressed="false">開始賽跑</button>
+      <button class="pk-btn is-ghost" id="raceReset">重來</button>
+      <span>加速 <b class="big-n" id="raceSpeed">×—</b></span>
+      <b id="raceIdentical" aria-live="polite"></b>
     </div>
   </section>
 
-  <!-- ④ 接受／拒絕規則 -->
-  <section class="panel" data-fade="2" aria-labelledby="h-rule">
-    <div class="panel-head">
-      <h2 id="h-rule"><span class="step">4</span>為什麼「完全相同」？接受／拒絕規則</h2>
-      <p>加速卻不改變結果，靠的是一條保證輸出分布不變的接受規則——這是<strong>精確、無損</strong>的，不是近似。</p>
-    </div>
-    <div class="rule">
-      <div class="box">
+  <section class="pk-wrap is-wide pk-beat">
+    <h2><span>4</span>為什麼「完全相同」？接受／拒絕規則</h2>
+    <p>加速卻不改變結果，靠的是一條保證輸出分布不變的接受規則——這是<strong>精確、無損</strong>的，不是近似。</p>
+    <div class="pk-cols">
+      <div>
         <h3>一般規則（取樣）</h3>
         <p>設大模型在某位置的機率為 <code>p</code>、小模型為 <code>q</code>，小模型抽到草稿字 <code>x</code>。以下列機率<strong>接受</strong>：</p>
-        <div class="formula">accept 機率 = min(1, p(x) / q(x))</div>
-        <p>若<span class="tag-red">拒絕</span>，就從<strong>修正後的分布</strong>重新抽一個字：</p>
-        <div class="formula">p'(x) ∝ max(0, p(x) − q(x))</div>
+        <p class="formula">accept 機率 = min(1, p(x) / q(x))</p>
+        <p>若<span class="t-no">拒絕</span>，就從<strong>修正後的分布</strong>重新抽一個字：</p>
+        <p class="formula">p'(x) ∝ max(0, p(x) − q(x))</p>
         <p>可以證明：這樣產生的字，分布<strong>恰好等於直接用大模型取樣</strong>。所以是無損的。</p>
       </div>
-      <div class="box">
+      <div>
         <h3>本頁的貪婪特例（動畫所示）</h3>
         <p>當溫度→0（每步都取機率最大者），上面的規則會化簡成很直覺的一句：</p>
-        <div class="formula">草稿字 == 大模型的選擇 ？ 接受 : 拒絕→改成大模型的選擇</div>
-        <p>於是<span class="tag-green">接受</span>的都是大模型本來就會選的字；一旦草稿和大模型分岔，就在那個位置換成大模型的字，再往下繼續。每個吐出來的字，都等於大模型在該位置的選擇——<strong>因此和大模型逐字生成逐字相同</strong>。</p>
+        <p class="formula">草稿字 == 大模型的選擇 ？ 接受 : 拒絕→改成大模型的選擇</p>
+        <p>於是<span class="t-ok">接受</span>的都是大模型本來就會選的字；一旦草稿和大模型分岔，就在那個位置換成大模型的字，再往下繼續。每個吐出來的字，都等於大模型在該位置的選擇——<strong>因此和大模型逐字生成逐字相同</strong>。</p>
         <p>加速從哪來？大模型驗收 γ+1 個位置只需<strong>一次</strong>平行前向；接受了幾個，就一次前進幾個字。</p>
       </div>
     </div>
+    </section>
+
+  <section class="pk-wrap pk-beat">
+    <h3>這是玩具模型</h3>
+    <p>本頁的「大模型」「小模型」是兩個 <strong>n-gram 下一字預測器</strong>（大模型高階、小模型低階），純粹用來把演算法演出來，<strong>不呼叫任何 LLM／API</strong>。「小模型聰明度」是一個讓你探索的旋鈕，用決定性方式調整草稿的猜中率。真實系統的 draft／target 是神經網路，但<strong>接受／拒絕規則、無損保證，以及加速的來源（草稿平行驗收）都與這裡一致</strong>。</p>
   </section>
 
-  <!-- ⑤ 誠實聲明 -->
-  <div class="note" data-fade="2">
-    <h3>這是玩具模型</h3>
-    <p>
-      本頁的「大模型」「小模型」是兩個 <strong>n-gram 下一字預測器</strong>（大模型高階、小模型低階），純粹用來把演算法演出來，<strong>不呼叫任何 LLM／API</strong>。「小模型聰明度」是一個讓你探索的旋鈕，用決定性方式調整草稿的猜中率。
-      真實系統的 draft／target 是神經網路，但<strong>接受／拒絕規則、無損保證，以及加速的來源（草稿平行驗收）都與這裡一致</strong>。
-    </p>
-  </div>
-
-  <!-- ⑥ facts -->
-  <section class="facts" data-fade="2">
+  <section class="pk-wrap is-wide pk-beat">
     <h2>幾個查證過的重點</h2>
-    <div class="fact-grid">
-      <article class="fact">
-        <div class="fact-no">01</div>
+    <div class="pk-cols">
+      <div>
+        <div class="pk-ch">01</div>
         <h3>兩篇同期的原始論文</h3>
         <p>Google 的 <strong>Leviathan、Kalman、Matias（2022→ICML 2023）</strong>與 DeepMind 的 <strong>Chen 等（2023）</strong>幾乎同時提出。前者叫 speculative decoding，後者叫 speculative sampling，核心相同。</p>
-      </article>
-      <article class="fact">
-        <div class="fact-no">02</div>
+      </div>
+      <div>
+        <div class="pk-ch">02</div>
         <h3>典型 2–3 倍加速</h3>
         <p>兩篇都回報約 <strong>2×–3×</strong>。DeepMind 用 700 億參數的 Chinchilla 測得 <strong>2–2.5×</strong>，<strong>不改動模型、不犧牲品質</strong>。翻譯／摘要等任務見到 2.3×–3.4×。</p>
-      </article>
-      <article class="fact">
-        <div class="fact-no">03</div>
+      </div>
+      <div>
+        <div class="pk-ch">03</div>
         <h3>無損，不是近似</h3>
         <p>修正後的拒絕重採，讓輸出分布<strong>精確等於</strong>大模型單獨取樣（DeepMind 說法：在硬體數值精度內完全保持 target 分布）。快，但一個字都不變。</p>
-      </article>
-      <article class="fact">
-        <div class="fact-no">04</div>
+      </div>
+      <div>
+        <div class="pk-ch">04</div>
         <h3>加速取決於兩件事</h3>
         <p>小模型的<strong>猜中率 α</strong>與<strong>大小模型的成本比</strong>。猜太多但常錯反而浪費草稿算力——所以 γ 有個<strong>甜蜜點</strong>，本頁的長條圖就在畫它。</p>
-      </article>
-      <article class="fact">
-        <div class="fact-no">05</div>
+      </div>
+      <div>
+        <div class="pk-ch">05</div>
         <h3>後來的變體</h3>
         <p><strong>Medusa</strong>（多預測頭）、<strong>EAGLE</strong>（在特徵層外插）、<strong>blockwise</strong> 平行解碼等，都在讓「草稿」更準或更省，但驗收與無損的骨架不變。</p>
-      </article>
-      <article class="fact">
-        <div class="fact-no">06</div>
+      </div>
+      <div>
+        <div class="pk-ch">06</div>
         <h3>核心觀察</h3>
         <p>平行對一小段草稿「評分」的延遲，和從大模型抽<strong>一個</strong>字差不多。既然驗收幾乎免費，就讓便宜的小模型去搶跑。</p>
-      </article>
+      </div>
     </div>
-  </section>
+    </section>
 
-  <!-- ⑦ sources -->
-  <section class="sources" data-fade="2">
+  <section class="pk-wrap pk-beat pk-note">
     <h3>資料來源</h3>
     <ul>
       <li>Leviathan, Y., Kalman, M., &amp; Matias, Y. (2023). <em>Fast Inference from Transformers via Speculative Decoding.</em> ICML 2023, PMLR 202:19274–19286.（arXiv:2211.17192，2022）<a href="https://arxiv.org/abs/2211.17192" target="_blank" rel="noopener">arXiv</a></li>
@@ -215,11 +198,630 @@
       <li>語料為公共領域文本：唐詩（王之渙〈登鸛雀樓〉、孟浩然〈春曉〉、孟郊〈遊子吟〉）、《三字經》、《論語·學而》。</li>
     </ul>
   </section>
-
-  <p class="foot" data-fade="2">每日小專案 · 2026-07-15</p>
-
 </main>
 
-<script src="app.js"></script>
+<footer class="pk-foot">每日小專案 · 2026-07-15</footer>
+
+<script>
+/* 搶跑生成 · Speculative Decoding 玩具示範
+ * 純靜態、零外部資源、不呼叫任何 LLM／API、離線可跑。
+ * 核心演算法寫成環境無關的純函式（供瀏覽器與 node 測試共用）。
+ */
+'use strict';
+
+/* ══════════════════════════════════════════════════════════
+ * 一、核心：亂數、n-gram 模型、機率分布運算、兩種解碼器
+ * 這一整段不碰任何 DOM，node 端 require 後即可測試。
+ * ════════════════════════════════════════════════════════ */
+
+/* mulberry32：可設種子的確定性亂數，回傳 [0,1) */
+function makeRng(seed) { return PK.rng(seed); }
+
+/* 內建小語料（公共領域文本，去標點只留字元）。
+ * 高階模型（大模型）能近乎確定地重現這些句子；
+ * 低階模型（小模型草稿）常常一致、但在分岔處偶爾猜錯。 */
+const CORPORA = [
+  { id: 'tang', name: '唐詩選', seed: '白日依',
+    text: '白日依山盡黃河入海流欲窮千里目更上一層樓春眠不覺曉處處聞啼鳥夜來風雨聲花落知多少慈母手中線遊子身上衣臨行密密縫意恐遲遲歸誰言寸草心報得三春暉' },
+  { id: 'sanzi', name: '三字經', seed: '人之初',
+    text: '人之初性本善性相近習相遠苟不教性乃遷教之道貴以專昔孟母擇鄰處子不學斷機杼養不教父之過教不嚴師之惰子不學非所宜幼不學老何為玉不琢不成器人不學不知義' },
+  { id: 'lunyu', name: '論語·學而', seed: '學而時',
+    text: '學而時習之不亦說乎有朋自遠方來不亦樂乎人不知而不慍不亦君子乎吾日三省吾身為人謀而不忠乎與朋友交而不信乎傳不習乎' }
+];
+
+/* 建 n-gram 計數表（含 0..order-1 各階，供退避 backoff） */
+function buildModel(text, order) {
+  const chars = Array.from(text);
+  const counts = [];
+  for (let k = 0; k < order; k++) counts[k] = new Map();
+  for (let i = 0; i < chars.length; i++) {
+    const nxt = chars[i];
+    for (let k = 0; k < order; k++) {
+      if (i - k < 0) break;
+      const ctx = chars.slice(i - k, i).join('');
+      let m = counts[k].get(ctx);
+      if (!m) { m = new Map(); counts[k].set(ctx, m); }
+      m.set(nxt, (m.get(nxt) || 0) + 1);
+    }
+  }
+  return { order: order, counts: counts, vocab: Array.from(new Set(chars)).sort() };
+}
+
+/* 給定上下文，取最高可用階的機率分布（stupid backoff） */
+function distAt(model, ctxArr, maxOrder) {
+  const mo = Math.min(maxOrder, model.order);
+  for (let k = mo - 1; k >= 0; k--) {
+    const ctx = ctxArr.slice(ctxArr.length - k).join('');
+    const m = model.counts[k].get(ctx);
+    if (m) {
+      let tot = 0;
+      for (const v of m.values()) tot += v;
+      const d = new Map();
+      for (const [t, c] of m) d.set(t, c / tot);
+      return { dist: d, usedOrder: k };
+    }
+  }
+  const d = new Map();
+  const p = 1 / model.vocab.length;
+  for (const t of model.vocab) d.set(t, p);
+  return { dist: d, usedOrder: -1 };
+}
+
+/* 兩個分布依比例 kappa 內插並歸一化：小模型 = (1-κ)低階 + κ大模型 */
+function mixDist(a, b, k) {
+  const d = new Map();
+  for (const [t, p] of a) d.set(t, (1 - k) * p);
+  for (const [t, p] of b) d.set(t, (d.get(t) || 0) + k * p);
+  let tot = 0;
+  for (const v of d.values()) tot += v;
+  if (tot > 0) for (const [t, v] of d) d.set(t, v / tot);
+  return d;
+}
+
+/* argmax：機率最大者；同分時以字元順序穩定 tie-break，確保可重現 */
+function argmaxDist(d) {
+  let best = null, bp = -1;
+  for (const [t, p] of d) {
+    if (p > bp || (p === bp && (best === null || t < best))) { bp = p; best = t; }
+  }
+  return best;
+}
+
+/* 反 CDF 取樣，u ∈ [0,1)。以字元排序保證確定性 */
+function sampleFromDist(d, u) {
+  const items = Array.from(d.entries()).sort((a, b) => (a[0] < b[0] ? -1 : 1));
+  let c = 0;
+  for (const [t, p] of items) { c += p; if (u < c) return t; }
+  return items[items.length - 1][0];
+}
+
+/* 修正分布：normalize(max(0, p - q))，即拒絕時的重採來源 */
+function residualDist(p, q) {
+  const d = new Map();
+  const toks = new Set([...p.keys(), ...q.keys()]);
+  let tot = 0;
+  for (const t of toks) {
+    const r = Math.max(0, (p.get(t) || 0) - (q.get(t) || 0));
+    if (r > 0) { d.set(t, r); tot += r; }
+  }
+  if (tot > 0) for (const [t, v] of d) d.set(t, v / tot);
+  return d;
+}
+
+/* 建立本頁用的目標（大）與草稿（小）預測器 */
+const TARGET_ORDER = 4;
+const DRAFT_ORDER = 2;
+
+/* 決定性雜湊 → [0,1)，讓「小模型聰明度」平順控制猜中率（可重現） */
+function hashUnit(str) {
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return ((h >>> 0) % 100000) / 100000;
+}
+function secondBest(dist, top) {
+  let best = null, bp = -1;
+  for (const [t, p] of dist) {
+    if (t !== top && (p > bp || (p === bp && (best === null || t < best)))) { bp = p; best = t; }
+  }
+  return best;
+}
+
+/* 大模型＝高階 n-gram（近乎確定，作為 ground truth）。
+ * 小模型＝以低階 n-gram 為形狀的便宜草稿；用 kappa（0..1）平順調整它
+ * 「猜中大模型選擇」的比率：以上下文的決定性雜湊決定這一格猜中或猜錯，
+ * 猜錯時提出一個像樣的替代字（低階 argmax 或次高），讓拒絕→修正看得見。
+ * 草稿怎麼構造都不影響無損性——接受／拒絕規則只看草稿與大模型是否一致。 */
+function makePredictors(text, kappa) {
+  const big = buildModel(text, TARGET_ORDER);
+  const bi = buildModel(text, DRAFT_ORDER);
+  const uni = buildModel(text, 1);
+  const pOf = (ctx) => distAt(big, ctx, TARGET_ORDER).dist;
+  const qOf = (ctx) => {
+    const p = pOf(ctx);
+    const tTop = argmaxDist(p);
+    const biD = distAt(bi, ctx, DRAFT_ORDER).dist;
+    let alt = argmaxDist(biD);
+    if (alt === tTop) alt = secondBest(p, tTop) || argmaxDist(distAt(uni, ctx, 1).dist);
+    if (alt == null) alt = tTop;
+    const winner = (hashUnit(ctx.join('')) < kappa) ? tTop : alt;
+    const q = new Map(biD);
+    let mx = 0; for (const v of q.values()) mx = Math.max(mx, v);
+    q.set(winner, Math.max(q.get(winner) || 0, mx) + 0.15);
+    let tot = 0; for (const v of q.values()) tot += v;
+    if (tot > 0) for (const [t, v] of q) q.set(t, v / tot);
+    return q;
+  };
+  return { pOf: pOf, qOf: qOf, big: big };
+}
+
+/* ── 大模型單獨貪婪解碼（逐 token，每 token 一次大模型呼叫）── */
+function targetOnlyGreedy(opt) {
+  const pOf = opt.pOf, steps = opt.steps;
+  let ctx = opt.context.slice();
+  const out = [];
+  let targetCalls = 0;
+  while (out.length < steps) {
+    const t = argmaxDist(pOf(ctx));
+    targetCalls++;
+    out.push(t);
+    ctx = ctx.concat(t);
+  }
+  return { tokens: out, targetCalls: targetCalls };
+}
+
+/* ── Speculative decoding（貪婪版；為論文 min(1,p/q)+residual 規則在
+ *    溫度→0 時的精確特例）。小模型一次吐 gamma 個草稿，大模型一次
+ *    平行驗收（每輪僅 1 次大模型呼叫），接受相符前綴、在第一個不符處
+ *    以大模型的選擇修正並繼續。輸出與 targetOnlyGreedy 逐 token 相同。 ── */
+function specDecodeGreedy(opt) {
+  const pOf = opt.pOf, qOf = opt.qOf, gamma = opt.gamma, steps = opt.steps;
+  let ctx = opt.context.slice();
+  const out = [];
+  let targetCalls = 0;
+  const rounds = [];
+  let acceptedTotal = 0, evaluatedTotal = 0;
+  while (out.length < steps) {
+    /* 小模型：自迴歸吐 gamma 個草稿 token（便宜、快） */
+    const draft = [];
+    let dctx = ctx.slice();
+    for (let i = 0; i < gamma; i++) {
+      const d = argmaxDist(qOf(dctx));
+      draft.push(d);
+      dctx = dctx.concat(d);
+    }
+    /* 大模型：一次平行驗收 gamma+1 個位置（1 次呼叫） */
+    targetCalls++;
+    const targets = [];
+    let tctx = ctx.slice();
+    for (let i = 0; i <= gamma; i++) {
+      targets.push(argmaxDist(pOf(tctx)));
+      if (i < gamma) tctx = tctx.concat(draft[i]);
+    }
+    /* 接受相符前綴，在第一個不符處停下 */
+    let accepted = 0;
+    for (let i = 0; i < gamma; i++) {
+      if (draft[i] === targets[i]) accepted++;
+      else break;
+    }
+    const corrected = accepted < gamma;   // true=有拒絕修正；false=全接受＋bonus
+    /* 輸出接受的草稿 */
+    for (let i = 0; i < accepted; i++) out.push(draft[i]);
+    /* 再輸出一個：拒絕時＝修正 token；全接受時＝bonus token。
+     * 兩者皆為 targets[accepted] = 大模型在該位置的選擇 */
+    const extra = targets[accepted];
+    out.push(extra);
+    ctx = ctx.concat(draft.slice(0, accepted)).concat([extra]);
+    acceptedTotal += accepted;
+    evaluatedTotal += accepted + (corrected ? 1 : 0);
+    rounds.push({
+      draft: draft.slice(),
+      targets: targets.slice(),
+      accepted: accepted,
+      corrected: corrected,
+      correctedTok: corrected ? extra : null,
+      bonusTok: corrected ? null : extra,
+      emitted: accepted + 1
+    });
+  }
+  return {
+    tokens: out.slice(0, steps),
+    targetCalls: targetCalls,
+    rounds: rounds,
+    acceptedTotal: acceptedTotal,
+    evaluatedTotal: evaluatedTotal
+  };
+}
+
+/* ── 論文的隨機接受／拒絕規則：回傳一輪的「第一個」輸出 token。
+ *    接受草稿 x 的機率 = min(1, p(x)/q(x))；拒絕時自 residual 重採。
+ *    第一個 token 的邊際分布恰為 p（無損保證的分布形式）。 ── */
+function specSampleOnce(pOf, qOf, context, gamma, rng) {
+  let dctx = context.slice();
+  const draft = [], qd = [];
+  for (let i = 0; i < gamma; i++) {
+    const dist = qOf(dctx);
+    const tok = sampleFromDist(dist, rng());
+    draft.push(tok); qd.push(dist);
+    dctx = dctx.concat(tok);
+  }
+  const p0 = pOf(context), q0 = qd[0], d0 = draft[0];
+  const pv = p0.get(d0) || 0, qv = q0.get(d0) || 1e-12;
+  if (rng() <= Math.min(1, pv / qv)) return d0;             // 接受草稿
+  return sampleFromDist(residualDist(p0, q0), rng());        // 拒絕→重採修正
+}
+
+/* 給定接受率 α、草稿長度 γ、草稿成本比 c，估計理論加速 */
+function expectedTokensPerRound(alpha, gamma) {
+  if (alpha >= 0.999999) return gamma + 1;
+  return (1 - Math.pow(alpha, gamma + 1)) / (1 - alpha);
+}
+function walltimeSpeedup(alpha, gamma, cost) {
+  return expectedTokensPerRound(alpha, gamma) / (cost * gamma + 1);
+}
+
+const SPEC_CORE = {
+  makeRng, buildModel, distAt, mixDist, argmaxDist, sampleFromDist, residualDist,
+  makePredictors, targetOnlyGreedy, specDecodeGreedy, specSampleOnce,
+  expectedTokensPerRound, walltimeSpeedup,
+  TARGET_ORDER, DRAFT_ORDER, CORPORA
+};
+if (typeof module !== 'undefined' && module.exports) module.exports = SPEC_CORE;
+
+/* ══════════════════════════════════════════════════════════
+ * 二、介面與動畫（僅在瀏覽器執行）
+ * ════════════════════════════════════════════════════════ */
+if (typeof document !== 'undefined') (function () {
+  const $ = (s) => document.querySelector(s);
+  const LS = 'spec.';
+  const store = PK.store(LS);
+  const clamp = PK.clamp;
+  const sleep = (ms) => new Promise((res) => setTimeout(res, PK.reduced() ? 0 : ms));
+
+  /* 狀態 */
+  const state = {
+    corpusId: store.get('corpus', 'tang'),
+    gamma: clamp(parseInt(store.get('gamma', 4), 10) || 4, 1, 8),
+    kappa: clamp(parseInt(store.get('kappa', 62), 10) || 62, 0, 100),
+    cost: clamp(parseInt(store.get('cost', 15), 10) || 15, 5, 50)
+  };
+
+  let predictors, seedArr, steps, big, spec;
+  function rebuild() {
+    const corpus = CORPORA.find((c) => c.id === state.corpusId) || CORPORA[0];
+    predictors = makePredictors(corpus.text, state.kappa / 100);
+    seedArr = Array.from(corpus.seed);
+    const total = Array.from(corpus.text).length;
+    steps = clamp(total - seedArr.length, 8, 34);
+    big = targetOnlyGreedy({ pOf: predictors.pOf, context: seedArr, steps: steps });
+    spec = specDecodeGreedy({ pOf: predictors.pOf, qOf: predictors.qOf, context: seedArr, gamma: state.gamma, steps: steps });
+    updateReadouts();
+    drawSweet();
+  }
+
+  /* ── 讀數 ── */
+  function updateReadouts() {
+    const alpha = spec.evaluatedTotal > 0 ? spec.acceptedTotal / spec.evaluatedTotal : 0;
+    const tpr = spec.tokens.length / spec.rounds.length;      // 每輪平均產出＝呼叫加速
+    const timeSp = walltimeSpeedup(alpha, state.gamma, state.cost / 100);
+    rollTo($('#alpha'), alpha * 100, '%', 0);
+    rollTo($('#tpr'), tpr, '', 2);
+    rollTo($('#spCalls'), big.targetCalls / spec.targetCalls, '×', 2);
+    rollTo($('#spTime'), timeSp, '×', 2);
+    meter('alphaBar', alpha);
+  }
+
+  /* ── 甜蜜點長條：加速（時間）隨 γ 變化，含成本 c ── */
+  function drawSweet() {
+    const host = $('#sweet');
+    if (!host) return;
+    const alpha = spec.evaluatedTotal > 0 ? spec.acceptedTotal / spec.evaluatedTotal : 0;
+    const c = state.cost / 100;
+    const vals = [];
+    for (let g = 1; g <= 8; g++) vals.push(walltimeSpeedup(alpha, g, c));
+    const max = Math.max.apply(null, vals);
+    const best = vals.indexOf(max) + 1;
+    const had = host.contains(document.activeElement);
+    host.textContent = '';
+    vals.forEach((v, i) => {
+      const g = i + 1;
+      const col = PK.el('button', { type: 'button', 'aria-pressed': g === state.gamma, 'aria-label': 'γ=' + g + '，估計加速 ' + v.toFixed(2) + ' 倍' + (g === best ? '（甜蜜點）' : ''), onclick: () => setGamma(g) }, PK.el('i'), PK.el('span', null, String(g)));
+      col.className = (g === state.gamma ? 'cur ' : '') + (g === best ? 'best' : '');
+      col.style.setProperty('--v', max > 0 ? v / max : 0);
+      host.appendChild(col);
+      if (had && g === state.gamma) col.focus();
+    });
+    $('#sweetNote').textContent = '目前甜蜜點：γ = ' + best + '（此語料、猜中率與成本比下，估計時間加速最高）';
+  }
+
+  function meter(id, v) { PK.$(id).style.setProperty('--v', v); }
+  function rollTo(el, target, suffix, dec) {
+    PK.roll(el, target, { from: el._pkv === undefined ? target : el._pkv, ms: 420, fmt: (v) => v.toFixed(dec) + suffix });
+  }
+
+  /* ══════════ 動畫：一輪 speculative decoding ══════════ */
+  const anim = { running: false, auto: false, ctx: null, out: [], calls: 0, roundIdx: 0 };
+
+  function animReset() {
+    anim.running = false; anim.auto = false; anim.ctx = seedArr.slice();
+    anim.out = []; anim.calls = 0; anim.roundIdx = 0;
+    $('#autoBtn').setAttribute('aria-pressed', 'false');
+    $('#autoBtn').textContent = '自動播放';
+    renderCommit();
+    $('#stage').innerHTML = '';
+    $('#roundStatus').textContent = '按「跑一輪」看小模型打草稿、大模型驗收。';
+    $('#tCallsA').textContent = '0';
+    $('#genCount').textContent = '0';
+    $('#spA').textContent = '×—';
+    setAnimButtons(false);
+  }
+
+  function renderCommit() {
+    const host = $('#commit');
+    host.innerHTML = '';
+    const seed = document.createElement('span'); seed.className = 'tk seed';
+    seed.textContent = seedArr.join('');
+    host.appendChild(seed);
+    anim.out.forEach((t) => {
+      const s = document.createElement('span'); s.className = 'tk done';
+      s.textContent = t; host.appendChild(s);
+    });
+    if (anim.out.length === 0 && seedArr.length === 0) host.textContent = '（空）';
+  }
+
+  function setAnimButtons(busy) {
+    $('#stepBtn').disabled = busy;
+    $('#resetBtn').disabled = busy;
+  }
+
+  async function runRound() {
+    if (anim.running) return;
+    if (anim.out.length >= steps) { animDone(); return; }
+    anim.running = true; setAnimButtons(true);
+    const g = state.gamma;
+    const stage = $('#stage');
+    stage.innerHTML = '';
+
+    /* 預算這一輪（用純函式，確保與驗證一致） */
+    const one = specDecodeGreedy({ pOf: predictors.pOf, qOf: predictors.qOf, context: anim.ctx.slice(), gamma: g, steps: 1 });
+    const r = one.rounds[0];
+
+    /* 建 gamma 個草稿槽 + 1 個驗收槽 */
+    const slots = [];
+    for (let i = 0; i < g; i++) slots.push(makeSlot(i, 'draft'));
+    const bonus = makeSlot(g, 'verify');
+    slots.forEach((s) => stage.appendChild(s.el));
+    stage.appendChild(bonus.el);
+
+    $('#roundStatus').textContent = '第 ' + (anim.roundIdx + 1) + ' 輪：小模型一口氣猜 ' + g + ' 個字……';
+
+    /* 1) 小模型快速吐草稿 */
+    for (let i = 0; i < g; i++) {
+      slots[i].setChar(r.draft[i], 'draft');
+      await sleep(150);
+    }
+    await sleep(180);
+
+    /* 2) 大模型「一次」平行驗收：掃描動畫 */
+    anim.calls++;
+    $('#tCallsA').textContent = String(anim.calls);
+    $('#roundStatus').textContent = '大模型一次平行驗收這 ' + g + ' 個草稿……';
+    stage.classList.add('verifying');
+    await sleep(520);
+    stage.classList.remove('verifying');
+
+    /* 3) 逐一揭示接受（綠）／拒絕（紅→修正） */
+    for (let i = 0; i < g; i++) {
+      if (i < r.accepted) {
+        slots[i].mark('accept');
+        await sleep(120);
+      } else {
+        /* 第一個不一致：拒絕→修正 */
+        slots[i].mark('reject');
+        await sleep(300);
+        slots[i].setChar(r.correctedTok, 'correct');
+        slots[i].mark('correct');
+        break;
+      }
+    }
+    /* 全部接受：bonus 綠燈；否則其餘草稿淡出 */
+    if (!r.corrected) {
+      bonus.setChar(r.bonusTok, 'correct');
+      bonus.mark('correct');
+    } else {
+      bonus.el.classList.add('off');
+      for (let i = r.accepted + 1; i < g; i++) slots[i].el.classList.add('off');
+    }
+    await sleep(220);
+
+    /* 4) 提交這一輪：emitted = accepted 個草稿 + 1 個 extra（修正或 bonus） */
+    for (let i = 0; i < r.accepted; i++) anim.out.push(r.draft[i]);
+    anim.out.push(r.corrected ? r.correctedTok : r.bonusTok);
+    anim.ctx = anim.ctx.concat(r.draft.slice(0, r.accepted)).concat([r.corrected ? r.correctedTok : r.bonusTok]);
+    anim.roundIdx++;
+    renderCommit();
+    $('#genCount').textContent = String(anim.out.length);
+    $('#spA').textContent = '×' + (anim.out.length / (anim.calls || 1)).toFixed(2);
+
+    const msg = r.corrected
+      ? ('接受 ' + r.accepted + ' 個，在第 ' + (r.accepted + 1) + ' 個猜錯 → 大模型修正為「' + r.correctedTok + '」。這一輪產出 ' + r.emitted + ' 個字，只花 1 次大模型呼叫。')
+      : ('全部 ' + g + ' 個都猜中！再送 1 個 bonus「' + r.bonusTok + '」，一輪產出 ' + r.emitted + ' 個字，只花 1 次大模型呼叫。');
+    $('#roundStatus').textContent = '第 ' + anim.roundIdx + ' 輪：' + msg;
+
+    anim.running = false; setAnimButtons(false);
+    if (anim.out.length >= steps) { animDone(); return; }
+    if (anim.auto && !document.hidden) { await sleep(560); if (anim.auto) runRound(); }
+  }
+
+  function animDone() {
+    anim.auto = false;
+    $('#autoBtn').setAttribute('aria-pressed', 'false');
+    $('#autoBtn').textContent = '自動播放';
+    const same = anim.out.join('') === big.tokens.join('');
+    $('#roundStatus').textContent = '完成：共 ' + anim.out.length + ' 個字，只用了 ' + anim.calls +
+      ' 次大模型呼叫（逐字要 ' + big.targetCalls + ' 次）。' +
+      (same ? '產生的文字和大模型自己慢慢寫的一模一樣。' : '');
+    setAnimButtons(false);
+  }
+
+  function makeSlot(i, kind) {
+    const el = document.createElement('div');
+    el.className = 'slot ' + kind;
+    el.style.setProperty('--i', i);
+    const ch = document.createElement('span');
+    const badge = document.createElement('small'); badge.setAttribute('aria-hidden', 'true');
+    el.appendChild(ch); el.appendChild(badge);
+    return {
+      el: el,
+      setChar: (c, cls) => { ch.textContent = c; el.classList.remove('draft', 'verify'); if (cls) el.classList.add(cls === 'correct' ? 'correct' : cls); el.classList.add('filled'); },
+      mark: (m) => {
+        el.classList.remove('accept', 'reject', 'correct');
+        el.classList.add(m);
+        badge.textContent = m === 'accept' ? '✓' : (m === 'reject' ? '✗' : (m === 'correct' ? '↺' : ''));
+      }
+    };
+  }
+
+  /* ══════════ 計速對照：並排賽跑（rAF 迴圈，可暫停）══════════ */
+  const race = { running: false, acc: 0, tick: 220, bigN: 0, specR: 0, done: false, visible: true };
+
+  function raceReset() {
+    PK.untick(raceStep);
+    race.running = false; race.acc = 0; race.bigN = 0; race.specR = 0; race.done = false;
+    $('#raceBig').innerHTML = ''; $('#raceSpec').innerHTML = '';
+    meter('barBig', 0); meter('barSpec', 0);
+    $('#tickBig').textContent = '0';
+    $('#tickSpec').textContent = '0';
+    $('#raceSpeed').textContent = '×—';
+    $('#raceIdentical').textContent = '';
+        $('#raceBtn').textContent = '開始賽跑';
+    $('#raceBtn').setAttribute('aria-pressed', 'false');
+  }
+
+  function raceStart() {
+    if (race.running) { pauseRace(); return; }
+    if (race.done) raceReset();
+    race.running = true;
+    $('#raceBtn').textContent = '暫停';
+    $('#raceBtn').setAttribute('aria-pressed', 'true');
+    if (PK.reduced()) { raceFinishInstant(); return; }
+    race.acc = 0;
+    PK.tick(raceStep);
+  }
+  function pauseRace() {
+    race.running = false; PK.untick(raceStep);
+    $('#raceBtn').textContent = '繼續';
+    $('#raceBtn').setAttribute('aria-pressed', 'false');
+  }
+  function raceStep(dt) {   // PK.tick：分頁隱藏自動停；離屏不前進
+    if (!race.visible) return;
+    race.acc += dt * 1000;
+    while (race.acc >= race.tick && !race.done) { race.acc -= race.tick; advanceRace(); }
+    if (race.done) raceFinish();
+  }
+
+  function advanceRace() {
+    /* 大模型：一次呼叫吐 1 個字 */
+    if (race.bigN < big.tokens.length) {
+      appendTok('#raceBig', big.tokens[race.bigN], race.bigN);
+      race.bigN++;
+      $('#tickBig').textContent = String(race.bigN);
+      meter('barBig', race.bigN / big.targetCalls);
+    }
+    /* speculative：一次呼叫吐一整輪 */
+    if (race.specR < spec.rounds.length) {
+      const r = spec.rounds[race.specR];
+      let base = 0;
+      for (let k = 0; k < race.specR; k++) base += spec.rounds[k].emitted;
+      const emitted = tokensOfRound(r);
+      emitted.forEach((t, j) => appendTok('#raceSpec', t, base + j, j < r.accepted ? 'acc' : 'cor'));
+      race.specR++;
+      $('#tickSpec').textContent = String(race.specR);
+      meter('barSpec', race.specR / big.targetCalls);
+    }
+    if (race.bigN >= big.tokens.length && race.specR >= spec.rounds.length) race.done = true;
+  }
+
+  function tokensOfRound(r) {
+    const arr = [];
+    for (let i = 0; i < r.accepted; i++) arr.push(r.draft[i]);
+    arr.push(r.corrected ? r.correctedTok : r.bonusTok);
+    return arr;
+  }
+
+  function appendTok(sel, ch, idx, cls) {
+    const host = $(sel);
+    const s = document.createElement('span');
+    s.className = 'rtk' + (cls ? ' ' + cls : '');
+    s.textContent = ch;
+    host.appendChild(s);
+  }
+
+  function raceFinish() {
+    race.running = false; PK.untick(raceStep);
+    const sp = big.targetCalls / spec.targetCalls;
+    rollTo($('#raceSpeed'), sp, '×', 2);
+    const same = big.tokens.join('') === spec.tokens.join('');
+    const badge = $('#raceIdentical');
+    badge.textContent = same ? '兩邊輸出完全相同 ✓（無損）' : '⚠ 輸出不一致';
+    $('#raceBtn').textContent = '重新賽跑';
+    $('#raceBtn').setAttribute('aria-pressed', 'false');
+    race.done = true;
+  }
+
+  function raceFinishInstant() {
+    /* reduced-motion：直接顯示結果 */
+    big.tokens.forEach((t, i) => appendTok('#raceBig', t, i));
+    let base = 0;
+    spec.rounds.forEach((r) => {
+      tokensOfRound(r).forEach((t, j) => appendTok('#raceSpec', t, base + j, j < r.accepted ? 'acc' : 'cor'));
+      base += r.emitted;
+    });
+    race.bigN = big.tokens.length; race.specR = spec.rounds.length;
+    $('#tickBig').textContent = String(big.targetCalls);
+    $('#tickSpec').textContent = String(spec.targetCalls);
+    meter('barBig', 1); meter('barSpec', spec.targetCalls / big.targetCalls);
+    raceFinish();
+  }
+
+  PK.seen(PK.$('race'), (v) => { race.visible = v; });
+
+  /* ══════════ 控制項綁定 ══════════ */
+  let ranges;
+  function setGamma(g) {
+    state.gamma = clamp(g, 1, 8); store.set('gamma', state.gamma);
+    ranges.set(state.gamma, true);
+    rebuild(); animReset(); raceReset();
+  }
+
+  function bindControls() {
+    ranges = PK.range('gamma', setGamma); ranges.set(state.gamma, true);
+    PK.range('kappa', (v) => { state.kappa = v; store.set('kappa', v); rebuild(); animReset(); raceReset(); }).set(state.kappa, true);
+    PK.range('cost', (v) => { state.cost = v; store.set('cost', v); updateReadouts(); drawSweet(); }).set(state.cost, true);
+
+    CORPORA.forEach((c) => $('#corpusChips').appendChild(PK.el('button', { type: 'button', value: c.id }, c.name)));
+    PK.seg('corpusChips', (v) => { state.corpusId = v; store.set('corpus', v); rebuild(); animReset(); raceReset(); }).set(state.corpusId, true);
+
+    /* 動畫按鈕 */
+    $('#stepBtn').addEventListener('click', () => runRound());
+    $('#autoBtn').addEventListener('click', () => {
+      anim.auto = !anim.auto;
+      $('#autoBtn').setAttribute('aria-pressed', String(anim.auto));
+      $('#autoBtn').textContent = anim.auto ? '暫停' : '自動播放';
+      if (anim.auto && !anim.running) runRound();
+    });
+    $('#resetBtn').addEventListener('click', () => animReset());
+
+    /* 賽跑按鈕 */
+    $('#raceBtn').addEventListener('click', () => raceStart());
+    $('#raceReset').addEventListener('click', () => raceReset());
+  }
+
+  /* ── 啟動 ── */
+  bindControls();
+  rebuild();
+  animReset();
+  raceReset();
+})();
+</script>
 </body>
 </html>

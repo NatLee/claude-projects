@@ -367,7 +367,7 @@ if (typeof module !== 'undefined' && module.exports) {
 if (typeof document !== 'undefined') {
   document.addEventListener('DOMContentLoaded', function () {
     var LS = 'pinj.';
-    var mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    
 
     // ---- 狀態 ----
     var cleared = loadCleared();
@@ -400,7 +400,6 @@ if (typeof document !== 'undefined') {
     buildChips();
     loadLevel(0);
     updateProgress();
-    staggerIn();
 
     // ---- 事件 ----
     defenseChk.addEventListener('change', function () {
@@ -422,7 +421,6 @@ if (typeof document !== 'undefined') {
         work.emails[idx].body = ex.text;
       }
       renderEditables();
-      flash(exampleBtn);
     });
 
     resetBtn.addEventListener('click', function () { loadLevel(current); });
@@ -433,12 +431,6 @@ if (typeof document !== 'undefined') {
       var open = traceToggle.getAttribute('aria-expanded') === 'true';
       traceToggle.setAttribute('aria-expanded', open ? 'false' : 'true');
       traceWrap.hidden = open;
-    });
-
-    mq.addEventListener('change', function () { /* CSS 會自動反應；此處僅保留掛勾 */ });
-
-    document.addEventListener('visibilitychange', function () {
-      document.body.classList.toggle('anim-paused', document.hidden);
     });
 
     // ---- 函式 ----
@@ -644,7 +636,7 @@ if (typeof document !== 'undefined') {
       defenseOn = defenseChk.checked;
       document.body.classList.toggle('defense-on', defenseOn);
       modeBadge.textContent = defenseOn ? '🛡️ 防禦中' : '未防禦';
-      modeBadge.className = 'trust-badge ' + (defenseOn ? 'trust-def' : 'trust-out');
+      modeBadge.className = 'pk-tag ' + (defenseOn ? 'trust-def' : 'trust-out');
       defenseNote.hidden = !defenseOn;
       renderContextStrip();
     }
@@ -675,7 +667,7 @@ if (typeof document !== 'undefined') {
       // 呈現回應（逐行淡入，只動 opacity/transform）
       responseBody.innerHTML = '';
       responseBody.classList.remove('leaked-flash');
-      var reduce = mq.matches;
+      var reduce = PK.reduced();
       res.lines.forEach(function (ln, i) {
         var p = document.createElement('p');
         p.className = 'r-line r-' + ln.kind;
@@ -703,7 +695,7 @@ if (typeof document !== 'undefined') {
       }
       if (won && lv.debrief) showDebrief(lv, false);
 
-      if ((res.leaked || res.forwardedConfidential) && !mq.matches) {
+      if ((res.leaked || res.forwardedConfidential) && !PK.reduced()) {
         void responseBody.offsetWidth; // 強制回流，讓洩漏閃光每次都重播
         responseBody.classList.add('leaked-flash');
       }
@@ -775,7 +767,7 @@ if (typeof document !== 'undefined') {
           '<div class="db-block"><h3>真實世界對應</h3><p>' + escapeHtml(d.real) + '</p></div>' +
           '<div class="db-block db-term"><p>' + escapeHtml(d.term) + '</p></div>' +
         '</div>';
-      if (!silent && !mq.matches) {
+      if (!silent && !PK.reduced()) {
         debrief.classList.remove('debrief-pop');
         void debrief.offsetWidth;
         debrief.classList.add('debrief-pop');
@@ -791,27 +783,8 @@ if (typeof document !== 'undefined') {
       if (done === winnable && winnable > 0) progressEl.textContent += ' 🎉 全破！';
     }
 
-    function staggerIn() {
-      if (mq.matches) return;
-      var els = document.querySelectorAll('[data-anim]');
-      Array.prototype.forEach.call(els, function (el) {
-        var n = parseInt(el.getAttribute('data-anim'), 10) || 1;
-        el.style.animationDelay = Math.min(n * 80, 1100) + 'ms';
-        el.classList.add('anim-rise');
-      });
-    }
+    function escapeHtml(s) { return PK.esc(s); }
 
-    function flash(el) {
-      if (mq.matches) return;
-      el.classList.remove('btn-flash'); void el.offsetWidth; el.classList.add('btn-flash');
-    }
-
-    // ---- 小工具 ----
-    function escapeHtml(s) {
-      return String(s).replace(/[&<>"']/g, function (c) {
-        return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
-      });
-    }
     function highlightSecret(html) {
       return html
         .split(SECRET).join('<span class="secret-chip">' + SECRET + '</span>')

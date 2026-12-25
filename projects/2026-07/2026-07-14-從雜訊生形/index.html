@@ -1,52 +1,75 @@
 <!DOCTYPE html>
-<html lang="zh-Hant-TW">
+<html lang="zh-Hant-TW" data-skin="poster">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>從雜訊生形 — 在瀏覽器裡當場訓練一個擴散模型，看純雜訊長成形狀</title>
 <meta name="description" content="DALL·E、Stable Diffusion、Midjourney 背後都是擴散模型——它學會的其實是把雜訊一步步擦掉。這一頁讓你在瀏覽器裡真的訓練一個 2D 擴散模型，再親眼看一團純雜訊被反向去噪、收斂成你選的形狀。">
-<link rel="stylesheet" href="style.css">
+<script src="../../../assets/kit/kit.js" data-use="seg range cloudnet"></script>
+<style>
+:root{ --pk-bg:#c0a5ee; --pk-ink:#1f0f3d; --pk-accent:#581478; --pk-h1:clamp(52px,9vw,124px); }
+.glyph-art{ justify-self:stretch; background:var(--pk-ink); color:var(--pk-bg); border-radius:var(--pk-r); padding:24px; text-align:center; display:grid; align-content:center; min-height:min(56vw,460px); }
+.glyph-art b{ font:900 clamp(120px,22vw,280px)/1.1 Georgia,var(--pk-serif); } .glyph-art span{ font:600 clamp(18px,2.4vw,26px)/1.6 var(--pk-mono); }
+@media (max-width:859px){ .pk-hero .pk-wrap{ display:flex; flex-direction:column; gap:20px; } .glyph-art{ order:-1; min-height:0; padding:8px 16px 14px; } .glyph-art b{ font-size:84px; } .glyph-art span{ font-size:16px; } }
+.pk-hero h1{ margin:0 0 .3em; }
+.pk-row.steps{ gap:8px; }
+section.pk-wrap h2 .pk-num{ color:var(--pk-accent); margin-right:.4em; }
+.head{ max-width:760px; }
+code{ font-family:var(--pk-mono); font-size:.9em; background:color-mix(in oklab, var(--pk-ink) 9%, transparent); padding:.05em .3em; overflow-wrap:anywhere; }
+.locked canvas{ opacity:.3; }
+.lock-note{ color:var(--pk-accent); font-weight:700; } section:not(.locked) .lock-note{ display:none; }
+.train-grid,.dual-view{ display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr)); gap:20px; margin-bottom:12px; align-items:start; }
+.train-grid h3{ margin-bottom:.4em; }
+.pk-cloud{ background:color-mix(in oklab, #fff 70%, var(--pk-bg)); }
+#targetCv{ max-width:340px; margin:0 auto 12px; }
+.pk-loss{ margin:10px 0 4px; }
+.setting{ display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; margin:10px 0; font-size:15px; font-weight:600; }
+.stats{ gap:12px 32px; margin:10px 0; } .stats b{ font-size:26px; }
+.view-cap{ display:flex; justify-content:space-between; flex-wrap:wrap; gap:4px 12px; font-size:15px; font-weight:700; margin-bottom:6px; } .view-cap .lvl{ font-weight:400; }
+.view-col{ margin:0; min-width:0; }
+.ends{ justify-content:space-between; font-size:14px; color:var(--pk-dim); }
+.draw-tools{ display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-top:10px; font-size:14.5px; }
+.sources li{ font-size:15px; margin-bottom:8px; overflow-wrap:anywhere; }
+.view-mid{ display:none; }
+</style>
 </head>
 <body>
 
-<a class="skip" href="#main">跳到主要內容</a>
-
-<header class="topbar" id="topbar">
-  <a class="home" href="../../../index.html">← 回首頁</a>
-  <span class="kicker">創意・娛樂</span>
-</header>
+<a class="pk-home" href="../../../index.html">← 回首頁</a>
 
 <main id="main">
 
-  <section class="hero">
-    <p class="eyebrow" data-stagger>2026 · 07 · 14</p>
-    <h1 data-stagger>從雜訊生形</h1>
-    <p class="lede" data-stagger>
+  <header class="pk-hero is-split"><div class="pk-wrap"><div>
+    <p class="pk-kicker">2026 · 07 · 14</p>
+    <h1>從雜訊生形</h1>
+    <p class="pk-lede">
       DALL·E、Stable Diffusion、Midjourney 背後都是<strong>擴散模型</strong>。
       它學會的其實是一件很反直覺的事——<strong>把雜訊一步步擦掉</strong>。
       這一頁不放假動畫：你會在瀏覽器裡<strong>真的訓練</strong>一個擴散模型，
       再親眼看一團<strong>純雜訊</strong>被反向去噪，收斂成你選的形狀。
     </p>
-    <p class="sub" data-stagger>
+    <p class="pk-note">
       擴散最早由 Sohl-Dickstein 等人（2015）從<strong>非平衡熱力學</strong>借來；
       Ho、Jain 與 Abbeel（2020）的 <strong>DDPM</strong> 讓它真正好用：
       訓練一個網路去<strong>預測被加進去的雜訊 ε</strong>，就能從高斯雜訊裡採樣出資料。
       這裡是 2D 玩具版，但加噪排程、預測 ε、反向採樣的骨架，跟真實圖像擴散<strong>一模一樣</strong>。
     </p>
-    <div class="steps" data-stagger>
-      <span class="step"><b>1</b> 選一個形狀</span>
+    <div class="pk-row steps">
+      <span class="pk-tag"><b>1</b> 選一個形狀</span>
       <span class="arrow" aria-hidden="true">→</span>
-      <span class="step"><b>2</b> 訓練去噪網路</span>
+      <span class="pk-tag"><b>2</b> 訓練去噪網路</span>
       <span class="arrow" aria-hidden="true">→</span>
-      <span class="step"><b>3</b> 從雜訊生成</span>
+      <span class="pk-tag"><b>3</b> 從雜訊生成</span>
     </div>
-  </section>
+    </div>
+    <div class="glyph-art" aria-hidden="true"><b>ε</b><span>雜訊 → 形狀</span></div>
+  </div></header>
 
   <!-- ============ 步驟一：訓練 ============ -->
-  <section class="card" id="trainCard" data-stagger>
-    <div class="card-head">
-      <h2><span class="num">01</span> 訓練一個去噪網路</h2>
-      <p class="card-sub">
+  <section class="pk-beat pk-wrap is-wide" id="trainCard">
+    <div class="head">
+      <h2><span class="pk-num">01</span> 訓練一個去噪網路</h2>
+      <p >
         選一個目標形狀（用點雲表示），或自己塗一團點。接著訓練一個小 MLP
         <code>ε_θ(x, y, t)</code>：給它一個「被加了 t 級雜訊的點」，它要吐出<strong>當初加進去的雜訊</strong>。
         資料現場生成、梯度自己反向傳播算、Adam 更新——全部在這台瀏覽器裡跑，數秒收斂。
@@ -54,11 +77,11 @@
     </div>
 
     <div class="train-grid">
-      <div class="panel">
-        <h3 class="panel-title">目標形狀（點雲）</h3>
-        <canvas id="targetCv" class="cloud-cv target" role="img"
+      <div class="pk-panel">
+        <h3 >目標形狀（點雲）</h3>
+        <canvas id="targetCv" class="pk-cloud" role="img"
           aria-label="目前選擇的目標形狀點雲，也是自己畫時的繪圖區"></canvas>
-        <div class="seg" id="shapeSeg" role="group" aria-label="選擇目標形狀">
+        <div class="pk-seg" id="shapeSeg" role="group" aria-label="選擇目標形狀">
           <button type="button" data-v="heart" aria-pressed="true">愛心</button>
           <button type="button" data-v="ring" aria-pressed="false">圓環</button>
           <button type="button" data-v="moons" aria-pressed="false">雙月</button>
@@ -66,16 +89,16 @@
           <button type="button" data-v="draw" aria-pressed="false">自己畫</button>
         </div>
         <div class="draw-tools" id="drawTools" hidden>
-          <span class="hint-sm">用滑鼠或手指在上面塗，塗越多點越好。</span>
-          <button class="btn tiny ghost" id="clearDraw" type="button">清空</button>
+          <span class="pk-dim">用滑鼠或手指在上面塗，塗越多點越好。</span>
+          <button class="pk-btn is-ghost is-small" id="clearDraw" type="button">清空</button>
         </div>
       </div>
 
-      <div class="panel">
-        <h3 class="panel-title">設定與學習曲線</h3>
+      <div class="pk-panel">
+        <h3 >設定與學習曲線</h3>
         <div class="setting">
           <label id="tLabel">雜訊步數 T</label>
-          <div class="seg small" id="tSeg" role="group" aria-labelledby="tLabel">
+          <div class="pk-seg" id="tSeg" role="group" aria-labelledby="tLabel">
             <button type="button" data-v="30" aria-pressed="false">30</button>
             <button type="button" data-v="50" aria-pressed="true">50</button>
             <button type="button" data-v="70" aria-pressed="false">70</button>
@@ -83,35 +106,34 @@
         </div>
         <div class="setting">
           <label id="effLabel">訓練程度</label>
-          <div class="seg small" id="effortSeg" role="group" aria-labelledby="effLabel">
+          <div class="pk-seg" id="effortSeg" role="group" aria-labelledby="effLabel">
             <button type="button" data-v="fast" aria-pressed="false">快</button>
             <button type="button" data-v="std" aria-pressed="true">標準</button>
             <button type="button" data-v="fine" aria-pressed="false">精細</button>
           </div>
         </div>
-        <canvas id="curve" class="curve" role="img"
+        <canvas id="curve" class="pk-loss" role="img"
           aria-label="訓練損失隨步數下降的曲線（紫到青漸層）"></canvas>
-        <div class="legend"><span class="lg lg-loss">ε 預測損失 ‖ε − ε_θ‖²（越低越好）</span></div>
-        <div class="stats">
-          <div class="stat"><span class="stat-k">步數</span><span class="stat-v" id="statStep">0 / 2800</span></div>
-          <div class="stat"><span class="stat-k">Loss</span><span class="stat-v accent" id="statLoss">—</span></div>
-        </div>
-        <div class="progress"><span class="progress-fill" id="trainBar"></span></div>
+        <div class="pk-legend"><span class="lg lg-loss">ε 預測損失 ‖ε − ε_θ‖²（越低越好）</span></div>
+        <ul class="pk-facts stats">
+          <li><b id="statStep">0 / 2800</b>步數</li>
+          <li><b id="statLoss">—</b>Loss</li></ul>
+        <span class="pk-meter"><i id="trainBar"></i></span>
       </div>
     </div>
 
-    <div class="row">
-      <button class="btn primary" id="trainBtn" type="button">開始訓練</button>
-      <p class="status" id="trainStatus" role="status" aria-live="polite">
+    <div class="pk-row">
+      <button class="pk-btn" id="trainBtn" type="button">開始訓練</button>
+      <p class="pk-out" id="trainStatus" role="status" aria-live="polite">
         選好形狀就按「開始訓練」。這個網路現在還沒學過任何東西。</p>
     </div>
   </section>
 
   <!-- ============ 步驟二：生成（哇時刻） ============ -->
-  <section class="card locked" id="genCard" data-stagger>
-    <div class="card-head">
-      <h2><span class="num">02</span> 看雜訊長成形狀</h2>
-      <p class="card-sub">
+  <section class="pk-beat pk-wrap is-wide locked" id="genCard">
+    <div class="head">
+      <h2><span class="pk-num">02</span> 看雜訊長成形狀</h2>
+      <p >
         左邊是<strong>前向</strong>：把你的形狀一步步加噪，直到變成純雜訊。
         右邊是<strong>反向</strong>：從一團純雜訊出發，用剛訓練好的網路一步步去噪。
         兩邊時間軸相反——你會同時看到形狀溶解、與雜訊成形。
@@ -125,7 +147,7 @@
           <span class="dir">前向 · 資料 → 雜訊</span>
           <span class="lvl" id="fwdLevel">t = 0</span>
         </figcaption>
-        <canvas id="fwdCv" class="cloud-cv" role="img" aria-label="前向擴散：形狀逐步加噪成雜訊"></canvas>
+        <canvas id="fwdCv" class="pk-cloud" role="img" aria-label="前向擴散：形狀逐步加噪成雜訊"></canvas>
       </figure>
       <div class="view-mid" aria-hidden="true">
         <span class="mid-arrow up">→</span>
@@ -136,40 +158,39 @@
           <span class="dir accent">反向 · 雜訊 → 資料</span>
           <span class="lvl"><b id="formPct">0%</b> 成形 · <span id="tCur">t = 50</span></span>
         </figcaption>
-        <canvas id="revCv" class="cloud-cv star-cv" role="img" aria-label="反向擴散：純雜訊逐步去噪、收斂成目標形狀"></canvas>
+        <canvas id="revCv" class="pk-cloud" role="img" aria-label="反向擴散：純雜訊逐步去噪、收斂成目標形狀"></canvas>
       </figure>
     </div>
 
-    <p class="live" id="genLive" role="status" aria-live="polite">按「撒一團雜訊，開始生成」，看它長成形狀。</p>
+    <p class="pk-out" id="genLive" role="status" aria-live="polite">按「撒一團雜訊，開始生成」，看它長成形狀。</p>
 
-    <div class="transport">
-      <button class="btn primary" id="genBtn" type="button" disabled>撒一團雜訊，開始生成</button>
-      <button class="btn" id="playBtn" type="button" aria-label="播放採樣">▶ 播放</button>
-      <button class="btn ghost" id="stepBtn" type="button" disabled>單步去噪</button>
-      <button class="btn ghost" id="replayBtn" type="button" disabled>重播</button>
+    <div class="pk-row transport">
+      <button class="pk-btn" id="genBtn" type="button" disabled>撒一團雜訊，開始生成</button>
+      <button class="pk-btn is-ghost" id="playBtn" type="button" aria-label="播放採樣">▶ 播放</button>
+      <button class="pk-btn is-ghost" id="stepBtn" type="button" disabled>單步去噪</button>
+      <button class="pk-btn is-ghost" id="replayBtn" type="button" disabled>重播</button>
     </div>
 
     <div class="scrub-row">
-      <label for="scrub" class="scrub-label">拖曳時間軸</label>
-      <input type="range" id="scrub" min="0" max="50" value="50" step="1" disabled
-        aria-label="反向擴散時間軸，右端為純雜訊、左端為成形">
-      <span class="scrub-ends" aria-hidden="true"><span>成形</span><span>雜訊</span></span>
+      <label class="pk-range">拖曳時間軸<input type="range" id="scrub" min="0" max="50" value="50" step="1" disabled
+        aria-label="反向擴散時間軸，右端為純雜訊、左端為成形"></label>
+      <span class="pk-row ends" aria-hidden="true"><span>成形</span><span>雜訊</span></span>
     </div>
 
     <div class="setting speed-row">
       <label id="spLabel">採樣速度</label>
-      <div class="seg small" id="speedSeg" role="group" aria-labelledby="spLabel">
+      <div class="pk-seg" id="speedSeg" role="group" aria-labelledby="spLabel">
         <button type="button" data-v="slow" aria-pressed="false">慢（單步看清楚）</button>
         <button type="button" data-v="normal" aria-pressed="true">正常</button>
         <button type="button" data-v="fast" aria-pressed="false">快</button>
       </div>
     </div>
 
-    <p class="counter">你已經生成 <b id="runCount">0</b> 次</p>
+    <p class="pk-note">你已經生成 <b id="runCount">0</b> 次</p>
   </section>
 
   <!-- ============ 說明 ============ -->
-  <section class="prose" data-stagger>
+  <section class="pk-beat pk-wrap">
     <h2>這到底在做什麼？</h2>
     <p>
       擴散模型有兩個方向。<strong>前向過程</strong>是固定的、不用學的：拿一筆真實資料
@@ -227,7 +248,7 @@
     </p>
   </section>
 
-  <section class="sources" data-stagger>
+  <section class="pk-beat pk-wrap sources">
     <h2>資料來源</h2>
     <ul>
       <li><a href="https://arxiv.org/abs/1503.03585" target="_blank" rel="noopener">Sohl-Dickstein, Weiss, Maheswaranathan &amp; Ganguli (2015) — Deep Unsupervised Learning using Nonequilibrium Thermodynamics (arXiv:1503.03585)</a>：最早提出擴散式生成模型。</li>
@@ -239,10 +260,209 @@
   </section>
 </main>
 
-<footer class="foot">
+<footer class="pk-foot">
   <p>每日小專案 · 2026-07-14 · 全部在你的瀏覽器裡跑，沒有任何網路請求、沒有外部模型檔。</p>
 </footer>
 
-<script src="app.js"></script>
+<script>
+/* 從雜訊生形 — 在瀏覽器裡當場訓練一個真正的擴散模型（2D 點雲版）。
+ *
+ * 零外部資源：形狀是程序化生成的，去噪網路是純 JS 寫的，梯度是自己反向傳播算的（都在共用元件 cloudnet），
+ * 反向採樣完全依 DDPM 的公式一步步跑。這裡只有 DDPM 自己的部分：排程、加噪、反向採樣，和生成那一區的畫面。
+ *
+ * 演算法骨架（跟真實的圖像擴散一模一樣，只是這裡的資料是 2D 點）：
+ *   前向：x_t = √ᾱ_t · x_0 + √(1-ᾱ_t) · ε        （逐步加高斯雜訊，Sohl-Dickstein 2015 / Ho 2020）
+ *   目標：訓練 ε_θ(x_t, t) 去預測那個 ε         （DDPM 的簡化損失 ‖ε − ε_θ‖²）
+ *   反向：x_{t-1} = 1/√α_t · (x_t − β_t/√(1-ᾱ_t)·ε_θ) + σ_t·z   （從純雜訊一步步還原）
+ *   雜訊排程用 cosine schedule（Nichol & Dhariwal 2021），對任何 T 都能把 ᾱ_T 帶到 ≈0。
+ */
+(function () {
+  'use strict';
+  var LS = 'diff.';
+  var C = PK.cloudnet, gauss = PK.gauss, kv = PK.store(LS), el = {};
+  PK.$$('[id]').forEach(function (e) { el[e.id] = e; });
+
+  /* ---- 雜訊排程 ---- */
+  // ᾱ_t = f(t)/f(0)，f(t)=cos²(((t/T+s)/(1+s))·π/2)，s=0.008。
+  // 由 ᾱ 反推 β_t = 1 − ᾱ_t/ᾱ_{t-1}（夾住上限避免奇異），σ_t² = 後驗變異數 β̃_t。
+  // a、b 是加噪公式的兩個係數 √ᾱ_t、√(1-ᾱ_t)。
+  function makeSchedule(T) {
+    var s = 0.008, out = { T: T, a: [], b: [], beta: [], sigma: [] };
+    function fbar(k) { var v = Math.cos(((k / T + s) / (1 + s)) * Math.PI / 2); return v * v; }
+    for (var i = 0; i < T; i++) {
+      var abar = fbar(i + 1) / fbar(0), prev = fbar(i) / fbar(0), beta = PK.clamp(1 - abar / prev, 1e-8, 0.999);
+      out.a[i] = Math.sqrt(abar); out.b[i] = Math.sqrt(1 - abar);
+      out.beta[i] = beta; out.sigma[i] = Math.sqrt(Math.max(0, (1 - prev) / (1 - abar) * beta));
+    }
+    return out;
+  }
+  /* ---- 一筆訓練樣本：隨機挑一步 t，加上 ε，要網路猜出這個 ε ---- */
+  function noiseSample(sched) {
+    return function (x, y, r) {
+      var i = (r() * sched.T) | 0, ex = gauss(r), ey = gauss(r), a = sched.a[i], b = sched.b[i];
+      return [a * x + b * ex, a * y + b * ey, i / (sched.T - 1), ex, ey];
+    };
+  }
+  /* ---- 反向採樣器（DDPM ancestral sampling） ---- */
+  // 從純雜訊 x_T ~ N(0,I) 出發，每呼叫 next() 走一個反向步 t → t-1，並把整條軌跡存起來供重播/拖曳。
+  function makeReverse(net, sched, M, r) {
+    var T = sched.T, X = new Float64Array(M * 2), m;
+    for (m = 0; m < M * 2; m++) X[m] = gauss(r);
+    var s = { T: T, sched: sched, level: T, levels: [], done: false };
+    s.levels[T] = Float32Array.from(X);
+    s.next = function () {
+      if (s.level <= 0) { s.done = true; return; }
+      var i = s.level - 1, c1 = 1 / Math.sqrt(1 - sched.beta[i]), c2 = sched.beta[i] / sched.b[i], sig = sched.sigma[i];
+      for (m = 0; m < M * 2; m += 2) {
+        var e = C.run(net, X[m], X[m + 1], i / (T - 1)), zx = i ? gauss(r) : 0, zy = i ? gauss(r) : 0;    // 最後一步不再加雜訊
+        X[m] = c1 * (X[m] - c2 * e[0]) + sig * zx;
+        X[m + 1] = c1 * (X[m + 1] - c2 * e[1]) + sig * zy;
+      }
+      s.level = i; s.levels[i] = Float32Array.from(X);
+    };
+    s.runAll = function () { while (!s.done) s.next(); };
+    return s;
+  }
+
+  var SHAPE_LABELS = { heart: '愛心', ring: '圓環', moons: '雙月', star: '五角星', draw: '自己畫' };
+  var EFFORT = { fast: 1500, std: 2800, fine: 4200 };
+  var SPEED = { slow: { per: 1, hold: 4 }, normal: { per: 1, hold: 1 }, fast: { per: 3, hold: 1 } };
+  var rng = PK.rng(Date.now() ^ 0x9e3779b9);
+  var S = { shape: 'heart', T: 50, effort: 'std', speed: 'normal' }, runCount = kv.get('runCount', 0);
+  Object.keys(S).forEach(function (k) { S[k] = kv.get(k, S[k]); });
+  function say(t) { el.trainStatus.textContent = t; }
+  function lock(on) { el.genCard.classList.toggle('locked', on); el.genBtn.disabled = on; }
+  function markStale(why) { if (bench.ready) { say(why + ' 模型需要重新訓練，才能反映新設定。'); lock(true); } }
+
+  /* ---- 訓練 ---- */
+  var FORM = C.sprite('#006c5c'), NOISE = C.sprite('#5c2da0');       // 形狀（青綠）、雜訊（紫）
+  var sched = makeSchedule(S.T), net = null, learned = null;           // 練好的網路，和它學的那團點
+  var pad = C.pad('targetCv', { ext: 3.1, size: 0.7 * 26 / 340, alpha: 0.8, spr: FORM, tools: 'drawTools', clear: 'clearDraw', ink: 'rgba(77,31,151,0.5)', rng: rng, change: markStale });
+  function showShape() { pad.set(S.shape === 'draw' ? null : C.cloud(S.shape, 900)); }
+  var bench = C.bench({
+    at: 'trainCard', btn: 'trainBtn', step: 'statStep', loss: 'statLoss', bar: 'trainBar', curve: 'curve', tint: '#4d1f97', top: 1.15,
+    start: function () {
+      playing = replaying = genActive = false; setPlayIcon();
+      sched = makeSchedule(S.T);
+      if (!pad.cloud || pad.cloud.n < 40) { say('請先在上面塗出至少一小團點（越多越好），再開始訓練。'); return; }
+      lock(true);
+      say('正在做反向傳播：每步一個 128 點的 minibatch，預測雜訊 ε、更新網路權重。');
+      return C.trainer({ data: pad.cloud, steps: EFFORT[S.effort], sample: noiseSample(sched), H: 72, freqs: 8, jitter: 0.012, rng: rng, netRng: PK.rng((rng() * 1e9) | 0) });
+    },
+    done: function (t) {
+      net = t.ema; learned = t.data;
+      say('訓練完成：ε 預測損失從約 1.0 降到 ' + t.loss.toFixed(3) + '。這個網路已經學會「在每個雜訊等級下該往哪裡去噪」——去下面把純雜訊變成形狀。');
+      lock(false);
+      if (!PK.reduced()) el.genCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+  });
+
+  /* ---- 生成（反向擴散） ---- */
+  var LOOK = { ext: 3.1, size: 26 / 340, spr: FORM, to: NOISE }, revView = C.view('revCv', LOOK), fwdView = C.view('fwdCv', LOOK);
+  var rev = null, fwdX0 = null, fwdEps = null;        // 反向採樣器；前向面板的乾淨點和要加上去的雜訊
+  var maxLevel = 0, viewLevel = 0;                     // 軌跡已算到的最深 level；目前顯示的 level
+  var genActive = false, playing = false, replaying = false, holdCtr = 0, lastSay = 0;
+  var sync = C.loops([
+    ['genCard', function () { return playing && genActive && !rev.done; }, function () {
+      if (tickNow()) { for (var k = 0; k < SPEED[S.speed].per && !rev.done; k++) rev.next(); maxLevel = viewLevel = rev.level; }
+      show(viewLevel, false);
+      if (rev.done) { playing = false; setPlayIcon(); announce(0, true); }
+    }],
+    ['genCard', function () { return replaying && genActive; }, function () {
+      var v = tickNow() ? Math.max(0, viewLevel - SPEED[S.speed].per) : viewLevel;
+      show(v, v === 0);
+      if (!v) { replaying = false; setPlayIcon(); }
+    }]
+  ]);
+  function tickNow() { if (++holdCtr < SPEED[S.speed].hold) return false; holdCtr = 0; return true; }      // 慢速：每 hold 幀才走一步
+  function startSampling() {
+    if (!bench.ready) return;
+    playing = replaying = false;
+    var M = window.innerWidth < 560 ? 420 : 620, D = pad.cloud || learned;
+    rev = makeReverse(net, sched, M, PK.rng((rng() * 1e9) | 0));
+    fwdX0 = new Float64Array(M * 2); fwdEps = new Float64Array(M * 2);
+    for (var m = 0; m < M * 2; m += 2) {
+      var i = (rng() * D.n) | 0;
+      fwdX0[m] = D.pts[i * 2]; fwdX0[m + 1] = D.pts[i * 2 + 1];
+      fwdEps[m] = gauss(rng); fwdEps[m + 1] = gauss(rng);
+    }
+    genActive = true; maxLevel = rev.T;
+    kv.set('runCount', ++runCount); el.runCount.textContent = runCount;
+    el.scrub.max = rev.T; el.scrub.disabled = el.stepBtn.disabled = el.replayBtn.disabled = false;
+    el.genBtn.textContent = '重新撒雜訊生成';
+    if (PK.reduced()) { rev.runAll(); maxLevel = 0; show(0, true); }     // 減少動態：直接算完、顯示成品
+    else { holdCtr = 0; playing = true; show(rev.T, false); }
+    setPlayIcon(); sync();
+  }
+  function togglePlay() {
+    if (!genActive || (rev.done && viewLevel <= 0)) { startSampling(); return; }   // 還沒生成、或已到底 → 重新生成
+    replaying = false; playing = !playing;
+    setPlayIcon(); sync();
+  }
+  function setPlayIcon() {
+    var on = playing || replaying;
+    el.playBtn.textContent = on ? '⏸ 暫停' : '▶ 播放';
+    el.playBtn.setAttribute('aria-label', on ? '暫停採樣' : '播放採樣');
+  }
+  function stepOnce() {                              // 單步：往前推一個去噪步
+    var fresh = !genActive;
+    if (fresh) startSampling();
+    playing = replaying = false; setPlayIcon(); sync();
+    if (fresh) return;
+    if (!rev.done) { rev.next(); maxLevel = rev.level; }
+    var v = Math.max(0, viewLevel - 1, maxLevel);
+    show(v, v === 0);
+  }
+  function replay() {
+    if (!genActive) return;
+    if (!rev.done) rev.runAll();
+    maxLevel = 0; playing = false; viewLevel = rev.T; holdCtr = 0; replaying = true;
+    setPlayIcon(); sync();
+  }
+  function forwardAt(level) {                        // 前向面板在 level 的座標：x_t = √ᾱ_t·x_0 + √(1-ᾱ_t)·ε
+    var i = level - 1, a = rev.sched.a[i], b = rev.sched.b[i];
+    return level <= 0 ? fwdX0 : fwdX0.map(function (x, j) { return a * x + b * fwdEps[j]; });
+  }
+  function show(level, force) {
+    var T = rev.T, back = T - level;                 // 反向去噪到 level，前向就加噪到 T−level，形成「資料溶解 / 雜訊成形」的對照
+    viewLevel = level; el.scrub.value = level;
+    revView.show(rev.levels[level] || rev.levels[maxLevel], level / T);
+    fwdView.show(forwardAt(back), back / T);
+    el.tCur.textContent = 't = ' + level;
+    el.formPct.textContent = Math.round((1 - level / T) * 100) + '%';
+    el.fwdLevel.textContent = 't = ' + back;
+    announce(level, force);
+  }
+  function announce(level, force) {
+    var now = performance.now();
+    if (!force && now - lastSay < 380) return;
+    lastSay = now;
+    el.genLive.textContent = level <= 0 ? '生成完成：純雜訊在 ' + rev.T + ' 步反向擴散後，收斂成了「' + SHAPE_LABELS[S.shape] + '」。'
+      : '反向去噪中，第 ' + (rev.T - level) + ' / ' + rev.T + ' 步，雜訊等級 t=' + level + '。';
+  }
+
+  /* ---- 綁定 ---- */
+  function pick(id, key, fn) {                       // 切換鈕：還原上次的選擇，改了就記住
+    PK.seg(id, function (v) { S[key] = isNaN(v) ? v : +v; kv.set(key, S[key]); if (fn) fn(); }).set(S[key], true);
+  }
+  function showSteps() { el.statStep.textContent = '0 / ' + EFFORT[S.effort]; }
+  pick('shapeSeg', 'shape', function () { showShape(); markStale('你換了形狀，'); });
+  pick('tSeg', 'T', function () { sched = makeSchedule(S.T); markStale('你改了雜訊步數 T，'); });
+  pick('effortSeg', 'effort', function () { showSteps(); markStale('你改了訓練程度，'); });
+  pick('speedSeg', 'speed');                         // 即時生效，不需重訓
+  el.genBtn.addEventListener('click', startSampling);
+  el.playBtn.addEventListener('click', togglePlay);
+  el.stepBtn.addEventListener('click', stepOnce);
+  el.replayBtn.addEventListener('click', replay);
+  PK.range('scrub', function (v) {
+    if (!genActive) return;
+    playing = replaying = false; setPlayIcon(); sync();      // 手一碰時間軸，就停下自動播放
+    v = Math.max(v, maxLevel);                              // 還沒算到的更乾淨層不能拖過去
+    show(v, v === 0);
+  });
+  el.runCount.textContent = runCount;
+  showShape(); showSteps();
+})();
+</script>
 </body>
 </html>

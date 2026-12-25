@@ -1,142 +1,89 @@
 <!DOCTYPE html>
-<html lang="zh-Hant-TW">
+<html lang="zh-Hant-TW" data-skin="scroll" data-look="tate">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>誰撐住了這座塔？｜每日小專案</title>
 <meta name="description" content="上千年來，日本的木造五重塔幾乎沒有一座被地震震倒。振動台交給你：搖垮兩座，再看第三座為什麼站得住。">
-<link rel="stylesheet" href="../../../assets/page-kit.css">
+<script src="../../../assets/kit/kit.js" data-use="seg stage"></script>
 <style>
-:root{
-  --pk-bg:#0e1013; --pk-ink:#ebe5d8; --pk-dim:#8d887d; --pk-accent:#d9573b;
-  --gold:#e3b65c; --ok:#7fbf8e; --bad:#e2664a; --panel:#15181d; --edge:rgba(235,229,216,.1);
-  --mono:ui-monospace,"SFMono-Regular",Menlo,Consolas,"Noto Sans Mono CJK TC",monospace;
-}
-body{overflow-x:hidden}
-.hook{min-height:100svh;display:flex;align-items:center;position:relative}
-.hook .tag{font-family:var(--mono);font-size:12px;letter-spacing:.18em;color:var(--pk-dim);margin:0 0 28px}
-.hook .pk-wrap{max-width:800px}
-.hook h1{font-size:clamp(26px,4.6vw,42px);line-height:1.38;margin:0 0 26px;letter-spacing:.01em}
-.hook h1 em{font-style:normal;color:var(--pk-accent)}
-.hook p.lead{font-size:clamp(16px,2.2vw,19px);color:#cfc8b9;max-width:30em;margin:0 0 38px}
-.hook .sil{position:absolute;right:max(4vw,16px);bottom:8vh;width:min(26vw,190px);opacity:.16;pointer-events:none}
-@media (max-width:560px){.hook .sil{width:34vw;opacity:.1}}
-
-/* ── 控制台 ── */
-.rig{max-width:1060px;margin:0 auto;padding:0 18px 40px}
-.bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-family:var(--mono);font-size:12px;color:var(--pk-dim);
-  border:1px solid var(--edge);border-bottom:0;border-radius:12px 12px 0 0;padding:10px 14px;background:#121418}
-.bar .dot{width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 8px var(--ok)}
-.bar .dot.red{background:var(--bad);box-shadow:0 0 10px var(--bad)}
-.bar .sp{flex:1}
-.desk{display:grid;grid-template-columns:minmax(0,1fr) 300px;border:1px solid var(--edge);border-radius:0 0 12px 12px;background:var(--panel);overflow:hidden}
-@media (max-width:820px){.desk{grid-template-columns:1fr}}
-.stagebox{position:relative;border-right:1px solid var(--edge)}
-@media (max-width:820px){.stagebox{border-right:0;border-bottom:1px solid var(--edge)}}
-#stage{display:block;width:100%;height:440px;cursor:grab;touch-action:pan-y;outline:none}
-#stage:active{cursor:grabbing}
-#stage:focus-visible{box-shadow:inset 0 0 0 2px var(--pk-accent)}
-@media (max-width:560px){#stage{height:380px}}
-.hint{position:absolute;left:0;right:0;bottom:12px;text-align:center;font-size:12.5px;color:var(--pk-dim);pointer-events:none;transition:opacity .5s}
-.hint.off{opacity:0}
-.trials{display:flex;gap:8px;padding:12px 14px;border-top:1px solid var(--edge);flex-wrap:wrap;align-items:center}
-.trial{font:inherit;font-size:13px;color:var(--pk-ink);background:transparent;border:1px solid var(--edge);border-radius:8px;padding:8px 12px;cursor:pointer;transition:border-color .2s,background .2s,transform .15s}
-.trial:hover:not(:disabled){border-color:var(--pk-dim)}
-.trial:active:not(:disabled){transform:scale(.97)}
-.trial[aria-pressed="true"]{border-color:var(--pk-accent);background:rgba(217,87,59,.12)}
-.trial:disabled{opacity:.35;cursor:not-allowed}
-.trial b{font-family:var(--mono);color:var(--pk-accent);margin-right:6px}
-.trial.new{animation:glow 1.6s ease-in-out 3}
-@keyframes glow{50%{box-shadow:0 0 0 4px rgba(217,87,59,.28)}}
-.trials .sp{flex:1}
-.mini{font:inherit;font-size:12.5px;color:var(--pk-dim);background:none;border:0;padding:8px 6px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
-.mini:hover{color:var(--pk-ink)}
-.side{display:flex;flex-direction:column;height:0;min-height:100%}
-@media (max-width:820px){.side{height:auto;min-height:0}}
-.meters{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--edge);border-bottom:1px solid var(--edge)}
-.meter{background:var(--panel);padding:12px 14px}
-.meter span{display:block;font-size:11px;letter-spacing:.08em;color:var(--pk-dim)}
-.meter b{font-family:var(--mono);font-size:20px;font-weight:500;font-variant-numeric:tabular-nums}
-.meter.wide{grid-column:1/-1}
-#st{transition:color .3s}
-#st.bad{color:var(--bad)} #st.ok{color:var(--ok)} #st.warn{color:var(--gold)}
-.log{font-family:var(--mono);font-size:12.5px;line-height:1.75;padding:12px 14px;margin:0;list-style:none;overflow-y:auto;flex:1 1 0;min-height:0}
-@media (max-width:820px){.log{height:auto;max-height:260px}}
-.log li{margin:0 0 8px;opacity:0;transform:translateY(4px);transition:opacity .4s,transform .4s;color:#c9c2b3}
-.log li.in{opacity:1;transform:none}
-.log li.x{color:var(--bad)} .log li.v{color:var(--ok)} .log li.g{color:var(--gold)}
-
-/* ── 遠方 ── */
-.far[hidden]{display:none}
-.far{padding-top:12vh;padding-bottom:4vh}
-.far h2{font-family:var(--pk-serif);font-size:clamp(24px,4.4vw,36px);line-height:1.45;font-weight:600;margin:0 0 22px}
-.far p{font-size:17px;color:#d3ccbe;margin:0 0 20px}
-.far .big{font-family:var(--pk-serif);font-size:clamp(30px,6vw,52px);color:var(--pk-ink);margin:40px 0}
-.towerfig{display:grid;grid-template-columns:200px 1fr;gap:28px;align-items:end;margin:48px 0}
-@media (max-width:560px){.towerfig{grid-template-columns:1fr;justify-items:center}}
-.towerfig svg{width:200px;height:auto;overflow:visible}
-.stats{list-style:none;padding:0;margin:0}
-.stats li{border-top:1px solid var(--edge);padding:12px 0;display:flex;gap:14px;align-items:baseline}
-.stats b{font-family:var(--mono);font-size:24px;font-weight:500;color:var(--gold);min-width:4.4em;font-variant-numeric:tabular-nums}
-.stats span{font-size:14.5px;color:#cfc8b9}
-#pg{transform-box:view-box;transform-origin:100px 450px;transition:transform 1.6s cubic-bezier(.2,.8,.2,1),opacity 1.2s}
-#pg.up{transform:scale(9.4);opacity:.42}
-#col{transition:opacity .8s}
-.tf-btn{margin-top:18px}
-.coda{padding-top:10vh;padding-bottom:6vh}
-.coda p{font-family:var(--pk-serif);font-size:clamp(19px,3vw,25px);line-height:1.8;color:var(--pk-ink);margin:0 0 26px}
-.coda p.dim{color:var(--pk-dim);font-size:17px}
-@media (prefers-reduced-motion: reduce){
-  .log li{transition:none;opacity:1;transform:none}
-  .trial.new{animation:none}
-  #pg,#col{transition:none}
-}
+:root{ --pk-bg:#a93a24; --pk-ink:#fff3e2; --pk-accent:#ffdc94; --wood:#57190f; --gold:#f2bd55; --ok:#b7efc4; --pk-h1:clamp(30px,5vw,60px); --pk-dim:color-mix(in oklab, var(--pk-ink) 86%, var(--pk-bg)); }
+.pk-hero .sil{ display:block; width:min(40%,170px); margin:0 0 24px; fill:var(--wood); }
+.pk-hero h1 em{ font-style:normal; color:var(--pk-accent); }
+.pk-hero.hook > .pk-wrap{ row-gap:0; align-items:center; }
+@media (min-width:860px){ .pk-hero.hook h1{ height:min(74svh,660px); } }
+@media (max-width:859px){ .pk-hero.hook > .pk-wrap{ display:grid; grid-template-columns:minmax(0,1fr) auto; column-gap:14px; align-items:end; }
+  .pk-hero.hook h1{ grid-column:2; grid-row:1 / span 2; font-size:27px; height:66svh; } .pk-hero .sil{ width:100%; } }
+.bar{ font:14px var(--pk-mono); justify-content:space-between; margin-bottom:10px; }
+.desk{ display:grid; grid-template-columns:minmax(0,1fr) 300px; gap:16px; }
+.stagebox{ position:relative; }
+#stage{ display:block; width:100%; height:440px; cursor:grab; touch-action:pan-y; background:color-mix(in oklab, var(--wood) 45%, var(--pk-bg)); }
+.hint{ position:absolute; inset:auto 0 56px; text-align:center; margin:0; pointer-events:none; font-size:14px; } .hint.off{ opacity:0; }
+.trials{ justify-content:space-between; margin-top:12px; }
+.trials .pk-seg b{ margin-right:6px; }
+.trials button.new{ animation:pulse 1.6s 3; } @keyframes pulse{ 50%{ background:var(--pk-accent); color:var(--pk-bg); } }
+.side{ display:flex; flex-direction:column; height:0; min-height:100%; }
+.side .pk-facts{ grid-template-columns:1fr 1fr; margin:0 0 10px; } .side .pk-facts b{ font-size:30px; } .side .wide{ grid-column:1/-1; }
+.log{ flex:1 1 0; min-height:0; overflow-y:auto; list-style:none; margin:0; padding:0; font-size:15px; line-height:1.75; }
+.log li{ margin-bottom:8px; opacity:0; transform:translateY(4px); transition:.4s; } .log li.in{ opacity:1; transform:none; }
+#st.bad,.log li.x{ color:var(--pk-accent); } #st.ok,.log li.v{ color:var(--ok); } #st.warn,.log li.g{ color:var(--pk-accent); }
+@media (max-width:820px){ .desk{ grid-template-columns:1fr; } #stage{ height:360px; } .side{ height:auto; min-height:0; } .log{ flex:none; max-height:240px; } }
+.far h2{ font-size:clamp(26px,4.4vw,40px); }
+.far .big{ font:700 clamp(44px,9vw,84px)/1.3 var(--pk-head); margin:.6em 0; }
+.towerfig{ display:grid; grid-template-columns:200px 1fr; gap:28px; align-items:end; margin:48px 0; }
+@media (max-width:560px){ .towerfig{ grid-template-columns:1fr; justify-items:center; } }
+.towerfig svg{ width:200px; overflow:visible; }
+.stats{ grid-template-columns:1fr; margin-top:0; }
+#pg{ transform-box:view-box; transform-origin:100px 450px; transition:transform 1.6s cubic-bezier(.2,.8,.2,1), opacity 1.2s; }
+#pg.up{ transform:scale(9.4); opacity:.42; }
+.coda{ font:clamp(21px,3vw,28px)/1.8 var(--pk-head); }
 </style>
 </head>
 <body>
 <a class="pk-home" href="../../../index.html">← 回首頁</a>
 
-<header class="hook">
+<header class="pk-hero is-tate hook">
   <div class="pk-wrap">
-    <p class="tag rv">振動台試驗 · 縮尺模型 · 今晚</p>
-    <h1 class="rv">上千年來，日本的木造五重塔<br>幾乎沒有一座被地震<em>震倒</em>。</h1>
-    <p class="lead rv">怪的是，拆開來看，它的五層樓一層層疊著、沒有釘死。這台振動台交給你。先搖垮兩座，再看第三座為什麼不肯倒。</p>
-    <button class="pk-btn rv" id="go" type="button">接通振動台 ↓</button>
-  </div>
-  <svg class="sil" viewBox="0 0 100 200" aria-hidden="true"><g fill="#ebe5d8">
+    <h1 class="rv">上千年來，<br>日本的木造五重塔<br>幾乎沒有一座<br>被地震<em>震倒</em>。</h1>
+    <svg class="sil rv" viewBox="0 0 100 200" aria-hidden="true">
     <rect x="49" y="0" width="2" height="44"/><rect x="18" y="44" width="64" height="6"/><rect x="30" y="50" width="40" height="22"/>
     <rect x="12" y="72" width="76" height="6"/><rect x="27" y="78" width="46" height="22"/><rect x="7" y="100" width="86" height="6"/>
     <rect x="24" y="106" width="52" height="22"/><rect x="3" y="128" width="94" height="6"/><rect x="21" y="134" width="58" height="24"/>
-    <rect x="0" y="158" width="100" height="7"/><rect x="18" y="165" width="64" height="26"/><rect x="10" y="191" width="80" height="9"/></g></svg>
+    <rect x="0" y="158" width="100" height="7"/><rect x="18" y="165" width="64" height="26"/><rect x="10" y="191" width="80" height="9"/></svg>
+    <div class="rv"><p class="pk-kicker">振動台試驗 · 縮尺模型 · 今晚</p>
+    <p class="pk-lede">怪的是，拆開來看，它的五層樓一層層疊著、沒有釘死。這台振動台交給你。先搖垮兩座，再看第三座為什麼不肯倒。</p>
+    <button class="pk-btn" id="go" type="button">接通振動台 ↓</button></div>
+  </div>
 </header>
 
-<section class="rig" id="rig" aria-labelledby="rigt">
-  <div class="bar"><span class="dot" id="dot"></span><span id="rigt">SHAKE-TABLE 05 ／ 受測物：五重塔縮尺模型</span><span class="sp"></span><span id="clock">t = 0.0 s</span></div>
+<section class="rig pk-wrap is-wide pk-beat" id="rig" aria-labelledby="rigt">
+  <div class="bar pk-row"><span id="rigt">SHAKE-TABLE 05 ／ 受測物：五重塔縮尺模型</span><span id="clock">t = 0.0 s</span></div>
   <div class="desk">
     <div class="stagebox">
       <canvas id="stage" tabindex="0" role="img" aria-label="振動台與塔的即時畫面。拖曳台面左右搖晃；鍵盤用左右方向鍵，空白鍵播放一場地震。" aria-describedby="hint"></canvas>
       <p class="hint" id="hint">← 按住台面左右拖，越急越狠 →</p>
-      <div class="trials" role="group" aria-label="選擇試驗">
-        <button class="trial" type="button" data-t="A" aria-pressed="true"><b>A</b>膠死的塔</button>
-        <button class="trial" type="button" data-t="B" aria-pressed="false" disabled><b>B</b>層層鬆開</button>
-        <button class="trial" type="button" data-t="C" aria-pressed="false" disabled><b>C</b>中間一根柱</button>
-        <span class="sp"></span>
-        <button class="mini" type="button" id="quake">播一場地震</button>
-        <button class="mini" type="button" id="reset">重擺</button>
+      <div class="trials pk-row">
+        <div class="pk-seg" role="group" aria-label="選擇試驗" id="trials">
+          <button type="button" value="A" aria-pressed="true"><b>A</b>膠死的塔</button>
+          <button type="button" value="B" aria-pressed="false" disabled><b>B</b>層層鬆開</button>
+          <button type="button" value="C" aria-pressed="false" disabled><b>C</b>中間一根柱</button>
+        </div>
+        <span class="pk-row"><button class="pk-btn is-small" type="button" id="quake">播一場地震</button>
+        <button class="pk-btn is-ghost is-small" type="button" id="reset">重擺</button></span>
       </div>
     </div>
     <div class="side">
-      <div class="meters">
-        <div class="meter"><span>台面加速度</span><b id="acc">0</b></div>
-        <div class="meter"><span>最大層間錯位</span><b id="dr">0.0</b></div>
-        <div class="meter wide"><span>狀態</span><b id="st">待機</b></div>
-      </div>
+      <ul class="pk-facts">
+        <li>台面加速度<b id="acc">0</b></li>
+        <li>最大層間錯位<b id="dr">0.0</b></li>
+        <li class="wide">狀態<b id="st">待機</b></li>
+      </ul>
       <ol class="log" id="log" role="log" aria-live="polite" aria-label="試驗紀錄"></ol>
     </div>
   </div>
 </section>
 
-<section class="far pk-wrap" id="far" hidden aria-labelledby="fart">
+<section class="far pk-wrap pk-beat" id="far" hidden aria-labelledby="fart">
   <h2 id="fart" class="rv">2011 年 3 月 11 日下午，東京墨田區，有一座塔還沒蓋完。</h2>
   <p class="rv">東北外海的地震傳到東京。這座塔的設計高度是 634 公尺，那天已經長過 600 公尺；工程團隊事後估計，塔頂往旁邊晃了 4 到 6 公尺。</p>
   <p class="big rv">它沒有受損。</p>
@@ -144,71 +91,67 @@ body{overflow-x:hidden}
   <div class="towerfig rv">
     <svg viewBox="0 0 200 460" role="img" aria-labelledby="tft">
       <title id="tft">晴空塔剖面示意：外側鋼骨塔身、中央心柱；可把五重塔放大疊上去比較。</title>
-      <defs><linearGradient id="cg" gradientUnits="userSpaceOnUse" x1="0" y1="190" x2="0" y2="450"><stop offset="0" stop-color="#e3b65c"/><stop offset="1" stop-color="#b8862f"/></linearGradient></defs>
-      <g fill="none" stroke="#8d887d" stroke-width="1.2">
+      
+      <g fill="none" stroke="var(--pk-dim)" stroke-width="1.2">
         <path d="M40 450 L88 130 L94 30 M160 450 L112 130 L106 30"/>
         <path d="M46 410 L154 410 M52 370 L148 370 M58 330 L142 330 M64 290 L136 290 M70 250 L130 250 M76 213 L124 213 M83 170 L117 170"/>
         <path d="M46 410 L148 370 M154 410 L52 370 M58 330 L136 290 M142 330 L64 290 M70 250 L124 213 M130 250 L76 213"/>
-        <rect x="76" y="198" width="48" height="14" rx="3" fill="#15181d"/>
-        <rect x="86" y="128" width="28" height="10" rx="3" fill="#15181d"/>
+        <rect x="76" y="198" width="48" height="14" rx="3" fill="var(--pk-bg)"/>
+        <rect x="86" y="128" width="28" height="10" rx="3" fill="var(--pk-bg)"/>
         <path d="M100 30 L100 4" stroke-width="2"/>
       </g>
-      <rect id="col" x="96" y="190" width="8" height="260" fill="url(#cg)"/>
+      <rect id="col" x="96" y="190" width="8" height="260" fill="var(--gold)"/>
       <g id="pg" aria-hidden="true">
-        <rect x="99.7" y="412" width=".6" height="8" fill="#e3b65c"/>
-        <g fill="#d9573b" opacity=".85">
+        <rect x="99.7" y="412" width=".6" height="8" fill="var(--gold)"/>
+        <g fill="var(--pk-accent)" opacity=".85">
           <rect x="93" y="420" width="14" height="1.5"/><rect x="96" y="421.5" width="8" height="4.5"/>
           <rect x="92" y="426" width="16" height="1.5"/><rect x="95.5" y="427.5" width="9" height="4.5"/>
           <rect x="91" y="432" width="18" height="1.5"/><rect x="95" y="433.5" width="10" height="4.5"/>
           <rect x="90" y="438" width="20" height="1.5"/><rect x="94.5" y="439.5" width="11" height="4.5"/>
           <rect x="89" y="444" width="22" height="1.6"/><rect x="94" y="445.6" width="12" height="4.4"/>
         </g>
-        <rect x="99.75" y="420" width=".5" height="30" fill="#e3b65c"/>
+        <rect x="99.75" y="420" width=".5" height="30" fill="var(--gold)"/>
       </g>
-      <line x1="20" y1="450" x2="180" y2="450" stroke="#8d887d"/>
+      <line x1="20" y1="450" x2="180" y2="450" stroke="var(--pk-dim)"/>
     </svg>
     <div>
-      <ul class="stats">
+      <ul class="stats pk-facts">
         <li><b data-n="634">0</b><span>公尺：塔的高度（2012 年完工）</span></li>
         <li><b data-n="375">0</b><span>公尺：心柱的高度，直徑 8 公尺</span></li>
         <li><b data-n="125">0</b><span>公尺以下，心柱和鋼骨塔身用鋼材固定；再往上，兩者分開，中間靠油壓阻尼器連著</span></li>
         <li><b data-n="50" data-s="%">0</b><span>強風與地震時的搖晃，最多可以減少約一半</span></li>
       </ul>
-      <button class="pk-btn tf-btn" type="button" id="stack" aria-pressed="false">把剛才那座五重塔疊上去</button>
+      <button class="pk-btn" type="button" id="stack" aria-pressed="false">把剛才那座五重塔疊上去</button>
     </div>
   </div>
   <p class="rv" id="stackmsg">外面的塔和裡面的柱，被刻意做成搖晃節奏不一樣。一個往左時，另一個還在往右，彼此拖住——和你剛才看到的樓層撞上心柱，是同一件事。</p>
 </section>
 
-<section class="coda pk-wrap" id="coda" hidden>
+<section class="coda pk-wrap pk-beat" id="coda" hidden>
   <p class="rv">一千多年前的木匠沒有留下計算書。</p>
   <p class="rv">他們在塔的正中間，立了一根什麼樓層都不扛、頂端只托著塔尖的柱子，然後讓每一層樓自由地晃。</p>
   <p class="rv">等地面再動，樓層會去撞它。</p>
   <p class="rv">然後停下來。</p>
-  <p class="dim rv"><button class="pk-btn" type="button" id="again">回振動台，把三座再搖一次 ↑</button></p>
+  <p class="pk-dim rv"><button class="pk-btn" type="button" id="again">回振動台，把三座再搖一次 ↑</button></p>
 </section>
 
-<footer class="pk-foot pk-wrap">
+<footer class="pk-foot">
   資料來源：日本政府廣報〈Pillars of Strength〉、東京都 Tokyo Updates、國土交通省多言語解說（東寺五重塔）、tabi-mag（日光東照宮五重塔）。模擬為示意模型，非結構計算。
 </footer>
 
-<script src="../../../assets/page-kit.js"></script>
 <script src="sim.js"></script>
 <script>
 'use strict';
 const LS = 'pgda5.';
 const store = PK.store(LS);
-PK.reveal();
 
 const $ = s => document.querySelector(s);
-const cv = $('#stage'), ctx = cv.getContext('2d');
-const logEl = $('#log'), stEl = $('#st'), accEl = $('#acc'), drEl = $('#dr'), dot = $('#dot'), clock = $('#clock');
-const trialBtns = [...document.querySelectorAll('.trial')];
+const cv = $('#stage');
+let ctx;
+const logEl = $('#log'), stEl = $('#st'), accEl = $('#acc'), drEl = $('#dr'), clock = $('#clock');
+const trialBtns = PK.$$('#trials button');
 const MODE = { A: 'rigid', B: 'loose', C: 'pillar' };
 const STRONG = TowerSim.P.RIGID_T;
-
-let reduced = PK.reduced();
-PK.onMotionChange(v => { reduced = v; });
 
 /* ── 狀態 ── */
 let unlocked = Math.max(1, Math.min(3, store.get('unlocked', 1)));
@@ -220,16 +163,16 @@ function say(txt, cls) {
   const li = document.createElement('li');
   li.textContent = txt; if (cls) li.className = cls;
   logEl.appendChild(li);
-  requestAnimationFrame(() => li.classList.add('in'));
+  void li.offsetWidth; li.classList.add('in');
   logEl.scrollTop = logEl.scrollHeight;
 }
 function once(key, txt, cls) { if (!said[key]) { said[key] = 1; say(txt, cls); } }
-function setStatus(t, cls) { stEl.textContent = t; stEl.className = cls || ''; dot.classList.toggle('red', cls === 'bad'); }
+function setStatus(t, cls) { stEl.textContent = t; stEl.className = cls || ''; }
 
 function syncTrials() {
   trialBtns.forEach((b, i) => {
     b.disabled = i >= unlocked;
-    b.setAttribute('aria-pressed', String(b.dataset.t === trial));
+    b.setAttribute('aria-pressed', String(b.value === trial));
   });
 }
 function reset() {
@@ -247,23 +190,20 @@ function pick(t) {
   }[t];
   say('> ' + intro);
 }
-trialBtns.forEach(b => b.addEventListener('click', () => { if (!b.disabled) pick(b.dataset.t); }));
+PK.seg('trials', pick);
 
 function unlock(n) {
   if (n <= unlocked) return;
   unlocked = n; store.set('unlocked', n); syncTrials();
-  const b = trialBtns[n - 1]; b.classList.remove('new'); void b.offsetWidth; b.classList.add('new');
+  const b = trialBtns[n - 1]; PK.replay(b, 'new');
 }
 
 /* ── 輸入：拖曳台面 ── */
 let geo = { w: 600, h: 440, sc: 1, gy: 380, cx: 300 };
-function layout() {
-  const r = PK.fitCanvas(cv);
-  if (r.w < 80) return;
-  const sc = Math.min(r.w / 440, (r.h - 40) / 420, 1.25);
-  geo = { w: r.w, h: r.h, dpr: r.dpr, sc, gy: r.h - 54 * sc - 8, cx: r.w / 2 };
+function layout(w, h) {
+  const sc = Math.min(w / 440, (h - 40) / 420, 1.25);
+  geo = { w, h, sc, gy: h - 54 * sc - 8, cx: w / 2 };
 }
-const ro = new ResizeObserver(layout); ro.observe(cv); layout();
 
 function px2target(clientX) {
   const r = cv.getBoundingClientRect();
@@ -332,7 +272,7 @@ function makeDebris() {
 }
 
 /* ── 繪製 ── */
-const C = { wall: '#9b3b29', wallD: '#6e281c', roof: '#2a2f37', roofE: '#3b424c', gold: '#e3b65c', line: 'rgba(235,229,216,.12)', dim: '#8d887d' };
+const C = { wall: PK.color('wood'), wallD: PK.color('bg'), roof: PK.color('ink'), roofE: PK.color('accent'), gold: PK.color('gold'), line: PK.color('ink', .2), dim: PK.color('ink', .75) };
 function drawFloor(x, i, alpha) {
   const g = floorGeom(i), s = geo.sc, cx = geo.cx + x;
   ctx.globalAlpha = alpha == null ? 1 : alpha;
@@ -359,28 +299,28 @@ function drawTrace() {
   const s = geo.sc, y0 = 36, w = geo.w - 40;
   ctx.strokeStyle = C.line; ctx.lineWidth = 1;
   ctx.beginPath(); ctx.moveTo(20, y0); ctx.lineTo(20 + w, y0); ctx.stroke();
-  ctx.strokeStyle = 'rgba(217,87,59,.18)';
+  ctx.strokeStyle = PK.color('accent', 0.18);
   ctx.beginPath(); [-1, 1].forEach(k => { ctx.moveTo(20, y0 + k * 24 * STRONG / 6000); ctx.lineTo(20 + w, y0 + k * 24 * STRONG / 6000); }); ctx.stroke();
-  ctx.strokeStyle = '#d9573b'; ctx.lineWidth = 1.4; ctx.beginPath();
+  ctx.strokeStyle = PK.color('accent'); ctx.lineWidth = 1.4; ctx.beginPath();
   for (let i = 0; i < trace.length; i++) {
     const x = 20 + w * i / (trace.length - 1), y = y0 + PK.clamp(trace[i] / 6000, -1, 1) * 24;
     i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
   }
   ctx.stroke();
-  ctx.fillStyle = C.dim; ctx.font = '11px ui-monospace,monospace'; ctx.fillText('ACC', 20, 16);
+  ctx.fillStyle = C.dim; ctx.font = '12px ui-monospace,monospace'; ctx.fillText('ACC', 20, 16);
 }
-function draw() {
-  const { w, h, dpr, sc, gy, cx } = geo;
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.clearRect(0, 0, w, h);
+function draw(g2, w0, h0) {
+  ctx = g2;
+  if (w0 !== geo.w || h0 !== geo.h) layout(w0, h0);
+  const { w, h, sc, gy, cx } = geo;
   drawTrace();
   /* 地面與台面 */
   const tx = tb.x * sc;
-  ctx.fillStyle = '#1b1f25'; ctx.fillRect(0, gy + 8 * sc, w, h - gy);
+  ctx.fillStyle = PK.color('wood', .55); ctx.fillRect(0, gy + 8 * sc, w, h - gy);
   ctx.strokeStyle = C.line; ctx.beginPath(); ctx.moveTo(0, gy + 8 * sc); ctx.lineTo(w, gy + 8 * sc); ctx.stroke();
-  ctx.fillStyle = '#2b3038'; ctx.fillRect(cx + tx - 150 * sc, gy, 300 * sc, 8 * sc);
-  ctx.fillStyle = '#3c434d'; ctx.fillRect(cx + tx - 150 * sc, gy, 300 * sc, 2 * sc);
-  for (let k = -2; k <= 2; k++) { ctx.beginPath(); ctx.arc(cx + tx + k * 60 * sc, gy + 11 * sc, 3 * sc, 0, 7); ctx.fillStyle = '#4a525d'; ctx.fill(); }
+  ctx.fillStyle = C.wall; ctx.fillRect(cx + tx - 150 * sc, gy, 300 * sc, 8 * sc);
+  ctx.fillStyle = C.roofE; ctx.fillRect(cx + tx - 150 * sc, gy, 300 * sc, 2 * sc);
+  for (let k = -2; k <= 2; k++) { ctx.beginPath(); ctx.arc(cx + tx + k * 60 * sc, gy + 11 * sc, 3 * sc, 0, 7); ctx.fillStyle = C.dim; ctx.fill(); }
 
   ctx.save(); ctx.translate(tx, 0);
   if (trial === 'A') {
@@ -404,7 +344,7 @@ function draw() {
         const rel = sim.u[i] - sim.q * TowerSim.SHAPE[i];
         if (Math.abs(rel) >= TowerSim.P.GAP - .05 && flash > 0) {
           const g = floorGeom(i), x = cx + sim.q * TowerSim.SHAPE[i] * sc + Math.sign(rel) * 3 * sc;
-          ctx.fillStyle = 'rgba(227,182,92,' + (.35 + .5 * flash) + ')';
+          ctx.fillStyle = PK.color('accent', .35 + .5 * flash);
           ctx.beginPath(); ctx.arc(x, g.y + g.fh * .55, 5 * sc, 0, 7); ctx.fill();
         }
       }
@@ -420,8 +360,9 @@ function draw() {
 }
 
 /* ── 主迴圈 ── */
+const view = PK.stage(cv, draw);
 function frame(dt) {
-  if (!dt) { draw(); return; }
+  if (!dt) return;
   let tgt = target;
   if (keyDir) tgt = keyDir * 120;
   if (quakeT >= 0) { quakeT += dt; tgt = TowerSim.quake(quakeT); if (quakeT > 9.2) { quakeT = -1; quakeEnded(); } }
@@ -445,12 +386,12 @@ function frame(dt) {
       const fg = floorGeom(d.i), floorY = (geo.gy - fg.fh * .32) - (fg.y + fg.fh / 2);
       if (d.y > floorY) { d.y = floorY; d.vy = 0; d.vx *= .5; d.va = 0; d.a = Math.sign(d.a) * Math.min(Math.abs(d.a), 1.5); if (Math.abs(d.vx) < 8) d.rest = true; }
     });
-    if (reduced) { fallT = 2; debris.forEach(d => { d.rest = true; }); }
+    if (PK.reduced()) { fallT = 2; debris.forEach(d => { d.rest = true; }); }
   }
   flash = Math.max(0, flash - dt * 4);
   accEl.textContent = Math.round(Math.abs(ag) / 10);
   drEl.textContent = sim.maxDrift.toFixed(1);
-  draw();
+  view.dirty();
 }
 function storyBeats() {
   const s = strongSec;
@@ -475,17 +416,10 @@ function openFar() {
   countUp();
 }
 function countUp() {
-  const io = new IntersectionObserver(es => {
-    es.forEach(e => {
-      if (!e.isIntersecting) return;
-      io.unobserve(e.target);
-      const el = e.target, n = +el.dataset.n, suf = el.dataset.s || '';
-      if (reduced) { el.textContent = n + suf; return; }
-      let t = 0; const f = dt => { t += dt; const k = Math.min(1, t / 1.2); el.textContent = Math.round(n * (1 - Math.pow(1 - k, 3))) + suf; if (k >= 1) PK.untick(f); };
-      PK.tick(f);
-    });
-  }, { threshold: .6 });
-  document.querySelectorAll('.stats b').forEach(b => io.observe(b));
+  PK.$$('.stats b').forEach(el => {
+    const suf = el.dataset.s || '';
+    const io = PK.seen(el, v => { if (!v) return; if (io) io.disconnect(); PK.roll(el, +el.dataset.n, { ms: 1200, fmt: x => Math.round(x) + suf }); }, '-40px');
+  });
 }
 $('#stack').addEventListener('click', e => {
   const up = $('#pg').classList.toggle('up');

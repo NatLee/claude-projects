@@ -1,164 +1,567 @@
 <!DOCTYPE html>
-<html lang="zh-Hant-TW">
+<html lang="zh-Hant-TW" data-skin="print">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>指尖里程表 · 你的手指今天走了多遠？</title>
 <meta name="description" content="打一段字，看你的手指在 QWERTY、Dvorak、Colemak 三種鍵盤配置上分別走了多少公尺。">
-<link rel="stylesheet" href="style.css">
+<script src="../../../assets/kit/kit.js" data-use="seg field"></script>
+<style>
+:root{ --pk-bg:#dcd4c1; --pk-ink:#1f1d19; --pk-accent:#1f4f7a; --violet:#5930a7; --teal:#00534a; --rust:#8a2c00;
+  --pk-h1:clamp(52px,6.6vw,90px); }
+.meter[data-layout="dvorak"]{ --mc:var(--violet); } .meter[data-layout="colemak"]{ --mc:var(--teal); }
+
+.pk-hero{ align-items:flex-start; }
+.pk-hero h1{ line-height:1.15; margin-bottom:.3em; white-space:nowrap; }
+.bench{ display:grid; grid-template-columns:minmax(0,1fr); grid-template-areas:"intro" "viz" "ctl"; }
+.intro{ grid-area:intro; } .viz{ grid-area:viz; min-width:0; } .ctl{ grid-area:ctl; }
+@media (min-width:860px){
+  .pk-hero.is-split > .bench{ grid-template-columns:minmax(0,1fr) minmax(0,1.35fr); grid-template-areas:"intro viz" "ctl viz"; gap:0 clamp(28px,4vw,56px); align-items:start; }
+}
+
+.meters{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:18px; margin-bottom:22px; }
+.meter{ border-top:4px solid var(--mc,var(--pk-accent)); padding-top:8px; }
+.meter p{ margin:0; font-size:14px; }
+.meter-head b{ color:var(--mc,var(--pk-accent)); font-size:16px; }
+.meter-read .pk-num{ font:700 clamp(32px,5vw,60px)/1.2 var(--pk-head); }
+.meter-read{ white-space:nowrap; }
+.meter .pk-meter{ height:8px; margin:4px 0; }
+.meter .pk-meter > i{ background:var(--mc,var(--pk-accent)); }
+@media (max-width:480px){ .meters{ gap:10px; } .meter-head span{ display:block; } }
+
+#board{ display:block; width:100%; height:auto; margin-top:12px; }
+.key-label{ font:500 19px var(--pk-mono); pointer-events:none; }
+.key rect{ transition:fill .3s; }
+.homebump{ fill:var(--pk-dim); }
+.trail{ fill:none; stroke-width:2.5; stroke-linecap:round; stroke-dasharray:2 7; opacity:.75; pointer-events:none; }
+.finger{ fill:none; stroke-width:3; transition:cx .12s,cy .12s,r .2s; }
+.trail-L,.finger-L{ stroke:var(--rust); } .trail-R,.finger-R{ stroke:var(--pk-ink); }
+.finger.is-away{ r:14px; stroke-width:4.5; }
+@media (max-width:640px){ .key-label{ font-size:27px; } }
+.lg-dot{ border:3px solid var(--pk-ink); border-radius:50% !important; --c:transparent; }
+
+.ctl textarea{ width:100%; resize:vertical; font:400 16px/1.7 var(--pk-mono); }
+.ctl .pk-row{ margin-top:12px; gap:8px; }
+
+.verdict{ text-align:center; margin:36px 0 0; }
+.verdict p{ margin:0; }
+.verdict-big{ font:800 clamp(84px,16vw,190px)/1.1 var(--pk-head); color:var(--pk-accent); }
+.verdict-big i{ font:400 20px var(--pk-font); font-style:normal; margin-left:10px; }
+.three{ display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:28px 40px; }
+.three article{ border-top:2px solid var(--pk-ink); padding-top:14px; }
+.three em,.pk-lede em{ font-style:normal; font-weight:700; }
+</style>
 </head>
 <body>
 
-<a class="home-link" href="../../../index.html">← 回首頁</a>
-
-<header class="hero">
-  <div class="hero-kicker reveal" style="--d:0ms">冷知識 · 你每天摸一萬次的東西</div>
-  <h1 class="hero-title reveal" style="--d:80ms">指尖里程表</h1>
-  <p class="hero-sub reveal" style="--d:180ms">
-    你的手指在鍵盤上是會<em>移動</em>的，而且移動得比你想像中遠。<br>
-    打一段字——同一段字，換三種配置，看看差多少。
-  </p>
-  <div class="hero-scroll reveal" style="--d:320ms" aria-hidden="true"><span></span></div>
-</header>
+<a class="pk-home" href="../../../index.html">← 回首頁</a>
 
 <main>
-
-<!-- ══════════ 儀器 ══════════ -->
-<section class="instrument reveal" style="--d:400ms" aria-labelledby="inst-h">
-  <h2 id="inst-h" class="sr-only">指尖里程量測</h2>
-
-  <div class="input-block">
-    <label class="input-label" for="src">在這裡打字，或貼上一段英文</label>
-    <textarea id="src" rows="3" spellcheck="false" autocomplete="off"
-      placeholder="the quick brown fox jumps over the lazy dog…"
-      aria-describedby="src-hint"></textarea>
-    <p id="src-hint" class="sr-only">輸入的文字會即時換算成三種鍵盤配置下的手指移動距離。</p>
-
-    <div class="chips" role="group" aria-label="範例文字">
-      <button type="button" class="chip" data-preset="0">🦊 經典測試句</button>
-      <button type="button" class="chip" data-preset="1">✉️ 一封工作信</button>
-      <button type="button" class="chip" data-preset="2">⌨️ 打字機時代</button>
-      <button type="button" class="chip chip-ghost" id="clear-btn">清空</button>
-      <button type="button" class="chip chip-play" id="demo-btn" aria-label="自動示範打字">▶ 自動示範</button>
-    </div>
-  </div>
-
-  <!-- 三支里程表 -->
-  <div class="meters" id="meters">
-    <article class="meter" data-layout="qwerty">
-      <div class="meter-head">
-        <span class="meter-name">QWERTY</span>
-        <span class="meter-tag">1873</span>
-      </div>
-      <div class="meter-read"><span class="meter-num" data-num="qwerty">0.00</span><span class="meter-unit">公尺</span></div>
-      <div class="meter-bar"><i data-bar="qwerty"></i></div>
-      <div class="meter-foot" data-delta="qwerty">基準</div>
-    </article>
-    <article class="meter" data-layout="dvorak">
-      <div class="meter-head">
-        <span class="meter-name">Dvorak</span>
-        <span class="meter-tag">1936</span>
-      </div>
-      <div class="meter-read"><span class="meter-num" data-num="dvorak">0.00</span><span class="meter-unit">公尺</span></div>
-      <div class="meter-bar"><i data-bar="dvorak"></i></div>
-      <div class="meter-foot" data-delta="dvorak">—</div>
-    </article>
-    <article class="meter" data-layout="colemak">
-      <div class="meter-head">
-        <span class="meter-name">Colemak</span>
-        <span class="meter-tag">2006</span>
-      </div>
-      <div class="meter-read"><span class="meter-num" data-num="colemak">0.00</span><span class="meter-unit">公尺</span></div>
-      <div class="meter-bar"><i data-bar="colemak"></i></div>
-      <div class="meter-foot" data-delta="colemak">—</div>
-    </article>
-  </div>
-
-  <!-- 鍵盤 -->
-  <div class="board-block">
-    <div class="tabs" role="tablist" aria-label="切換鍵盤配置">
-      <button type="button" role="tab" class="tab is-on" data-tab="qwerty" aria-selected="true">QWERTY</button>
-      <button type="button" role="tab" class="tab" data-tab="dvorak" aria-selected="false">Dvorak</button>
-      <button type="button" role="tab" class="tab" data-tab="colemak" aria-selected="false">Colemak</button>
+<header class="pk-hero is-split">
+  <div class="pk-wrap is-wide bench">
+    <div class="intro">
+      <p class="pk-kicker">冷知識 · 你每天摸一萬次的東西</p>
+      <h1>指尖里程表</h1>
+      <p class="pk-lede">你的手指在鍵盤上是會<em>移動</em>的，而且移動得比你想像中遠。打一段字——同一段字，換三種配置，看看差多少。</p>
     </div>
 
-    <div class="board-wrap">
-      <svg id="board" viewBox="0 0 756 204" role="img" aria-label="鍵盤示意圖，按鍵顏色越亮代表被按得越多，圓點是八根手指的位置">
+    <section class="viz" aria-labelledby="inst-h">
+      <h2 id="inst-h" class="pk-sr">指尖里程量測</h2>
+      <div class="meters" id="meters">
+        <article class="meter" data-layout="qwerty">
+          <p class="meter-head"><b>QWERTY</b> <span>1873</span></p>
+          <p class="meter-read"><span class="pk-num" data-num="qwerty">0.00</span> 公尺</p>
+          <span class="pk-meter"><i data-bar="qwerty"></i></span>
+          <p class="meter-foot" data-delta="qwerty">基準</p>
+        </article>
+        <article class="meter" data-layout="dvorak">
+          <p class="meter-head"><b>Dvorak</b> <span>1936</span></p>
+          <p class="meter-read"><span class="pk-num" data-num="dvorak">0.00</span> 公尺</p>
+          <span class="pk-meter"><i data-bar="dvorak"></i></span>
+          <p class="meter-foot" data-delta="dvorak">—</p>
+        </article>
+        <article class="meter" data-layout="colemak">
+          <p class="meter-head"><b>Colemak</b> <span>2006</span></p>
+          <p class="meter-read"><span class="pk-num" data-num="colemak">0.00</span> 公尺</p>
+          <span class="pk-meter"><i data-bar="colemak"></i></span>
+          <p class="meter-foot" data-delta="colemak">—</p>
+        </article>
+      </div>
+      <div class="pk-seg" role="group" aria-label="切換鍵盤配置" id="tabs">
+        <button type="button" value="qwerty" aria-pressed="true">QWERTY</button>
+        <button type="button" value="dvorak" aria-pressed="false">Dvorak</button>
+        <button type="button" value="colemak" aria-pressed="false">Colemak</button>
+      </div>
+      <svg id="board" viewBox="0 0 756 204" role="img" aria-label="鍵盤示意圖，按鍵顏色越深代表被按得越多，圓點是八根手指的位置">
         <g id="keys"></g>
-        <g id="trails" class="trails"></g>
+        <g id="trails"></g>
         <g id="fingers"></g>
       </svg>
-    </div>
+      <p class="pk-legend">
+        <span><i style="--c:var(--pk-accent)"></i>越深＝按得越多</span>
+        <span><i class="lg-dot"></i>八個圓點＝八根手指，虛線是它們剛剛走過的路</span>
+      </p>
+    </section>
 
-    <p class="board-legend">
-      <span class="lg lg-heat"></span>越亮＝按得越多
-      <span class="lg lg-dot"></span>八個圓點＝八根手指，虛線是它們剛剛走過的路
-    </p>
-  </div>
-
-  <!-- 三項指標 -->
-  <div class="stats" id="stats" aria-live="polite">
-    <div class="stat">
-      <div class="stat-num"><span data-stat="home">0</span><i>%</i></div>
-      <div class="stat-label">待在主行</div>
-      <div class="stat-note">手指不必離開起始位置的比例</div>
-    </div>
-    <div class="stat">
-      <div class="stat-num"><span data-stat="sfb">0</span><i>%</i></div>
-      <div class="stat-label">同指連擊</div>
-      <div class="stat-note">同一根手指連按兩個不同鍵，卡頓的來源</div>
-    </div>
-    <div class="stat">
-      <div class="stat-num"><span data-stat="alt">0</span><i>%</i></div>
-      <div class="stat-label">左右換手</div>
-      <div class="stat-note">一手打完換另一手，越高越流暢</div>
+    <div class="ctl">
+      <label class="pk-field is-full" for="src">在這裡打字，或貼上一段英文
+        <textarea id="src" rows="3" spellcheck="false" autocomplete="off"
+          placeholder="the quick brown fox jumps over the lazy dog…" aria-describedby="src-hint"></textarea></label>
+      <p id="src-hint" class="pk-sr">輸入的文字會即時換算成三種鍵盤配置下的手指移動距離。</p>
+      <div class="pk-row" role="group" aria-label="範例文字">
+        <button type="button" class="pk-btn is-ghost is-small" data-preset="0">🦊 經典測試句</button>
+        <button type="button" class="pk-btn is-ghost is-small" data-preset="1">✉️ 一封工作信</button>
+        <button type="button" class="pk-btn is-ghost is-small" data-preset="2">⌨️ 打字機時代</button>
+        <button type="button" class="pk-btn is-ghost is-small" id="clear-btn">清空</button>
+        <button type="button" class="pk-btn is-small" id="demo-btn" aria-label="自動示範打字">▶ 自動示範</button>
+      </div>
+      <p class="pk-note" id="odo" hidden>你在這台里程表上，累積走了 <b id="odo-num">0</b> 公尺。</p>
     </div>
   </div>
+</header>
 
-  <!-- 揭曉 -->
-  <div class="reveal-card" id="verdict" hidden aria-live="polite">
-    <div class="verdict-glow" aria-hidden="true"></div>
-    <p class="verdict-lead">同樣這 <b data-v="chars">0</b> 個字，你的手指在 QWERTY 上多走了</p>
-    <p class="verdict-big"><span data-v="gap">0</span><i>公尺</i></p>
-    <p class="verdict-sub">比最短的 <b data-v="best">Colemak</b> 多了 <b data-v="pct">0</b>%。<br>
+<section class="pk-wrap is-wide" aria-label="這段字的數字">
+  <ul class="pk-facts" id="stats" aria-live="polite">
+    <li><b><span data-stat="home">0</span>%</b><strong>待在主行</strong><br>手指不必離開起始位置的比例</li>
+    <li><b><span data-stat="sfb">0</span>%</b><strong>同指連擊</strong><br>同一根手指連按兩個不同鍵，卡頓的來源</li>
+    <li><b><span data-stat="alt">0</span>%</b><strong>左右換手</strong><br>一手打完換另一手，越高越流暢</li>
+  </ul>
+  <div class="verdict" id="verdict" hidden aria-live="polite">
+    <p>同樣這 <b data-v="chars">0</b> 個字，你的手指在 QWERTY 上多走了</p>
+    <p class="verdict-big pk-num"><span data-v="gap">0</span><i>公尺</i></p>
+    <p>比最短的 <b data-v="best">Colemak</b> 多了 <b data-v="pct">0</b>%。<br>
       以每天敲 3,000 個字元估算，一年下來大約多走 <b data-v="km">0</b> 公里。</p>
   </div>
-
-  <p class="odo" id="odo" hidden>你在這台里程表上，累積走了 <b id="odo-num">0</b> 公尺。</p>
 </section>
 
-<!-- ══════════ 查證 ══════════ -->
-<section class="story reveal" style="--d:480ms" aria-labelledby="story-h">
-  <h2 id="story-h" class="story-title">那……為什麼是 QWERTY？</h2>
-
-  <div class="cards">
-    <article class="card">
-      <div class="card-no">01</div>
-      <h3>「它被設計來拖慢你」</h3>
-      <p>流傳最廣的說法：打字機的連桿太容易互撞，於是 Sholes 故意把常用字母拆散，好讓打字員慢一點。聽起來合理，還帶點反派感——但這個故事沒有同時代的文件撐得住。</p>
-    </article>
-    <article class="card card-hi">
-      <div class="card-no">02</div>
-      <h3>真正的使用者是電報員</h3>
-      <p>京都大學安岡孝一與安岡素子追查早期原型與客戶名單後主張：鍵盤是<em>跟著電報員一路改出來的</em>。他們得把摩斯電碼即時抄成文字，而字母序排列讓人分不清 Z 和 SE——排列是為了抄得<em>更快</em>，不是更慢。</p>
-    </article>
-    <article class="card">
-      <div class="card-no">03</div>
-      <h3>那換掉它值得嗎</h3>
-      <p>Dvorak 1944 年的海軍實驗宣稱速度提升可達 75%，但那場實驗由持有專利的 Dvorak 本人督導；1990 年〈Fable of the Keys〉逐條挑出它的方法學問題，也被反過來質疑立場。<em>上面的公尺數是真的，速度會不會變快則遠沒有定論</em>——距離只是舒適度的一個側面。</p>
-    </article>
+<section class="pk-beat pk-wrap is-wide" aria-labelledby="story-h">
+  <h2 id="story-h" class="rv">那……為什麼是 QWERTY？</h2>
+  <div class="three">
+    <article class="rv"><span class="pk-ch">01</span><h3>「它被設計來拖慢你」</h3><p>流傳最廣的說法：打字機的連桿太容易互撞，於是 Sholes 故意把常用字母拆散，好讓打字員慢一點。聽起來合理，還帶點反派感——但這個故事沒有同時代的文件撐得住。</p></article>
+    <article class="rv"><span class="pk-ch">02</span><h3>真正的使用者是電報員</h3><p>京都大學安岡孝一與安岡素子追查早期原型與客戶名單後主張：鍵盤是<em>跟著電報員一路改出來的</em>。他們得把摩斯電碼即時抄成文字，而字母序排列讓人分不清 Z 和 SE——排列是為了抄得<em>更快</em>，不是更慢。</p></article>
+    <article class="rv"><span class="pk-ch">03</span><h3>那換掉它值得嗎</h3><p>Dvorak 1944 年的海軍實驗宣稱速度提升可達 75%，但那場實驗由持有專利的 Dvorak 本人督導；1990 年〈Fable of the Keys〉逐條挑出它的方法學問題，也被反過來質疑立場。<em>上面的公尺數是真的，速度會不會變快則遠沒有定論</em>——距離只是舒適度的一個側面。</p></article>
   </div>
-
-  <p class="kicker-line">一個為了 1870 年代的問題而生的排列，活過了那個問題本身，然後決定了幾十億隻手指每天怎麼移動。</p>
+  <p class="pk-pull rv">一個為了 1870 年代的問題而生的排列，活過了那個問題本身，然後決定了幾十億隻手指每天怎麼移動。</p>
 </section>
-
 </main>
 
-<footer class="foot">
-  <p>指尖里程表 · 量的是距離，不是對錯。</p>
-  <p class="foot-src">資料來源：安岡孝一與安岡素子、Colemak.com、Smithsonian Magazine</p>
+<footer class="pk-foot">
+  指尖里程表 · 量的是距離，不是對錯。<br>
+  資料來源：安岡孝一與安岡素子、Colemak.com、Smithsonian Magazine
 </footer>
 
-<script src="app.js"></script>
+<script>
+/* ==========================================================================
+ * 指尖里程表
+ * 量測同一段文字在 QWERTY / Dvorak / Colemak 上的手指移動距離。
+ *
+ * 幾何模型：標準 ANSI 錯位鍵盤，鍵距 19.05 mm。
+ *   上排 x 偏移 0、主行 +0.25、下排 +0.75（Tab 1.5u / Caps 1.75u / Shift 2.25u 的差）
+ * 移動模型：手指從主行起始鍵出發、按鍵、回到起始鍵，計來回距離。
+ *   空白鍵由拇指負責，不計距離，並中斷連擊／換手的計算。
+ * ========================================================================== */
+'use strict';
+
+var KEY_UNIT_MM = 19.05;
+var ROW_X_OFFSET = [0, 0.25, 0.75];
+
+var LAYOUTS = {
+  qwerty:  { name: 'QWERTY',  rows: ['qwertyuiop[]', "asdfghjkl;'", 'zxcvbnm,./'] },
+  dvorak:  { name: 'Dvorak',  rows: ["',.pyfgcrl/=", 'aoeuidhtns-',  ';qjkxbmwvz'] },
+  colemak: { name: 'Colemak', rows: ['qwfpgjluy;[]', "arstdhneio'",  'zxcvbkm,./'] }
+};
+var LAYOUT_IDS = ['qwerty', 'dvorak', 'colemak'];
+
+/* 標準十指分工：欄位 → 手指（L/R + 1 食指 … 4 小指） */
+var FINGER_BY_COL = ['L4', 'L3', 'L2', 'L1', 'L1', 'R1', 'R1', 'R2', 'R3', 'R4'];
+var HOME_COL = { L4: 0, L3: 1, L2: 2, L1: 3, R1: 6, R2: 7, R3: 8, R4: 9 };
+var FINGERS = ['L4', 'L3', 'L2', 'L1', 'R1', 'R2', 'R3', 'R4'];
+var TRAIL_MAX = 28;
+
+function fingerForCol(c) {
+  return FINGER_BY_COL[Math.min(c, FINGER_BY_COL.length - 1)];
+}
+function keyCenter(row, col) {
+  return { x: col + ROW_X_OFFSET[row] + 0.5, y: row + 0.5 };
+}
+function homeCenter(finger) {
+  return keyCenter(1, HOME_COL[finger]);
+}
+
+function buildIndex(id) {
+  var map = new Map();
+  LAYOUTS[id].rows.forEach(function (rowStr, r) {
+    Array.prototype.forEach.call(rowStr, function (ch, c) {
+      var finger = fingerForCol(c);
+      var p = keyCenter(r, c);
+      var h = homeCenter(finger);
+      map.set(ch, {
+        ch: ch, row: r, col: c, finger: finger, hand: finger.charAt(0),
+        x: p.x, y: p.y,
+        travelMm: 2 * Math.hypot(p.x - h.x, p.y - h.y) * KEY_UNIT_MM
+      });
+    });
+  });
+  return map;
+}
+
+var KEY_INDEX = {
+  qwerty: buildIndex('qwerty'),
+  dvorak: buildIndex('dvorak'),
+  colemak: buildIndex('colemak')
+};
+
+/* 單一字元的移動距離（公釐）；打不到的字元回傳 0 */
+function travelOf(ch, id) {
+  var k = KEY_INDEX[id].get(String(ch).toLowerCase());
+  return k ? k.travelMm : 0;
+}
+
+/* 核心分析：純函式，可在 node 下單獨驗證 */
+function analyze(text, id) {
+  var idx = KEY_INDEX[id];
+  var mm = 0, mapped = 0, home = 0, sfb = 0, pairs = 0, alt = 0;
+  var counts = new Map();
+  var trail = [];
+  var prev = null;
+
+  for (var i = 0; i < text.length; i++) {
+    var k = idx.get(text.charAt(i).toLowerCase());
+    if (!k) { prev = null; continue; }   // 空白、換行、數字等：中斷連擊鏈
+    mm += k.travelMm;
+    mapped++;
+    if (k.row === 1) home++;
+    counts.set(k.ch, (counts.get(k.ch) || 0) + 1);
+    trail.push(k);
+    if (trail.length > TRAIL_MAX) trail.shift();
+    if (prev) {
+      pairs++;
+      if (prev.finger === k.finger && prev.ch !== k.ch) sfb++;
+      if (prev.hand !== k.hand) alt++;
+    }
+    prev = k;
+  }
+
+  return {
+    meters: mm / 1000,
+    mapped: mapped,
+    homePct: mapped ? (home / mapped) * 100 : 0,
+    sfbPct:  pairs  ? (sfb  / pairs)  * 100 : 0,
+    altPct:  pairs  ? (alt  / pairs)  * 100 : 0,
+    counts: counts,
+    trail: trail
+  };
+}
+
+if (typeof module === 'object' && module.exports) {
+  module.exports = {
+    LAYOUTS: LAYOUTS, KEY_INDEX: KEY_INDEX, FINGERS: FINGERS, HOME_COL: HOME_COL,
+    analyze: analyze, travelOf: travelOf, keyCenter: keyCenter,
+    homeCenter: homeCenter, fingerForCol: fingerForCol, buildIndex: buildIndex
+  };
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+ * 以下為瀏覽器端；node 載入時整段跳過
+ * ══════════════════════════════════════════════════════════════════════════ */
+if (typeof document !== 'undefined') (function () {
+
+  const LS = 'kbdmile.';
+  var store = PK.store(LS);
+  var U = 60, PAD_X = 18, PAD_Y = 12;
+  var TONE = { qwerty: 'accent', dvorak: 'violet', colemak: 'teal' };
+
+  var PRESETS = [
+    'The quick brown fox jumps over the lazy dog. Pack my box with five dozen liquor jugs. ' +
+    'How vexingly quick daft zebras jump! Sphinx of black quartz, judge my vow.',
+
+    'Hi Chris, thanks for sending the draft over so quickly. I read it on the train this morning ' +
+    'and I think the middle section is much stronger than the last version. My only worry is the ' +
+    'budget table on page four, which still assumes the old headcount. Could you take another pass ' +
+    'at it before Thursday? Happy to jump on a call if that is easier.',
+
+    'Before the typewriter, a letter was a slow and private thing. The machine made writing loud, ' +
+    'mechanical and strangely public, and it put a curious row of levers between the hand and the ' +
+    'page. Every one of those levers had to be somewhere, and once they had found their places, ' +
+    'nobody could ever afford to move them again.'
+  ];
+
+  var $ = function (s) { return document.querySelector(s); };
+  var $$ = PK.$$;
+
+  var srcEl     = $('#src');
+  var keysG     = $('#keys');
+  var trailsG   = $('#trails');
+  var fingersG  = $('#fingers');
+  var verdictEl = $('#verdict');
+  var odoEl     = $('#odo');
+  var odoNumEl  = $('#odo-num');
+  var demoBtn   = $('#demo-btn');
+
+  var layout = 'qwerty';
+  var results = {};
+  var keyEls = {};        // ch → { rect, label }
+  var fingerEls = {};     // finger → circle
+  var trailEls = { L: null, R: null };
+
+  /* ---------- 數字滾動 ---------- */
+  function fmtMeters(v) { return v < 10 ? v.toFixed(2) : v.toFixed(1); }
+  function fmt1(v) { return v.toFixed(1); }
+  function roller(el, fmt) { return function (v) { PK.roll(el, v, { ms: 400, fmt: fmt }); }; }
+  var setNum = {};
+  LAYOUT_IDS.forEach(function (id) { setNum[id] = roller($('[data-num="' + id + '"]'), fmtMeters); });
+  var setStat = {};
+  ['home', 'sfb', 'alt'].forEach(function (k) { setStat[k] = roller($('[data-stat="' + k + '"]'), fmt1); });
+  var setGap = roller($('[data-v="gap"]'), fmtMeters);
+  var setKm  = roller($('[data-v="km"]'), fmt1);
+  var setOdo = roller(odoNumEl, fmt1);
+
+  /* ---------- 建鍵盤 ---------- */
+  var el = PK.svg;
+
+  function buildBoard() {
+    keysG.textContent = '';
+    trailsG.textContent = '';
+    fingersG.textContent = '';
+    keyEls = {}; fingerEls = {};
+
+    LAYOUTS[layout].rows.forEach(function (rowStr, r) {
+      Array.prototype.forEach.call(rowStr, function (ch, c) {
+        var x = PAD_X + (c + ROW_X_OFFSET[r]) * U;
+        var y = PAD_Y + r * U;
+        var g = el('g', { class: 'key' });
+        var rect = el('rect', {
+          x: x + 3, y: y + 3, width: U - 6, height: U - 6, rx: 10,
+          fill: PK.color('ink', 0.1)
+        });
+        var label = el('text', {
+          x: x + U / 2, y: y + U / 2, 'text-anchor': 'middle',
+          'dominant-baseline': 'central', class: 'key-label'
+        });
+        label.textContent = ch.toUpperCase();
+        g.appendChild(rect); g.appendChild(label);
+        /* 主行起始鍵下方的小凸點，跟真鍵盤上的定位點一樣 */
+        if (r === 1 && [0, 1, 2, 3, 6, 7, 8, 9].indexOf(c) !== -1) {
+          g.appendChild(el('rect', {
+            x: x + U / 2 - 8, y: y + U - 13, width: 16, height: 2.5, rx: 1.25, class: 'homebump'
+          }));
+        }
+        keysG.appendChild(g);
+        keyEls[ch] = { rect: rect, label: label };
+      });
+    });
+
+    ['L', 'R'].forEach(function (h) {
+      var p = el('polyline', { class: 'trail trail-' + h, points: '' });
+      trailsG.appendChild(p);
+      trailEls[h] = p;
+    });
+
+    FINGERS.forEach(function (f) {
+      var h = homeCenter(f);
+      var dot = el('circle', {
+        class: 'finger finger-' + f.charAt(0), r: 11,
+        cx: PAD_X + h.x * U, cy: PAD_Y + h.y * U
+      });
+      fingersG.appendChild(dot);
+      fingerEls[f] = dot;
+    });
+  }
+
+  function keyXY(k) {
+    return { cx: PAD_X + k.x * U, cy: PAD_Y + k.y * U };
+  }
+
+  /* ---------- 畫面更新 ---------- */
+  function paintBoard(res) {
+    var tone = TONE[layout];
+    var max = 0;
+    res.counts.forEach(function (v) { if (v > max) max = v; });
+
+    for (var ch in keyEls) {
+      var n = res.counts.get(ch) || 0;
+      var t = max ? Math.pow(n / max, 0.6) : 0;
+      keyEls[ch].rect.setAttribute('fill', t ? PK.color(tone, 0.12 + t * 0.88) : PK.color('ink', 0.1));
+      keyEls[ch].label.style.fill = PK.color(t > 0.5 ? 'bg' : 'ink');
+      keyEls[ch].label.style.fontWeight = t > 0.35 ? '700' : '500';
+    }
+
+    /* 手指軌跡：最近幾步走過的路 */
+    ['L', 'R'].forEach(function (h) {
+      var pts = res.trail.filter(function (k) { return k.hand === h; })
+        .slice(-10)
+        .map(function (k) { var p = keyXY(k); return p.cx + ',' + p.cy; });
+      trailEls[h].setAttribute('points', pts.join(' '));
+    });
+
+    /* 手指位置：最近 4 步用過的手指停在那顆鍵上，其餘回主行 */
+    var recent = res.trail.slice(-4);
+    FINGERS.forEach(function (f) {
+      var target = null;
+      for (var i = recent.length - 1; i >= 0; i--) {
+        if (recent[i].finger === f) { target = recent[i]; break; }
+      }
+      var pos = target ? keyXY(target)
+                       : (function () { var h = homeCenter(f); return { cx: PAD_X + h.x * U, cy: PAD_Y + h.y * U }; })();
+      fingerEls[f].setAttribute('cx', pos.cx);
+      fingerEls[f].setAttribute('cy', pos.cy);
+      fingerEls[f].classList.toggle('is-away', !!target);
+    });
+  }
+
+  function update() {
+    var text = srcEl.value;
+    LAYOUT_IDS.forEach(function (id) { results[id] = analyze(text, id); });
+
+    var maxM = Math.max(0.0001,
+      results.qwerty.meters, results.dvorak.meters, results.colemak.meters);
+
+    LAYOUT_IDS.forEach(function (id) {
+      var r = results[id];
+      setNum[id](r.meters);
+      $('[data-bar="' + id + '"]').style.setProperty('--v', r.meters / maxM);
+      var foot = $('[data-delta="' + id + '"]');
+      if (id === 'qwerty') {
+        foot.textContent = '基準';
+      } else if (results.qwerty.meters > 0.0001) {
+        var pct = (1 - r.meters / results.qwerty.meters) * 100;
+        foot.textContent = pct >= 0 ? '少走 ' + pct.toFixed(0) + '%' : '多走 ' + (-pct).toFixed(0) + '%';
+      } else {
+        foot.textContent = '—';
+      }
+    });
+
+    var cur = results[layout];
+    setStat.home(cur.homePct);
+    setStat.sfb(cur.sfbPct);
+    setStat.alt(cur.altPct);
+    paintBoard(cur);
+
+    /* 揭曉 */
+    var q = results.qwerty, mapped = q.mapped;
+    if (mapped >= 80) {
+      var bestId = results.dvorak.meters <= results.colemak.meters ? 'dvorak' : 'colemak';
+      var best = results[bestId];
+      var gap = q.meters - best.meters;
+      $('[data-v="chars"]').textContent = mapped.toLocaleString('zh-TW');
+      $('[data-v="best"]').textContent = LAYOUTS[bestId].name;
+      $('[data-v="pct"]').textContent = (gap / q.meters * 100).toFixed(0);
+      setGap(gap);
+      setKm((gap / mapped) * 3000 * 365 / 1000);
+      verdictEl.hidden = false;
+    } else {
+      verdictEl.hidden = true;
+    }
+  }
+
+  /* ---------- 累積里程（localStorage，前綴 kbdmile.） ---------- */
+  var total = 0;
+  total = parseFloat(store.get('total', 0)) || 0;
+  function showOdo() {
+    if (total <= 0) return;
+    odoEl.hidden = false;
+    setOdo(total / 1000);
+  }
+  function addOdo(mm) {
+    total += mm;
+    store.set('total', total);
+    showOdo();
+  }
+
+  var prevValue = '';
+  srcEl.addEventListener('input', function () {
+    var v = srcEl.value;
+    /* 只把「真的一個一個敲進去」的字算進累積里程，貼上與示範不算 */
+    if (v.length === prevValue.length + 1 && v.indexOf(prevValue.slice(0, prevValue.length)) === 0) {
+      addOdo(travelOf(v.charAt(v.length - 1), 'qwerty'));
+    }
+    prevValue = v;
+    update();
+  });
+
+  /* ---------- 控制項 ---------- */
+  $$('[data-preset]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      stopDemo();
+      srcEl.value = PRESETS[+b.dataset.preset];
+      prevValue = srcEl.value;
+      update();
+    });
+  });
+
+  $('#clear-btn').addEventListener('click', function () {
+    stopDemo();
+    srcEl.value = '';
+    prevValue = '';
+    update();
+    srcEl.focus();
+  });
+
+  /* layout 是舊版直接存的字串（不是 JSON），照原樣讀寫，存檔才接得上 */
+  var tabs = PK.seg('tabs', function (v) {
+    layout = v;
+    try { localStorage.setItem(LS + 'layout', layout); } catch (e) {}
+    buildBoard();
+    update();
+  });
+
+  /* ---------- 自動示範 ---------- */
+  var demoTimer = null, demoText = '', demoIdx = 0;
+
+  function stopDemo() {
+    if (demoTimer) { clearTimeout(demoTimer); demoTimer = null; }
+    demoBtn.textContent = '▶ 自動示範';
+  }
+
+  function tickDemo() {
+    if (demoIdx >= demoText.length) { stopDemo(); return; }
+    srcEl.value = demoText.slice(0, ++demoIdx);
+    prevValue = srcEl.value;
+    update();
+    demoTimer = setTimeout(tickDemo, 16);
+  }
+
+  function startDemo() {
+    demoText = srcEl.value.trim() || PRESETS[2];
+    if (PK.reduced()) {                  // 降級：不做逐字動畫，直接給結果
+      srcEl.value = demoText;
+      prevValue = demoText;
+      update();
+      return;
+    }
+    demoIdx = 0;
+    srcEl.value = '';
+    prevValue = '';
+    demoBtn.textContent = '■ 停止';
+    tickDemo();
+  }
+
+  demoBtn.addEventListener('click', function () {
+    if (demoTimer) stopDemo(); else startDemo();
+  });
+
+  /* 分頁切走時停下逐字示範，別在背景空轉 */
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden && demoTimer) stopDemo();
+  });
+
+  PK.onMotionChange(function (r) { if (r && demoTimer) stopDemo(); });
+
+  /* ---------- 啟動 ---------- */
+  try {
+    var saved = localStorage.getItem(LS + 'layout');
+    if (saved && LAYOUTS[saved]) {
+      layout = saved;
+      tabs.set(layout, true);
+    }
+  } catch (e) {}
+
+  buildBoard();
+  srcEl.value = PRESETS[0];
+  prevValue = srcEl.value;
+  update();
+  showOdo();
+})();
+</script>
 </body>
 </html>

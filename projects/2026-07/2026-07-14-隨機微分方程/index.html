@@ -1,52 +1,82 @@
 <!DOCTYPE html>
-<html lang="zh-Hant-TW">
+<html lang="zh-Hant-TW" data-skin="lab">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>隨機微分方程 — 把加噪變成一條連續時間的 SDE，再讓雜訊沿著逆流長回資料</title>
 <meta name="description" content="ICLR 2021 傑出論文 Score-SDE 的可玩版：在瀏覽器裡真的訓練一個分數網路，用 Euler–Maruyama 看資料溶成雜訊、再讓雜訊沿逆時間 SDE 長回形狀；並把隨機的逆 SDE 與確定性的機率流 ODE 擺在一起——殊途同歸。">
-<link rel="stylesheet" href="style.css">
+<script src="../../../assets/kit/kit.js" data-use="seg range cloudnet"></script>
+<style>
+:root{ --pk-bg:#c9d9e8; --pk-ink:#12202c; --pk-accent:#7a1f6b; --pk-h1:clamp(40px,7vw,86px); }
+.glyph-art{ justify-self:stretch; background:var(--pk-ink); color:var(--pk-bg); border-radius:var(--pk-r); padding:24px; text-align:center; display:grid; align-content:center; min-height:min(56vw,460px); }
+.glyph-art b{ font:900 clamp(120px,22vw,280px)/1.1 Georgia,var(--pk-serif); } .glyph-art span{ font:600 clamp(18px,2.4vw,26px)/1.6 var(--pk-mono); }
+@media (max-width:859px){ .pk-hero .pk-wrap{ display:flex; flex-direction:column; gap:20px; } .glyph-art{ order:-1; min-height:0; padding:8px 16px 14px; } .glyph-art b{ font-size:84px; } .glyph-art span{ font-size:16px; } }
+.pk-hero h1{ margin:0 0 .3em; }
+.pk-row.steps{ gap:8px; }
+section.pk-wrap h2 .pk-num{ color:var(--pk-accent); margin-right:.4em; }
+.head{ max-width:760px; }
+code{ font-family:var(--pk-mono); font-size:.9em; background:color-mix(in oklab, var(--pk-ink) 9%, transparent); padding:.05em .3em; overflow-wrap:anywhere; }
+.locked canvas{ opacity:.3; }
+.lock-note{ color:var(--pk-accent); font-weight:700; } section:not(.locked) .lock-note{ display:none; }
+.train-grid,.dual-view{ display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr)); gap:20px; margin-bottom:12px; align-items:start; }
+.train-grid h3{ margin-bottom:.4em; }
+.pk-cloud{ background:color-mix(in oklab, #fff 70%, var(--pk-bg)); }
+#targetCv{ max-width:340px; margin:0 auto 12px; }
+.pk-loss{ margin:10px 0 4px; }
+.setting{ display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; margin:10px 0; font-size:15px; font-weight:600; }
+.stats{ gap:12px 32px; margin:10px 0; } .stats b{ font-size:26px; }
+.view-cap{ display:flex; justify-content:space-between; flex-wrap:wrap; gap:4px 12px; font-size:15px; font-weight:700; margin-bottom:6px; } .view-cap .lvl{ font-weight:400; }
+.view-col{ margin:0; min-width:0; }
+.ends{ justify-content:space-between; font-size:14px; color:var(--pk-dim); }
+.draw-tools{ display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-top:10px; font-size:14.5px; }
+.sources li{ font-size:15px; margin-bottom:8px; overflow-wrap:anywhere; }
+.unify-map{ display:grid; gap:20px; }
+.peak{ display:grid; gap:8px; background:var(--pk-ink); color:var(--pk-bg); padding:18px 20px; } .peak code{ background:none; }
+.peak-k{ font-weight:700; } .peak-t{ display:flex; flex-wrap:wrap; justify-content:space-between; }
+.trails{ display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr)); gap:20px; }
+.trail{ display:grid; border-top:3px solid var(--pk-ink); padding-top:10px; } .trail-tag{ font:900 28px/1.4 var(--pk-head); color:var(--pk-accent); }
+.dual-view.single{ grid-template-columns:minmax(0,560px); }
+#fwdCv{ max-width:560px; margin:0 auto; } .single-view{ max-width:560px; }
+.accent-sde{ color:#a41854; } .accent-ode{ color:#7a4400; }
+</style>
 </head>
 <body>
 
-<a class="skip" href="#main">跳到主要內容</a>
-
-<header class="topbar" id="topbar">
-  <a class="home" href="../../../index.html">← 回首頁</a>
-  <span class="kicker">科學趣聞</span>
-</header>
+<a class="pk-home" href="../../../index.html">← 回首頁</a>
 
 <main id="main">
 
-  <section class="hero">
-    <p class="eyebrow" data-stagger>2026 · 07 · 14 · ICLR 2021 傑出論文</p>
-    <h1 data-stagger>隨機微分方程</h1>
-    <p class="lede" data-stagger>
+  <header class="pk-hero is-split"><div class="pk-wrap"><div>
+    <p class="pk-kicker">科學趣聞 · 2026 · 07 · 14 · ICLR 2021 傑出論文</p>
+    <h1>隨機微分方程</h1>
+    <p class="pk-lede">
       擴散模型的「加噪」，其實可以寫成一條<strong>連續時間的隨機微分方程（SDE）</strong>：
       前向 SDE 把一坨資料<strong>一路溶成純雜訊</strong>。
       漂亮的地方是——只要知道每個時刻的<strong>分數 ∇log p</strong>（機率密度的梯度），
       就能寫出一條<strong>逆時間 SDE</strong>，把雜訊<strong>倒著長回資料</strong>。
     </p>
-    <p class="sub" data-stagger>
+    <p class="pk-note">
       這個框架來自 Song、Sohl-Dickstein、Kingma、Kumar、Ermon、Poole（<strong>arXiv:2011.13456</strong>），
       它把先前的兩套方法<strong>統一成同一件事的兩個特例</strong>：<strong>VP-SDE ⇄ DDPM</strong>、<strong>VE-SDE ⇄ NCSN</strong>；
       還附贈一條確定性的<strong>機率流 ODE</strong>——和逆 SDE 走到<strong>同一個分布</strong>，卻是一條平滑、可重現的路。
       這一頁不放假動畫：你會<strong>真的訓練</strong>一個分數網路，然後用<strong>數值積分</strong>親眼看這三件事發生。
     </p>
-    <div class="steps" data-stagger>
-      <span class="step"><b>1</b> 選分布・訓練分數網路</span>
+    <div class="pk-row steps">
+      <span class="pk-tag"><b>1</b> 選分布・訓練分數網路</span>
       <span class="arrow" aria-hidden="true">→</span>
-      <span class="step"><b>2</b> 前向 SDE：溶成雜訊</span>
+      <span class="pk-tag"><b>2</b> 前向 SDE：溶成雜訊</span>
       <span class="arrow" aria-hidden="true">→</span>
-      <span class="step"><b>3</b> 逆 SDE vs 機率流 ODE</span>
+      <span class="pk-tag"><b>3</b> 逆 SDE vs 機率流 ODE</span>
     </div>
-  </section>
+    </div>
+    <div class="glyph-art" aria-hidden="true"><b>dw</b><span>dx = f·dt + g·dw</span></div>
+  </div></header>
 
   <!-- ============ 統一敘事：一座山、三條路 ============ -->
-  <section class="unify" data-stagger aria-label="DDPM、NCSN、SDE 的統一關係">
+  <section class="unify" aria-label="DDPM、NCSN、SDE 的統一關係">
     <div class="unify-head">
-      <h2><span class="num">◆</span> 一座山，三條路</h2>
-      <p class="card-sub">先前兩套看似不同的生成模型，在連續時間的 SDE 底下其實是同一件事——只是選了不同的加噪方式。</p>
+      <h2><span class="pk-num">◆</span> 一座山，三條路</h2>
+      <p >先前兩套看似不同的生成模型，在連續時間的 SDE 底下其實是同一件事——只是選了不同的加噪方式。</p>
     </div>
     <div class="unify-map">
       <div class="peak">
@@ -72,10 +102,10 @@
   </section>
 
   <!-- ============ 步驟一：訓練分數網路 ============ -->
-  <section class="card" id="trainCard" data-stagger>
-    <div class="card-head">
-      <h2><span class="num">01</span> 訓練一個分數網路</h2>
-      <p class="card-sub">
+  <section class="pk-beat pk-wrap is-wide" id="trainCard">
+    <div class="head">
+      <h2><span class="pk-num">01</span> 訓練一個分數網路</h2>
+      <p >
         選一個 2D 目標分布（用點雲表示），或自己塗一團點。接著用 <strong>denoising score matching</strong> 訓練一個小 MLP
         <code>s_θ(x, y, t)</code>：先照你選的 SDE 把點加上雜訊，網路要學會預測<strong>被加進去的雜訊</strong>——
         除以雜訊大小，就是那個時刻的<strong>分數 ∇log pₜ</strong>。資料現場生成、梯度自己反向傳播算、Adam 更新，數秒收斂。
@@ -83,11 +113,11 @@
     </div>
 
     <div class="train-grid">
-      <div class="panel">
-        <h3 class="panel-title">目標分布（點雲）</h3>
-        <canvas id="targetCv" class="cloud-cv target" role="img"
+      <div class="pk-panel">
+        <h3 >目標分布（點雲）</h3>
+        <canvas id="targetCv" class="pk-cloud" role="img"
           aria-label="目前選擇的目標分布點雲，也是自己畫時的繪圖區"></canvas>
-        <div class="seg" id="shapeSeg" role="group" aria-label="選擇目標分布">
+        <div class="pk-seg" id="shapeSeg" role="group" aria-label="選擇目標分布">
           <button data-v="moons" type="button">雙月</button>
           <button data-v="spiral" type="button">螺旋</button>
           <button data-v="gaussians" type="button">四團</button>
@@ -95,24 +125,24 @@
           <button data-v="draw" type="button">自己畫</button>
         </div>
         <div class="draw-tools" id="drawTools" hidden>
-          <button class="btn tiny ghost" id="clearDraw" type="button">清空重畫</button>
-          <span class="hint-sm">用滑鼠或手指在上面塗一團點，越多越好。</span>
+          <button class="pk-btn is-ghost is-small" id="clearDraw" type="button">清空重畫</button>
+          <span class="pk-dim">用滑鼠或手指在上面塗一團點，越多越好。</span>
         </div>
       </div>
 
-      <div class="panel">
-        <h3 class="panel-title">加噪方式與訓練設定</h3>
+      <div class="pk-panel">
+        <h3 >加噪方式與訓練設定</h3>
 
         <div class="setting">
           <label id="sdeLbl">SDE 類型</label>
-          <div class="seg small" id="sdeSeg" role="group" aria-labelledby="sdeLbl">
+          <div class="pk-seg" id="sdeSeg" role="group" aria-labelledby="sdeLbl">
             <button data-v="vp" type="button">VP（保變異數 ⇄ DDPM）</button>
             <button data-v="ve" type="button">VE（爆變異數 ⇄ NCSN）</button>
           </div>
         </div>
         <div class="setting">
           <label id="noiseLbl">噪聲範圍</label>
-          <div class="seg small" id="noiseSeg" role="group" aria-labelledby="noiseLbl">
+          <div class="pk-seg" id="noiseSeg" role="group" aria-labelledby="noiseLbl">
             <button data-v="small" type="button">小</button>
             <button data-v="mid" type="button">中</button>
             <button data-v="large" type="button">大</button>
@@ -120,36 +150,35 @@
         </div>
         <div class="setting">
           <label id="effortLbl">訓練程度</label>
-          <div class="seg small" id="effortSeg" role="group" aria-labelledby="effortLbl">
+          <div class="pk-seg" id="effortSeg" role="group" aria-labelledby="effortLbl">
             <button data-v="fast" type="button">快</button>
             <button data-v="std" type="button">標準</button>
             <button data-v="fine" type="button">精細</button>
           </div>
         </div>
 
-        <h3 class="panel-title" style="margin-top:20px">學習曲線（雜訊預測損失）</h3>
-        <canvas id="curve" class="curve" role="img" aria-label="訓練損失隨步數下降的曲線"></canvas>
-        <p class="legend"><span class="lg">損失 ‖預測雜訊 − 真實雜訊‖²，越低越好</span></p>
+        <h3  style="margin-top:20px">學習曲線（雜訊預測損失）</h3>
+        <canvas id="curve" class="pk-loss" role="img" aria-label="訓練損失隨步數下降的曲線"></canvas>
+        <p class="pk-legend"><span class="lg">損失 ‖預測雜訊 − 真實雜訊‖²，越低越好</span></p>
 
-        <div class="stats">
-          <div class="stat"><span class="stat-k">訓練步數</span><span class="stat-v" id="statStep">0 / 2800</span></div>
-          <div class="stat"><span class="stat-k">目前損失</span><span class="stat-v accent" id="statLoss">—</span></div>
-        </div>
-        <div class="progress" aria-hidden="true"><span class="progress-fill" id="trainBar"></span></div>
+        <ul class="pk-facts stats">
+          <li><b id="statStep">0 / 2800</b>訓練步數</li>
+          <li><b id="statLoss">—</b>目前損失</li></ul>
+        <span class="pk-meter" aria-hidden="true"><i id="trainBar"></i></span>
       </div>
     </div>
 
-    <div class="row">
-      <button class="btn primary" id="trainBtn" type="button">開始訓練</button>
-      <p class="status" id="trainStatus" aria-live="polite">按下開始，就會在這台瀏覽器裡真的做反向傳播。訓練完成後，下面兩張畫面才會解鎖。</p>
+    <div class="pk-row">
+      <button class="pk-btn" id="trainBtn" type="button">開始訓練</button>
+      <p class="pk-out" id="trainStatus" aria-live="polite">按下開始，就會在這台瀏覽器裡真的做反向傳播。訓練完成後，下面兩張畫面才會解鎖。</p>
     </div>
   </section>
 
   <!-- ============ 步驟二：前向 SDE 溶解 ============ -->
-  <section class="card" id="fwdCard" data-stagger>
-    <div class="card-head">
-      <h2><span class="num">02</span> 前向 SDE：把資料溶成雜訊</h2>
-      <p class="card-sub">
+  <section class="pk-beat pk-wrap is-wide" id="fwdCard">
+    <div class="head">
+      <h2><span class="pk-num">02</span> 前向 SDE：把資料溶成雜訊</h2>
+      <p >
         哇時刻一。用 <strong>Euler–Maruyama</strong> 一小步一小步積分前向 SDE <code>dx = f·dt + g·dw</code>，
         你會看到你選的形狀在連續時間裡<strong>平滑地溶成一團高斯雜訊</strong>。
         選 <strong>VP</strong> 時雲團<strong>原地打散、大小不變</strong>（保變異數）；選 <strong>VE</strong> 時雲團會<strong>一路爆開</strong>（爆變異數）——名字就是這樣來的。
@@ -162,40 +191,39 @@
         <span class="dir">資料 <span aria-hidden="true">→</span> 雜訊　<span id="fwdT">t = 0.00</span></span>
         <span class="lvl">雜訊比例 <b id="fwdPct">0%</b></span>
       </div>
-      <canvas id="fwdCv" class="cloud-cv big" role="img" aria-label="前向 SDE 把資料點雲溶成雜訊的當前畫面"></canvas>
+      <canvas id="fwdCv" class="pk-cloud" role="img" aria-label="前向 SDE 把資料點雲溶成雜訊的當前畫面"></canvas>
     </div>
 
-    <div class="transport">
-      <button class="btn primary" id="fwdPlay" type="button">▶ 溶解</button>
+    <div class="pk-row transport">
+      <button class="pk-btn" id="fwdPlay" type="button">▶ 溶解</button>
     </div>
     <div class="scrub-row">
-      <span class="scrub-label">時間軸 t</span>
-      <input type="range" id="fwdScrub" min="0" max="120" value="0" step="1" disabled aria-label="前向過程時間軸，0 是資料、最大值是純雜訊">
-      <div class="scrub-ends"><span>t≈0（資料）</span><span>t=1（純雜訊）</span></div>
+      <label class="pk-range">時間軸 t<input type="range" id="fwdScrub" min="0" max="120" value="0" step="1" disabled aria-label="前向過程時間軸，0 是資料、最大值是純雜訊"></label>
+      <div class="pk-row ends"><span>t≈0（資料）</span><span>t=1（純雜訊）</span></div>
     </div>
 
     <div class="setting" style="margin-top:18px">
       <label id="stepsLbl">積分步數</label>
-      <div class="seg small" id="stepsSeg" role="group" aria-labelledby="stepsLbl">
+      <div class="pk-seg" id="stepsSeg" role="group" aria-labelledby="stepsLbl">
         <button data-v="s60" type="button">60</button>
         <button data-v="s120" type="button">120</button>
         <button data-v="s200" type="button">200</button>
       </div>
       <label id="speedLbl" style="margin-left:8px">播放速度</label>
-      <div class="seg small" id="speedSeg" role="group" aria-labelledby="speedLbl">
+      <div class="pk-seg" id="speedSeg" role="group" aria-labelledby="speedLbl">
         <button data-v="slow" type="button">慢</button>
         <button data-v="normal" type="button">正常</button>
         <button data-v="fast" type="button">快</button>
       </div>
     </div>
-    <p class="live" id="fwdLive" aria-live="polite"></p>
+    <p class="pk-out" id="fwdLive" aria-live="polite"></p>
   </section>
 
   <!-- ============ 步驟三：逆 SDE vs 機率流 ODE ============ -->
-  <section class="card locked" id="genCard" data-stagger>
-    <div class="card-head">
-      <h2><span class="num">03</span> 逆時間 SDE　vs　機率流 ODE</h2>
-      <p class="card-sub">
+  <section class="pk-beat pk-wrap is-wide locked" id="genCard">
+    <div class="head">
+      <h2><span class="pk-num">03</span> 逆時間 SDE　vs　機率流 ODE</h2>
+      <p >
         哇時刻二與三。從<strong>純雜訊</strong>出發，用剛剛學到的分數往回積分。
         <strong>逆時間 SDE</strong>（Anderson 1982）帶著隨機項，路徑會<strong>抖</strong>、每次結果略不同；
         <strong>機率流 ODE</strong> 沒有隨機項，路徑<strong>平滑、完全可重現</strong>。
@@ -206,13 +234,13 @@
 
     <div class="setting">
       <label id="genModeLbl">生成方式</label>
-      <div class="seg small" id="genModeSeg" role="group" aria-labelledby="genModeLbl">
+      <div class="pk-seg" id="genModeSeg" role="group" aria-labelledby="genModeLbl">
         <button data-v="sde" type="button">逆時間 SDE</button>
         <button data-v="ode" type="button">機率流 ODE</button>
         <button data-v="dual" type="button">對照</button>
       </div>
       <label id="particleLbl" style="margin-left:8px">粒子數</label>
-      <div class="seg small" id="particleSeg" role="group" aria-labelledby="particleLbl">
+      <div class="pk-seg" id="particleSeg" role="group" aria-labelledby="particleLbl">
         <button data-v="few" type="button">少</button>
         <button data-v="mid" type="button">中</button>
         <button data-v="many" type="button">多</button>
@@ -225,36 +253,35 @@
           <span class="dir accent-sde">逆時間 SDE · 隨機</span>
           <span class="lvl">路徑會抖 · 每次略不同</span>
         </div>
-        <canvas id="sdeCv" class="cloud-cv big" role="img" aria-label="逆時間 SDE 從雜訊生成資料的當前畫面，含粒子軌跡"></canvas>
+        <canvas id="sdeCv" class="pk-cloud" role="img" aria-label="逆時間 SDE 從雜訊生成資料的當前畫面，含粒子軌跡"></canvas>
       </div>
       <div class="view-col" id="odeCol">
         <div class="view-cap">
           <span class="dir accent-ode">機率流 ODE · 確定</span>
           <span class="lvl">路徑平滑 · 可重現</span>
         </div>
-        <canvas id="odeCv" class="cloud-cv big" role="img" aria-label="機率流 ODE 從雜訊生成資料的當前畫面，含粒子軌跡"></canvas>
+        <canvas id="odeCv" class="pk-cloud" role="img" aria-label="機率流 ODE 從雜訊生成資料的當前畫面，含粒子軌跡"></canvas>
       </div>
     </div>
 
-    <div class="transport">
-      <button class="btn primary" id="genPlay" type="button">▶ 生成</button>
-      <button class="btn" id="genReplay" type="button" disabled>重播</button>
-      <button class="btn ghost" id="genRerun" type="button" disabled>再撒一次雜訊</button>
+    <div class="pk-row transport">
+      <button class="pk-btn" id="genPlay" type="button">▶ 生成</button>
+      <button class="pk-btn is-ghost" id="genReplay" type="button" disabled>重播</button>
+      <button class="pk-btn is-ghost" id="genRerun" type="button" disabled>再撒一次雜訊</button>
       <span class="gen-meta"><span id="genT">t = 1.00</span> · 成形 <b id="genPct">0%</b></span>
     </div>
     <div class="scrub-row">
-      <span class="scrub-label">時間軸 t</span>
-      <input type="range" id="genScrub" min="0" max="120" value="120" step="1" disabled aria-label="逆向過程時間軸，最大值是純雜訊、0 是生成完成">
-      <div class="scrub-ends"><span>t≈0（成品）</span><span>t=1（純雜訊）</span></div>
+      <label class="pk-range">時間軸 t<input type="range" id="genScrub" min="0" max="120" value="120" step="1" disabled aria-label="逆向過程時間軸，最大值是純雜訊、0 是生成完成"></label>
+      <div class="pk-row ends"><span>t≈0（成品）</span><span>t=1（純雜訊）</span></div>
     </div>
 
     <p class="repro" id="reproNote" aria-live="polite">選「對照」按下生成，看隨機與確定兩條路怎麼走到同一個分布。</p>
-    <p class="live" id="genLive" aria-live="polite"></p>
-    <div class="counter">你已經從雜訊裡長出 <b id="runCount">0</b> 次資料。</div>
+    <p class="pk-out" id="genLive" aria-live="polite"></p>
+    <div class="pk-note">你已經從雜訊裡長出 <b id="runCount">0</b> 次資料。</div>
   </section>
 
   <!-- ============ 說明 ============ -->
-  <section class="prose" aria-label="說明">
+  <section class="pk-beat pk-wrap" aria-label="說明">
     <h2>為什麼「加噪」可以寫成一條 SDE？</h2>
     <p>
       擴散模型的前向過程是「一步步加雜訊」。如果把步數推到無限細，這個離散過程就變成一條<strong>連續時間的隨機微分方程</strong>：
@@ -297,7 +324,7 @@
     </p>
   </section>
 
-  <section class="sources" aria-label="資料來源">
+  <section class="pk-beat pk-wrap sources" aria-label="資料來源">
     <h2>資料來源</h2>
     <ul>
       <li>Song, Sohl-Dickstein, Kingma, Kumar, Ermon, Poole. <a href="https://arxiv.org/abs/2011.13456" target="_blank" rel="noopener">Score-Based Generative Modeling through Stochastic Differential Equations</a>（ICLR 2021 傑出論文，arXiv:2011.13456）。</li>
@@ -308,12 +335,311 @@
     </ul>
   </section>
 
-  <footer class="foot">
+  <footer class="pk-foot">
     <p>每日小專案 · 2026-07-14 · 隨機微分方程</p>
   </footer>
 
 </main>
 
-<script src="app.js"></script>
+<script>
+/* 隨機微分方程 — 在瀏覽器裡當場訓練一個「分數網路」，用連續時間的 SDE 把資料溶成雜訊、
+ * 再把雜訊變回資料；並把「隨機的逆時間 SDE」和「確定性的機率流 ODE」擺在一起對照。
+ *
+ * 對應論文：Song, Sohl-Dickstein, Kingma, Kumar, Ermon, Poole,
+ *   〈Score-Based Generative Modeling through Stochastic Differential Equations〉
+ *   ICLR 2021 傑出論文，arXiv:2011.13456。
+ *
+ * 零外部資源：形狀是程序化生成的，分數網路是純 JS 寫的，梯度是自己反向傳播算的（都在共用元件 cloudnet），
+ * 前向 / 逆時間 SDE 與機率流 ODE 全靠 Euler–Maruyama / Euler 數值積分。這裡只有 SDE 自己的部分和後兩區的畫面。
+ *
+ * 骨架（跟真實圖像上的 Score-SDE 一模一樣，只是這裡資料是 2D 點）：
+ *   前向 SDE：dx = f(x,t) dt + g(t) dw                         （把資料一路溶成雜訊）
+ *   逆時間 SDE（Anderson 1982）：dx = [f − g²·∇ₓlog pₜ(x)] dt + g(t) dw̄
+ *   機率流 ODE：dx = [f − ½ g²·∇ₓlog pₜ(x)] dt                 （確定性、同邊際分布）
+ *   VP-SDE（保變異數）≈ DDPM（Ho 2020）；VE-SDE（爆變異數）≈ NCSN（Song & Ermon 2019）。
+ *   分數 ∇log pₜ 由 denoising score matching 學到：網路預測加進去的雜訊 z，score = −z_θ / σ_t。
+ */
+(function () {
+  'use strict';
+  var LS = 'sde.';
+  var C = PK.cloudnet, gauss = PK.gauss, kv = PK.store(LS), el = {};
+  PK.$$('[id]').forEach(function (e) { el[e.id] = e; });
+
+  /* ---- 這頁自己的目標分布（雙月、螺旋用元件內建的） ---- */
+  var SHAPES = {
+    gaussians: function (r, n) { return C.shapes.blobs(r, n, 0.82, 0.17); },        // 四個高斯團
+    letterS: function (r, n) {                       // 字母 S（給 SDE 的小彩蛋）：垂直正弦筆畫，往兩側撒出厚度
+      var P = [];
+      while (n--) { var s = r(); P.push(-0.62 * Math.sin(2 * Math.PI * s) + gauss(r) * 0.075, 0.95 * (1 - 2 * s) + gauss(r) * 0.055); }
+      return P;
+    }
+  };
+
+  /* ---- SDE：VP（保變異數，≈DDPM）與 VE（爆變異數，≈NCSN）兩個特例 ----
+   * 兩者都給出：邊際 kernel p(x_t|x0)=N(a(t)·x0, s(t)²I)、漂移 f、擴散係數平方 g²、先驗標準差 prior、畫面要框多寬 ext。
+   * 標準化後資料每維變異數≈1，所以「邊際變異數」用 a²+s² 估計。 */
+  var EPS = 1e-3;                                    // t 從 EPS 走到 1
+  function timeAt(k, N) { return EPS + (1 - EPS) * k / N; }        // 時間格點：k=0 是資料、k=N 是純雜訊
+  function makeSDE(type, max) {
+    if (type === 've') {
+      var lo = 0.01, sig = function (t) { return lo * Math.pow(max / lo, t); };                        // 擴散尺度 σ(t)
+      return {
+        a: function () { return 1; },                                                                  // 邊際均值係數
+        s: function (t) { return Math.sqrt(Math.max(1e-12, sig(t) * sig(t) - lo * lo)); },
+        f: function () { return 0; },                                                                  // 前向漂移（每維）
+        g2: function (t) { var g = sig(t); return 2 * Math.log(max / lo) * g * g; },                   // g(t)²=d[σ²]/dt
+        prior: Math.sqrt(max * max - lo * lo), ext: Math.max(3.4, max * 2.55)
+      };
+    }
+    var min = 0.1, B = function (t) { return min * t + 0.5 * (max - min) * t * t; };                   // VP：∫β
+    return {
+      a: function (t) { return Math.exp(-0.5 * B(t)); },
+      s: function (t) { return Math.sqrt(1 - Math.exp(-B(t))); },
+      f: function (x, t) { return -0.5 * (min + t * (max - min)) * x; },
+      g2: function (t) { return min + t * (max - min); },
+      prior: Math.sqrt(1 - Math.exp(-B(1))), ext: 3.4
+    };
+  }
+  // 餵給網路前，把 x_t 依邊際標準差縮放到 O(1)（VE 在大 t 時 x 可達數十，不縮放會爆）
+  function fitAt(sde, t) { var a = sde.a(t), s = sde.s(t); return 1 / Math.sqrt(Math.max(1e-8, a * a + s * s)); }
+  /* ---- 一筆訓練樣本：隨機挑一個時刻 t，依邊際 kernel 加上雜訊 z，要網路猜出這個 z ---- */
+  function noiseSample(sde) {
+    return function (x, y, r) {
+      var t = EPS + (1 - EPS) * r(), a = sde.a(t), s = sde.s(t), k = fitAt(sde, t), zx = gauss(r), zy = gauss(r);     // t ~ U[EPS, 1]
+      return [(a * x + s * zx) * k, (a * y + s * zy) * k, t, zx, zy];
+    };
+  }
+  /* ---- 前向 SDE 積分器（Euler–Maruyama）：從資料 X 出發，t: EPS→1，看它溶成雜訊 ---- */
+  function makeForward(sde, X, N, r) {
+    var dt = (1 - EPS) / N, s = { N: N, k: 0, levels: [Float32Array.from(X)], done: false, wait: 0 };
+    s.next = function () {
+      if (s.k >= N) { s.done = true; return; }
+      var t = timeAt(s.k, N), g = Math.sqrt(sde.g2(t) * dt);
+      for (var m = 0; m < X.length; m++) X[m] = X[m] + sde.f(X[m], t) * dt + g * gauss(r);
+      s.levels[++s.k] = Float32Array.from(X);
+    };
+    s.runAll = function () { while (!s.done) s.next(); };
+    return s;
+  }
+  /* ---- 逆向積分器：逆時間 SDE，或機率流 ODE（ode=true） ----
+   * 從先驗雜訊（k=N，t=1）積分回資料（k=0，t=EPS）。兩種帶入同一組起點 X0，就是「同起點對照」。
+   * 逆 SDE： x ← x − [f − g²·score]·Δt + g·√Δt·z   （隨機，每步撒新雜訊）
+   * 機率流 ODE：x ← x − [f − ½ g²·score]·Δt         （確定性，無雜訊項）
+   * 前 tracers 顆粒子的整條路徑記在 trails。 */
+  function makeReverse(net, sde, X0, N, tracers, ode, r) {
+    var X = Float64Array.from(X0), dt = (1 - EPS) / N, half = ode ? 0.5 : 1, s = { N: N, k: N, levels: [], trails: [], done: false };
+    function keep() {
+      s.levels[s.k] = Float32Array.from(X);
+      for (var q = 0; q < tracers; q++) (s.trails[q] = s.trails[q] || []).push([X[q * 2], X[q * 2 + 1]]);
+    }
+    s.next = function () {
+      if (s.k <= 0) { s.done = true; return; }
+      var t = timeAt(s.k, N), g2 = sde.g2(t), sd = Math.max(sde.s(t), 0.01), fit = fitAt(sde, t), g = ode ? 0 : Math.sqrt(g2 * dt);
+      for (var m = 0; m < X.length; m += 2) {
+        var z = C.run(net, X[m] * fit, X[m + 1] * fit, t);                                            // 網路預測的雜訊；score = −z_θ/σ_t
+        var dx = sde.f(X[m], t) - half * g2 * (-z[0] / sd), dy = sde.f(X[m + 1], t) - half * g2 * (-z[1] / sd);
+        X[m] = X[m] - dx * dt + (g && g * gauss(r));
+        X[m + 1] = X[m + 1] - dy * dt + (g && g * gauss(r));
+      }
+      s.k--; keep();
+    };
+    s.runAll = function () { while (!s.done) s.next(); };
+    keep();
+    return s;
+  }
+
+  var SHAPE_LABELS = { moons: '雙月', spiral: '螺旋', gaussians: '四團', letterS: '字母 S', draw: '自己畫' };
+  var NOISE_MAX = { vp: { small: 12, mid: 20, large: 30 }, ve: { small: 3, mid: 5, large: 8 } };       // VP 的 β_max、VE 的 σ_max
+  var EFFORT = { fast: 1600, std: 2800, fine: 4200 };
+  var STEPS = { s60: 60, s120: 120, s200: 200 };
+  var SPEED = { slow: { per: 1, hold: 3 }, normal: { per: 1, hold: 1 }, fast: { per: 3, hold: 1 } };
+  var PARTICLES = { few: 260, mid: 460, many: 760 };
+  var rng = PK.rng(Date.now() ^ 0x9e3779b9);
+  var S = { shape: 'moons', sde: 'vp', noise: 'mid', effort: 'std', steps: 's120', particles: 'mid', speed: 'normal', genMode: 'dual' }, runCount = kv.get('runCount', 0);
+  Object.keys(S).forEach(function (k) { S[k] = kv.get(k, S[k]); });
+  function say(t) { el.trainStatus.textContent = t; }
+  function newSDE() { return makeSDE(S.sde, NOISE_MAX[S.sde][S.noise]); }
+  function particleCount() { return window.innerWidth < 560 ? Math.round(PARTICLES[S.particles] * 0.55) : PARTICLES[S.particles]; }
+  function drawnEnough() { return pad.cloud && pad.cloud.n >= 40; }
+  function due(s) { if (++s.wait < SPEED[S.speed].hold) return false; s.wait = 0; return true; }        // 慢速：每 hold 幀才走一步
+  function announcer(box) {                          // 進度給報讀器唸，但別每一幀都改
+    var last = 0;
+    return function (text, force) { var now = performance.now(); if (force || now - last >= 380) { last = now; box.textContent = text; } };
+  }
+  function lock(on) {
+    el.genCard.classList.toggle('locked', on); el.genPlay.disabled = on;
+    if (on) el.genScrub.disabled = el.genReplay.disabled = el.genRerun.disabled = true;
+  }
+  function markStale(why) {                          // 前向溶解不需要訓練，但也得跟著新設定重算
+    resetForward(); resetGen();
+    if (bench.ready) { say(why + ' 分數網路要重新訓練，才能反映新設定。'); lock(true); }
+  }
+
+  /* ---- 訓練 ---- */
+  var FORM = C.sprite('#006c5c', { a: 0.42 }), NOISE = C.sprite('#4334a0', { a: 0.42 });              // 資料／成形（青綠）、雜訊（靛）
+  var net = null;                                    // 練好的網路
+  var pad = C.pad('targetCv', { ext: 3.4, size: 0.7 * 26 / 360, alpha: 0.8, spr: FORM, tools: 'drawTools', clear: 'clearDraw', ink: 'rgba(75,59,175,0.55)', rng: rng, change: markStale });
+  function showShape() { pad.set(S.shape === 'draw' ? null : C.cloud(S.shape, 900, SHAPES[S.shape])); }
+  var bench = C.bench({
+    at: 'trainCard', btn: 'trainBtn', step: 'statStep', loss: 'statLoss', bar: 'trainBar', curve: 'curve', tint: '#4b3baf', top: 1.1,
+    start: function () {
+      fwdOn = genOn = false;
+      if (!drawnEnough()) { say('請先在上面塗出至少一小團點（越多越好），再開始訓練。'); return; }
+      lock(true);
+      say('正在做 denoising score matching：每步一個 128 點 minibatch，網路學著預測「被加進去的雜訊」。');
+      resetForward(); resetGen();
+      return C.trainer({ data: pad.cloud, steps: EFFORT[S.effort], sample: noiseSample(newSDE()), jitter: 0.01, rng: rng, netRng: PK.rng((rng() * 1e9) | 0) });
+    },
+    done: function (t) {
+      net = t.ema;
+      say('訓練完成：分數網路已經學會在每個時刻該把點往哪裡推（∇log pₜ）。到下面先看資料怎麼溶成雜訊，再看雜訊怎麼長回來。');
+      lock(false);
+      if (!PK.reduced()) el.fwdCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+  });
+
+  /* ---- 點雲畫面：青綠淡入靛色＝雜訊比例；逆向那兩張再疊上幾條粒子軌跡（逆 SDE 會抖、ODE 平滑） ---- */
+  function screen(id, color) {
+    return C.view(id, { size: 26 / 360, alpha: 0.82, spr: FORM, to: NOISE, over: color && function (g, w, h, s) {
+      var A = C.axes(w, h, s.ext);
+      g.lineJoin = g.lineCap = 'round'; g.lineWidth = 1.4;
+      s.trails.forEach(function (path) {
+        var p = path.slice(0, s.upTo), head = p[p.length - 1];
+        if (p.length < 2) return;
+        g.strokeStyle = PK.color(color, 0.5); g.beginPath();
+        p.forEach(function (q) { g.lineTo(A.x(q[0]), A.y(q[1])); });
+        g.stroke();
+        g.fillStyle = PK.color(color, 0.95); g.beginPath(); g.arc(A.x(head[0]), A.y(head[1]), 3.1, 0, 7); g.fill();
+      });
+    } });
+  }
+  var fwdView = screen('fwdCv'), sdeView = screen('sdeCv', '#a41854'), odeView = screen('odeCv', '#965200');
+  var sync = C.loops([
+    ['fwdCard', function () { return fwdOn && fwd; }, fwdFrame],
+    ['genCard', function () { return genOn && gen; }, genFrame],
+    ['genCard', function () { return replaying && gen; }, function () { showGen(Math.max(0, gen.view - SPEED[S.speed].per)); if (!gen.view) replaying = false; }]
+  ]);
+
+  /* ---- 哇時刻一：前向 SDE 溶解 ---- */
+  var fwd = null, fwdOn = false, sayFwd = announcer(el.fwdLive);
+  function resetForward() {
+    fwd = null; fwdOn = false;
+    el.fwdScrub.value = 0; el.fwdScrub.disabled = true;
+    el.fwdPlay.textContent = '▶ 溶解';
+  }
+  function startForward() {
+    if (!drawnEnough()) { el.fwdLive.textContent = '請先在步驟 01 的畫布上塗出一團點，再回來看它怎麼溶解。'; return; }
+    var sde = newSDE(), X = new Float64Array(particleCount() * 2), D = pad.cloud;
+    for (var m = 0; m < X.length; m += 2) { var i = (rng() * D.n) | 0; X[m] = D.pts[i * 2]; X[m + 1] = D.pts[i * 2 + 1]; }
+    fwd = makeForward(sde, X, STEPS[S.steps], PK.rng((rng() * 1e9) | 0));
+    fwd.ext = sde.ext;
+    el.fwdScrub.max = fwd.N; el.fwdScrub.disabled = false;
+    fwdOn = !PK.reduced();
+    if (!fwdOn) fwd.runAll();                        // 減少動態：直接算完
+    el.fwdPlay.textContent = fwdOn ? '⏸ 暫停' : '▶ 重新溶解';
+    showFwd(fwd.k, !fwdOn); sync();
+  }
+  function fwdFrame() {
+    if (!due(fwd)) return;
+    for (var k = 0; k < SPEED[S.speed].per && !fwd.done; k++) fwd.next();
+    showFwd(fwd.k, fwd.done);
+    if (fwd.done) { fwdOn = false; el.fwdPlay.textContent = '▶ 重新溶解'; }
+  }
+  function showFwd(k, force) {
+    var nf = k / fwd.N, t = timeAt(k, fwd.N).toFixed(2), pct = Math.round(nf * 100) + '%';
+    el.fwdScrub.value = k;
+    fwdView.show(fwd.levels[k], nf, { ext: fwd.ext });
+    el.fwdT.textContent = 't = ' + t; el.fwdPct.textContent = pct;
+    sayFwd(k >= fwd.N ? '前向 SDE 完成：「' + SHAPE_LABELS[S.shape] + '」已經在連續時間裡溶成一團' + (S.sde === 've' ? '爆開的' : '') + '高斯雜訊。'
+      : '前向 SDE 積分中，t=' + t + '，雜訊比例 ' + pct + '。', force);
+  }
+
+  /* ---- 哇時刻二與三：逆時間 SDE vs 機率流 ODE ---- */
+  var gen = null, genOn = false, replaying = false, sayGen = announcer(el.genLive);     // gen＝{sde, ode}：兩個步步對齊的逆向積分器
+  function resetGen() {
+    gen = null; genOn = false;
+    el.genScrub.value = STEPS[S.steps]; el.genScrub.disabled = el.genReplay.disabled = el.genRerun.disabled = true;
+    el.genPlay.textContent = '▶ 生成';
+  }
+  function startGen() {
+    if (!bench.ready) return;
+    var sde = newSDE(), N = STEPS[S.steps], r = PK.rng((rng() * 1e9) | 0), n = PK.reduced() ? 0 : 3;
+    var X0 = new Float64Array(particleCount() * 2).map(function () { return gauss(r) * sde.prior; });   // 同一組起點
+    gen = { sde: makeReverse(net, sde, X0, N, n, false, PK.rng((rng() * 1e9) | 0)), ode: makeReverse(net, sde, X0, N, n, true), N: N, ext: sde.ext, view: N, wait: 0 };
+    kv.set('runCount', ++runCount); el.runCount.textContent = runCount;
+    el.genScrub.max = N; el.genScrub.disabled = el.genReplay.disabled = el.genRerun.disabled = false;
+    replaying = false; genOn = !PK.reduced();
+    if (genOn) { el.genPlay.textContent = '⏸ 暫停'; showGen(N, false); sync(); } else finishGen();
+  }
+  function genFrame() {
+    if (!due(gen)) return;
+    for (var k = 0; k < SPEED[S.speed].per; k++) { gen.sde.next(); gen.ode.next(); }
+    if (gen.sde.done) { genOn = false; finishGen(); } else showGen(gen.sde.k, false);
+  }
+  function finishGen() { gen.sde.runAll(); gen.ode.runAll(); showGen(0, true); compare(); el.genPlay.textContent = '▶ 重新生成'; }
+  function showGen(k, force) {
+    var nf = k / gen.N, more = { ext: gen.ext, upTo: gen.N - k + 1 };
+    gen.view = k; el.genScrub.value = k;
+    sdeView.show(gen.sde.levels[k], nf, Object.assign({ trails: gen.sde.trails }, more));
+    odeView.show(gen.ode.levels[k], nf, Object.assign({ trails: gen.ode.trails }, more));
+    var t = timeAt(k, gen.N).toFixed(2);
+    el.genT.textContent = 't = ' + t; el.genPct.textContent = Math.round((1 - nf) * 100) + '%';
+    sayGen(k <= 0 ? '生成完成：純雜訊在 ' + gen.N + ' 步逆向積分後，長回了「' + SHAPE_LABELS[S.shape] + '」。'
+      : '逆向積分中，第 ' + (gen.N - k) + ' / ' + gen.N + ' 步，t=' + t + '。', force || k <= 0);
+  }
+  function compare() {                               // 量化「殊途同歸」：兩邊成品的平均最近鄰距離
+    el.reproNote.textContent = S.genMode === 'dual' ? '兩邊都收斂回同一個分布：逆 SDE 與機率流 ODE 的成品，平均最近鄰距離只差 '
+        + C.nearest(gen.sde.levels[0].subarray(0, 400), gen.ode.levels[0].subarray(0, 400)).toFixed(3) + '（同一座山、兩條路）。ODE 是確定性的——同一顆種子再跑一次，會落在完全一樣的位置。'
+      : S.genMode === 'ode' ? '機率流 ODE 是確定性的：沒有隨機項，同一組起點每次都走出一模一樣、平滑的路徑，可用來做精確似然與可逆的 latent。'
+      : '逆時間 SDE 帶著隨機項：路徑會抖、每次結果略有不同，但分布收斂到同一個資料分布。';
+  }
+  function layoutGen() {
+    el.sdeCol.hidden = S.genMode === 'ode'; el.odeCol.hidden = S.genMode === 'sde';
+    el.genView.classList.toggle('single', S.genMode !== 'dual');
+  }
+
+  /* ---- 綁定 ---- */
+  function pick(id, key, fn) {                       // 切換鈕：還原上次的選擇，改了就記住
+    PK.seg(id, function (v) { S[key] = v; kv.set(key, v); if (fn) fn(); }).set(S[key], true);
+  }
+  function showSteps() { el.statStep.textContent = '0 / ' + EFFORT[S.effort]; }
+  function resetBoth() { resetForward(); resetGen(); }
+  pick('shapeSeg', 'shape', function () { showShape(); markStale('你換了目標分布，'); });
+  pick('sdeSeg', 'sde', function () { markStale('你換了 SDE 類型，'); });
+  pick('noiseSeg', 'noise', function () { markStale('你改了噪聲範圍，'); });
+  pick('effortSeg', 'effort', function () { showSteps(); markStale('你改了訓練程度，'); });
+  pick('stepsSeg', 'steps', resetBoth);
+  pick('particleSeg', 'particles', resetBoth);
+  pick('speedSeg', 'speed');
+  pick('genModeSeg', 'genMode', function () { resetGen(); layoutGen(); sdeView.show(null); odeView.show(null); });
+  el.fwdPlay.addEventListener('click', function () {
+    if (!fwd || fwd.done) { startForward(); return; }
+    fwdOn = !fwdOn; el.fwdPlay.textContent = fwdOn ? '⏸ 暫停' : '▶ 溶解'; sync();
+  });
+  PK.range('fwdScrub', function (v) {
+    if (!fwd) return;
+    fwdOn = false; el.fwdPlay.textContent = '▶ 溶解'; sync();
+    v = Math.min(v, fwd.k);                         // 還沒算到的時刻不能拖過去
+    showFwd(v, v >= fwd.N);
+  });
+  el.genPlay.addEventListener('click', function () {
+    if (!gen || (gen.sde.k <= 0 && gen.view <= 0)) { startGen(); return; }
+    genOn = !genOn; el.genPlay.textContent = genOn ? '⏸ 暫停' : '▶ 播放'; sync();
+  });
+  el.genRerun.addEventListener('click', startGen);
+  el.genReplay.addEventListener('click', function () {      // 從頭重播（用已算好的 levels）
+    if (!gen) return;
+    gen.sde.runAll(); gen.ode.runAll(); compare();
+    genOn = false; replaying = true; showGen(gen.N, false); sync();
+  });
+  PK.range('genScrub', function (v) {
+    if (!gen) return;
+    genOn = replaying = false; el.genPlay.textContent = '▶ 播放'; sync();
+    showGen(Math.max(v, gen.sde.k), false);
+  });
+  el.runCount.textContent = runCount;
+  showShape(); showSteps(); lock(true); layoutGen();
+})();
+</script>
 </body>
 </html>

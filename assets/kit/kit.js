@@ -313,6 +313,7 @@
       var c = win.getComputedStyle(e), st = e.style, tate = c.writingMode !== 'horizontal-tb', w = tate ? e.clientHeight : e.clientWidth;
       if (!w || e._pkw === w || (e._pkn = (e._pkn || 0) + 1) > 6) return;
       st.wordBreak = st.fontSize = st.textWrap = '';
+      parts(e).forEach(function (n) { n.style.wordBreak = ''; });
       e._pkw = tate ? e.clientHeight : e.clientWidth;
       if (c.wordBreak !== 'keep-all') return;
       w = e._pkw - (tate ? parseFloat(c.paddingTop) + parseFloat(c.paddingBottom) : parseFloat(c.paddingLeft) + parseFloat(c.paddingRight));
@@ -324,8 +325,26 @@
       var k = room();
       if (k > .998) return;
       if (k > .78) { st.fontSize = parseFloat(c.fontSize) * k * .985 + 'px'; if (room() > .998) return; st.fontSize = ''; }
-      st.wordBreak = 'normal';
-      if (e.querySelector('br')) st.textWrap = 'pretty';     /* 有手動換行時 balance 不作用，用 pretty 避免最後一行只剩一個字 */
+      if (!tate) split(e);
+      var P = parts(e);
+      if (P.length) {                                         /* 只有放不下的那一段才准在字中間斷 */
+        st.overflowWrap = 'normal';
+        P = P.filter(function (n) { var g = doc.createRange(); g.selectNodeContents(n); return g.getBoundingClientRect().width > w * 1.002; });
+        st.overflowWrap = '';
+        P.forEach(function (n) { n.style.wordBreak = 'normal'; });
+      } else st.wordBreak = 'normal';
+      if (e.querySelector('br')) st.textWrap = 'pretty';
+    }
+    function parts(e) { return [].filter.call(e.children, function (n) { return n.nodeName === 'PK-LN'; }); }
+    /* 有 <br> 時瀏覽器不做平均分行，會剩下兩三個字自己一行：把每一段各包成一塊，讓它們各自平均 */
+    function split(e) {
+      var N = [].slice.call(e.childNodes), B = N.filter(function (n) { return n.nodeName === 'BR'; }), o = null;
+      if (!B.length || B.some(function (n) { return win.getComputedStyle(n).display === 'none'; })) return;
+      N.forEach(function (n) {
+        if (n.nodeName === 'BR') { o = null; e.removeChild(n); return; }
+        if (!o) { if (n.nodeType === 3 && !n.data.trim()) return; o = e.insertBefore(doc.createElement('pk-ln'), n); }
+        o.appendChild(n);
+      });
     }
     var L = PK.$$('h1,h2,h3,.pk-pull'), ro = 'ResizeObserver' in win ? new win.ResizeObserver(function (es) { es.forEach(function (x) { check(x.target); }); }) : null;
     L.forEach(function (e) { if (ro) ro.observe(e); else check(e); });

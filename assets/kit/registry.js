@@ -244,7 +244,7 @@ const KIT = [
   "group": "資料",
   "since": "2026-12-25",
   "core": true,
-  "desc": "圖下面說明顏色的那一排。",
+  "desc": "圖下面說明顏色的那一排。線條圖用 <i class=\"is-line\"> 或 is-dash（虛線）。",
   "use": "<p class=\"pk-legend\"><span><i style=\"--c:#c33\"></i>第一門診</span>…</p>",
   "demo": "<p class=\"pk-legend\" style=\"margin:0\"><span><i style=\"--c:var(--pk-accent)\"></i>第一門診</span><span><i style=\"--c:var(--pk-ink)\"></i>第二門診</span></p>",
   "bytes": 0
@@ -525,9 +525,9 @@ const KIT = [
   "bytes": 1293
  }
 ];
-const KIT_BYTES = 125828;
+const KIT_BYTES = 126131;
 const KIT_USE = {
-"projects/2026-12/2026-12-26-十二月沒有搖勻":{"drag":2,"field":2,"hero":1,"btn":2,"chapter":5,"reveal":3,"gate":2,"tween":1,"store":1,"more":1,"plot":2,"stage":1},
+"projects/2026-12/2026-12-26-十二月沒有搖勻":{"drag":1,"field":2,"hero":1,"btn":2,"chapter":5,"duo":1,"mega":2,"legend":2,"color":7,"reveal":3,"gate":2,"tween":1,"store":1,"more":1,"paper":2,"plot":2,"range":2,"stage":1},
 "projects/2026-12/2026-12-25-我抽到我自己":{"bars":1,"field":3,"hero":1,"btn":8,"panel":1,"chapter":5,"band":2,"tick":1,"color":1,"reveal":10,"gate":1,"once":1,"store":1,"announce":6,"more":1,"paper":1},
 "projects/2026-12/2026-12-24-牠一天睡著一萬次":{"hold":1,"btn":6,"chapter":4,"facts":1,"tick":2,"color":27,"reveal":10,"gate":2,"once":2,"store":1,"announce":6,"more":1,"stage":2},
 "projects/2026-12/2026-12-23-把這場雪拆開來讀":{"hero":1,"btn":6,"chapter":4,"cols":1,"meter":1,"tick":5,"color":16,"reveal":6,"once":2,"store":1,"announce":1,"random":7,"more":1,"paper":2,"range":4,"stage":5,"table":1},
@@ -826,7 +826,7 @@ const KIT_USE = {
 "projects/2026-06/2026-06-25-此刻的世界":{"hero":1,"btn":1,"chapter":1,"mega":1,"facts":1,"tick":1,"color":2,"more":1,"stage":1}
 };
 const PAGE_BYTES = {
-"projects/2026-12/2026-12-26-十二月沒有搖勻":37043,
+"projects/2026-12/2026-12-26-十二月沒有搖勻":35507,
 "projects/2026-12/2026-12-25-我抽到我自己":27516,
 "projects/2026-12/2026-12-24-牠一天睡著一萬次":33999,
 "projects/2026-12/2026-12-23-把這場雪拆開來讀":36779,

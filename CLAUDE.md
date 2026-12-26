@@ -26,6 +26,7 @@ node tools/check.js        # 交付門檻：全過才算完成（pre-commit 也�
 ```
 
 - **不要在頁面裡重寫元件庫已經有的東西**（rAF 迴圈、進場、滑桿、按鈕、面板、存檔、減少動態偵測…）。要做什麼用哪個：`tools/snippets.md`。
+- **check.js 會擋手寫**：2026-12-26 起的作品，自己做滑桿、圖例、左右並排、彈窗、拖曳、動畫迴圈、畫布解析度、聲音、複製等，健檢不給過（`tools/手寫.js`）。它只抓得到常見寫法，其餘（大數字、紙卡、量條…）要自己對照。真的不合用：在 HTML 寫 `<!-- 手寫 元件名：理由 -->`。每頁的 說明.md 要有一節「元件對照」。
 - 同一種東西第三次要手寫時就抽成元件：丟一個檔進 `assets/kit/`、檔頭寫說明區塊、跑 `node tools/kit.js`。步驟在 snippets.md 最後一段。
 - 元件只能加功能，不能改既有行為；動了元件必跑 `node tools/kit.js` 和 `node tools/check.js`。改了任何一頁也會讓用量統計過期：提交時 pre-commit 會自動重算，手動跑 check.js 若說 registry 不是最新的，跑一次 `node tools/kit.js` 就好。
 - `kit.html`（元件館）看得到每個元件的示範、用了幾次、用在哪幾頁。`registry.js`、`covers.js`、`kit.js` 裡的 `<parts>`、`404.html` 裡的 `<moved>` 都是產生的，別手改。
@@ -97,6 +98,7 @@ node tools/check.js        # 交付門檻：全過才算完成（pre-commit 也�
 | `404.html` | 截斷網址回首頁；下架的舊頁自動轉到留下來的那一頁（清單在 `tools/下架.json`） |
 | `tools/check.js` | 全站健檢（也是 pre-commit hook） |
 | `tools/brief.js`、`tools/new-page.js`、`tools/add.js` | 偵察／鷹架／掛首頁 |
+| `tools/手寫.js` | 找出哪些頁手寫了元件庫已有的東西；check.js 用它擋新作 |
 | `tools/dup.js` | 找下一個該抽成元件的：哪幾段程式在三頁以上各自手寫 |
 | `tools/題材軸.js`、`tools/長相.js` | ★ 防重複的共用定義：六軸、底色／材質／版面 |
 | `tools/題材檔案.json` | 每件作品的六軸申報；add.js 自動寫入 |

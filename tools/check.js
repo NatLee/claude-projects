@@ -18,6 +18,7 @@
  *   6. 跨作品重複偵測：最新一批對照全歷史（emoji 重複、題材 bigram 重疊）
  *   7. 元件庫：產生檔（registry.js／covers.js／kit.js 的清單）是不是最新的、
  *      點名和實際使用對不對得上；下架清單和 404.html 的轉址對不對得上
+ *      2026-12-26 起的作品不准手寫元件庫已有的東西（規則在 tools/手寫.js）
  *   8. 報表：類別分布、近 14 天題材摘要（步驟 1 去重用）、保養名冊狀態
  *
  * 離開碼 0 = 全過，1 = 有錯。警告不影響離開碼（僅提醒，請自行判斷）。
@@ -424,6 +425,20 @@ if (fs.existsSync(downPath)) {
   }
 }
 
+/* 手寫了元件庫已有的東西：SINCE 之後的作品不給過，更早的只統計 */
+let handmade = 0;
+try {
+  const H = require('./手寫.js');
+  for (const p of PROJECTS) {
+    const f = path.join(ROOT, p.dir || '', 'index.html');
+    if (!p.dir || !fs.existsSync(f)) continue;
+    const hit = H.scan(fs.readFileSync(f, 'utf8'));
+    if (!hit.length) continue;
+    if (p.date >= H.SINCE) hit.forEach((h) => fail(`${p.dir} ${h.what}——元件庫有 ${h.comp}（node tools/kit.js --list ${h.comp.split(' ')[0]}）。真的不合用就在 HTML 寫 <!-- 手寫 ${h.comp.split(' ')[0]}：理由 -->`));
+    else handmade++;
+  }
+} catch (e) { fail(`手寫檢查失敗：${e.message}`); }
+
 /* ---------- 8. 報表 ---------- */
 const line = '─'.repeat(52);
 console.log(line);
@@ -453,6 +468,7 @@ if (fs.existsSync(rosterPath)) {
       if (!seenDir.has(r.dir)) continue;
       if (!oldest || mkey(r) < mkey(oldest)) oldest = r;
     }
+    console.log(`  舊頁手寫      ${handmade} 頁還有元件庫已有的東西（node tools/手寫.js 看清單，保養時順手換）`);
     console.log(`  保養覆蓋      ${done.length}/${roster.length}${missing ? `（名冊未收錄 ${missing} 筆，請補）` : ''}｜最久未保養：${oldest ? `${oldest.dir.split('/').pop()}（${oldest.lastMaintained || '從未'}）` : '—'}`);
   } catch (e) {
     warn(`tools/保養名冊.json 無法解析：${e.message}`);

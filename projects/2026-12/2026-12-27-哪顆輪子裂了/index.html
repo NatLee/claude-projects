@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW" data-skin="print">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>哪顆輪子裂了</title>
+<meta name="description" content="十九世紀的火車站，有人整晚拿鎚子敲車輪，靠耳朵找裂縫。今晚換你上工，第三列車會出怪事。">
+<script src="../../../assets/kit/kit.js" data-use="audio plot choice seg paper stamp burst"></script>
+<script src="logic.js"></script>
+<style>
+:root{ --pk-bg:#a5d0cc; --pk-ink:#10282b; --pk-accent:#8a2412; --steel:#20373b; --shine:#7fa3a3; --cream:#f3e6c4; }
+.mute{ position:absolute; right:14px; top:14px; z-index:2; }
+main,.pk-hero{ overflow-x:clip; }      /* 鎚子揮出畫面邊緣時不撐寬頁面 */
+@media (max-width:859px){ .pk-hero.is-tool .pk-lede{ order:0 !important; margin-bottom:.8em; } }      /* 手機先看到怎麼玩，再看到輪子 */
+.pair{ display:grid; grid-template-columns:1fr 1fr; gap:4%; border-bottom:9px solid var(--steel); position:relative; }
+
+/* 輪子：整顆就是按鈕 */
+.whl{ appearance:none; border:0; background:none; padding:0; cursor:pointer; display:block; width:100%; -webkit-tap-highlight-color:transparent; touch-action:manipulation; }
+.whl svg{ display:block; width:100%; overflow:visible; }
+.whl .turn{ transform-box:view-box; transform-origin:100px 100px; }
+.whl.hit .turn{ animation:jolt .3s; }
+.whl .wave{ fill:none; stroke:var(--pk-accent); stroke-width:3; opacity:0; transform-box:view-box; transform-origin:100px 100px; }
+.whl.hit .wave{ animation:wave var(--ring,1s) ease-out; } .whl.hit .wave + .wave{ animation-delay:.16s; }
+.whl :is(.oil,.crack,.chalk){ opacity:0; transition:opacity .4s; }
+.whl.is-oil .oil,.whl.is-chalk .chalk{ opacity:1; } .whl.is-open .crack{ opacity:1; }
+@keyframes jolt{ 20%{ transform:rotate(-1.6deg) translateX(-2px); } 60%{ transform:rotate(.8deg); } }
+@keyframes wave{ from{ opacity:.85; transform:scale(.98); } to{ opacity:0; transform:scale(1.34); } }
+
+/* 鎚子：揮一下就收 */
+.ham{ position:absolute; width:clamp(90px,13vw,170px); pointer-events:none; opacity:0; z-index:3; transform-origin:95% 95%; }
+.ham.swing{ animation:swing .6s; }
+@keyframes swing{ 0%{ opacity:1; transform:rotate(26deg); } 16%{ opacity:1; transform:none; } 60%{ opacity:1; transform:rotate(13deg); } 100%{ opacity:0; transform:rotate(16deg); } }
+
+/* 列車 */
+.train{ position:relative; display:grid; gap:26px 0; margin:30px 0 22px; }
+.car{ border-bottom:9px solid var(--steel); padding-inline:6px; }
+.body{ height:clamp(84px,11vw,132px); border-radius:16px 16px 0 0; border:4px solid var(--steel); border-bottom:14px solid var(--steel);
+  background:repeating-linear-gradient(90deg,transparent 0 5%,#cfe4df 5% 11%,transparent 11% 12.5%) 0 26%/100% 34% no-repeat,linear-gradient(var(--cream) 0 66%,#7c2a1c 0); }
+.goods .body{ border-radius:3px; background:linear-gradient(90deg,transparent 41%,var(--steel) 41% 41.8%,transparent 41.8% 58.2%,var(--steel) 58.2% 59%,transparent 59%),repeating-linear-gradient(90deg,#8b5a34 0 22px,#754825 22px 24px); }
+.axles{ display:grid; grid-template-columns:repeat(4,1fr); gap:0 3%; padding-inline:2%; margin-top:-12px; }
+@media (min-width:860px){ .train{ grid-template-columns:1fr 1fr; } }
+.desk{ align-items:start; } .desk canvas,.pk-hero canvas{ display:block; width:100%; height:150px; }
+.desk .pk-out{ font-size:19px; font-weight:700; min-height:3.6em; }
+.pk-paper.pk-row{ justify-content:space-between; } .pk-paper p{ margin:0; }
+#ask{ margin-top:54px; }
+.bigham{ display:block; width:min(100%,620px); margin:10px auto 26px; overflow:visible; }
+@media (prefers-reduced-motion:reduce){ .ham.swing,.whl.hit .wave{ animation:none; } .whl.hit svg{ outline:3px solid var(--pk-accent); outline-offset:2px; } }
+</style>
+</head>
+<body>
+<a class="pk-home" href="../../../index.html">← 回首頁</a>
+<button class="pk-btn is-ghost is-small mute" id="mute" type="button">聲音：開</button>
+
+<header class="pk-hero is-tool">
+  <div class="pk-wrap">
+    <div>
+      <p class="pk-kicker">一八八〇年代，英格蘭某個車站，凌晨兩點</p>
+      <h1>哪顆輪子裂了？</h1>
+      <p class="pk-lede">用看的看不出來。點一下輪子就是敲，聽它響多久。</p>
+      <div class="pk-ctl">
+        <div class="pk-choice is-cols" id="guess" role="group" aria-label="哪一顆裂了"><button type="button" value="0">左邊裂了</button><button type="button" value="1">右邊裂了</button></div>
+        <p class="pk-out" id="guessOut" aria-live="polite">兩顆都敲過，再選。</p>
+      </div>
+      <p class="pk-note">請打開聲音。不方便聽的話，看輪子下面那條餘音線也找得到。</p>
+    </div>
+    <div class="pk-view">
+      <div class="pair" id="pair"></div>
+      <canvas id="p0" role="img" aria-label="餘音線：剛剛那一下響了多久"></canvas>
+      <p class="pk-legend"><span><i class="is-line" style="--c:var(--pk-accent)"></i>剛剛那一下</span><span><i class="is-dash" style="--c:var(--pk-ink)"></i>好輪子的餘音</span></p>
+    </div>
+  </div>
+</header>
+
+<main>
+<section class="pk-beat pk-wrap is-wide" id="s1" hidden>
+  <h2>好，你被錄取了。</h2>
+  <p class="pk-lede">這一行叫敲輪人。列車一靠站，你就提著長柄鎚下到軌道邊，一顆一顆敲過去。完好的輪子像鐘，裂了的像破鐘。聽出一顆悶的，用粉筆畫個叉，那節車今晚就不准走。</p>
+  <div class="pk-paper pk-row"><p><b>第一班　郵務列車</b><br>八顆輪子，其中一顆有問題。</p><span class="pk-stamp" id="st1">放行</span></div>
+  <div id="y1"></div>
+</section>
+
+<section class="pk-beat pk-wrap" id="s2" hidden>
+  <h2>漏聽一聲會怎樣</h2>
+  <p>一八七四年，聖誕節前一天，往北的列車在牛津擠滿了人，站方臨時在車頭後面加掛一節舊車廂。開出去沒多遠，那節車廂有一圈輪箍斷了，裂口從一個鉚釘孔開始。</p>
+  <ul class="pk-facts"><li><b>1855</b>那節車廂出廠的年份，輪子在 1868 年換過</li><li><b>34<small>人</small></b>在這場事故中喪生</li></ul>
+  <p>地方史學會後來整理的紀錄說，例行檢查都做過，那道裂縫事前沒能查出來。</p>
+  <p><button class="pk-btn" id="go3" type="button">回到軌道邊</button></p>
+</section>
+
+<section class="pk-beat pk-wrap is-wide" id="s3" hidden>
+  <h2>這列貨車有點髒。</h2>
+  <p class="pk-lede">軸箱漏油，有幾顆輪子糊了厚厚一層。你多了一條破布。</p>
+  <div class="pk-paper pk-row"><p><b>第二班　貨物列車</b><br>一樣只有一顆真的裂了。冤枉一顆好輪子，全站陪你換到天亮。</p><span class="pk-stamp" id="st2">放行</span></div>
+  <div id="y2"></div>
+</section>
+
+<section class="pk-beat pk-wrap is-wide" id="s4" hidden>
+  <h2>第三班，天快亮了。</h2>
+  <p class="pk-lede">一列剛保養完的客車，輪子擦得發亮。你換上工具房裡最順手的那把鎚子。</p>
+  <div class="pk-paper pk-row"><p><b>第三班　早班客車</b><br>幾顆有問題？沒寫。你自己聽。</p><span class="pk-stamp" id="st3">放行</span></div>
+  <div id="y3"></div>
+  <div id="ask" hidden>
+    <h3>站長掏出懷錶：「怎麼樣？」</h3>
+    <div class="pk-choice" id="ask3" role="group" aria-label="怎麼回答站長">
+      <button type="button" value="all">每一顆都裂了，整列扣下<small>兩百個乘客會很不高興</small></button>
+      <button type="button" value="rail">等等，我先敲一下鐵軌<small>鐵軌總不會也裂了吧</small></button>
+      <button type="button" value="ham">等等，我看一下自己的鎚子<small>說不上來，就是想看</small></button>
+    </div>
+    <p class="pk-out" id="askOut" aria-live="polite"></p>
+    <p><button class="pk-btn" id="look" type="button" hidden>把鎚子舉到燈下</button></p>
+  </div>
+</section>
+
+<section class="pk-beat pk-wrap is-wide" id="s5" hidden>
+  <svg class="bigham" viewBox="0 0 620 210" role="img" aria-label="一把長柄鎚，鎚頭上有一道從上到下的裂縫">
+    <rect x="120" y="92" width="490" height="22" rx="9" fill="#8b5a34"/><rect x="120" y="96" width="490" height="4" rx="2" fill="#b98552"/>
+    <path d="M58 22h64l10 30v106l-10 30H58l-10-30V52z" fill="#20373b"/><path d="M62 34h12v142H62z" fill="#7fa3a3" opacity=".55"/>
+    <path id="split" d="M104 22l-13 30 16 26-20 30 17 27-14 25 10 28" fill="none" stroke="#f3e6c4" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+  </svg>
+  <h2>裂的是鎚子。</h2>
+  <p class="pk-lede">八顆輪子好端端的。敲什麼都悶，因為悶的那一半一直握在你手裡。</p>
+  <p><button class="pk-btn" id="swap" type="button">換一把，重敲一遍</button></p>
+</section>
+
+<section class="pk-beat pk-wrap is-wide" id="s6" hidden>
+  <h2>同一列車，新的鎚子。</h2>
+  <div id="y4"></div>
+</section>
+
+<section class="pk-band pk-theme" id="s7" hidden style="--pk-bg:#17343a;--pk-ink:#eaf1e6;--pk-accent:#ffb48a"><div class="pk-wrap">
+  <h2>裂鎚子的故事，是一則流傳的笑話。</h2>
+  <p>版本不只一個。有一個說，事情發生在莫斯科開往海參崴的列車上：前三顆輪子都換掉了，敲到第八顆，老師傅才低頭看鎚子。轉述的人自己也承認，出處早就找不到了。</p>
+  <p>油污騙耳朵倒是有憑有據。從一九七〇年代起，休士頓大學的工程師想教機器學會這門手藝。他們 1980 年的報告提醒：糊了油的輪子，可能被當成裂的。</p>
+  <ul class="pk-facts"><li><b>75–85<small>%</small></b>1976 年那套機器認出大裂縫的可靠度</li><li><b>約 100<small>處</small></b>日本大井川鐵道的師傅，每天早上在一輛蒸汽火車頭上敲的位置</li><li><b><span id="tallyN">0</span><small>下</small></b><span id="tally"></span></li></ul>
+  <p class="pk-pull">哪天你覺得身邊每樣東西都有裂痕，<br>先別急著畫叉。<br>看看手上那把鎚子。</p>
+  <p><button class="pk-btn is-ghost" id="encore" type="button">再聽一次那列好車</button></p>
+</div></section>
+</main>
+
+<footer class="pk-foot">資料來源：美國聯邦鐵路署、Fairford History Society、Wikipedia、日刊工業新聞。聲音為合成，車站與班次為虛構。</footer>
+
+<script>
+'use strict';
+const LS = 'tapper18.', store = PK.store(LS), $ = PK.$, W = WHEEL, SPAN = 3;
+const snd = PK.audio({ vol: .5, mute: $('mute') });
+let taps = 0;
+
+/* ── 畫 ── */
+const SPOKES = Array.from({ length: 10 }, (_, i) => `<path d="M100 82V24" transform="rotate(${i * 36} 100 100)"/>`).join('');
+const WHEEL_SVG = `<svg viewBox="0 0 200 200" aria-hidden="true"><circle class="wave" cx="100" cy="100" r="94"/><circle class="wave" cx="100" cy="100" r="94"/>
+<g class="turn"><g stroke="var(--steel)" stroke-width="9">${SPOKES}</g><circle cx="100" cy="100" r="75" fill="none" stroke="var(--steel)" stroke-width="9"/>
+<circle cx="100" cy="100" r="90" fill="none" stroke="var(--steel)" stroke-width="17"/><circle cx="100" cy="100" r="82" fill="none" stroke="var(--shine)" stroke-width="2.5"/>
+<path d="M30 57A82 82 0 0 1 84 11" fill="none" stroke="#d9ebe6" stroke-width="4" stroke-linecap="round"/><circle cx="100" cy="100" r="25" fill="var(--steel)"/><circle cx="100" cy="100" r="10" fill="var(--shine)"/>
+<path class="oil" fill="#3b2a12" d="M52 74c14-24 44-34 66-24 20 4 38 24 36 44 8 18-4 36-10 48-2 14-8 34-14 14-4-10-10-6-14 6-4 24-12 26-16 4-4-14-14-8-20-2-10 8-12-6-16-16-14-14-22-52-12-74z"/>
+<path class="crack" fill="none" stroke="#ff6a45" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" d="M156 20l-8 12 9 5-10 9 6 7-9 8"/>
+<g class="chalk" stroke="#fff" stroke-width="13" stroke-linecap="round"><path d="M62 60L139 141M140 58L60 142"/></g></g></svg>`;
+const HAM_SVG = `<svg class="ham" viewBox="0 0 170 150" aria-hidden="true"><path d="M30 34L162 142" stroke="#8b5a34" stroke-width="10" stroke-linecap="round"/><path d="M6 44L40 6l18 16-34 38z" fill="#20373b"/><path d="M14 43L41 13" stroke="#7fa3a3" stroke-width="4"/></svg>`;
+
+/* ── 響 ── */
+function sound(ps, at) {
+  if (!snd.start()) return;
+  snd.noise({ dur: .035, vol: .22, at });
+  ps.forEach(p => snd.tone({ f: p.f, dur: p.T, vol: p.a * .55, at }));
+}
+function graph(id) {
+  const ref = W.curve(W.partials('good'), SPAN, 60), plot = PK.plot($(id), { x: [0, SPAN], y: [0, 1.05], left: 34, xt: [[0, '敲下'], [1, '1 秒'], [2, '2 秒'], [3, '3 秒']], yt: [[0, '靜'], [1, '響']], lines: [{ pts: ref, dash: true, width: 2.5 }] });
+  let stop = null;
+  return ps => { const pts = W.curve(ps, SPAN, 60); if (stop) stop(); stop = PK.tween(500, k => plot.set({ lines: [{ pts: ref, dash: true, width: 2.5 }, { pts, color: 'accent', width: 5, upto: k }] })); };
+}
+/* 一排輪子：holder 裡的 .whl 都接上敲擊。o.wheels 狀況、o.bad 鎚子裂了沒、o.after(i) */
+function rig(holder, wheels, draw, o) {
+  holder.insertAdjacentHTML('beforeend', HAM_SVG);
+  const ham = holder.lastElementChild, els = PK.$$('.whl', holder);
+  function tap(i, at) {
+    const w = wheels[i], el = els[i], ps = W.partials(W.kindOf(w, o.bad), w.tune), r = W.ring(ps);
+    sound(ps, at); draw(ps); taps++;
+    const a = holder.getBoundingClientRect(), b = el.getBoundingClientRect();
+    ham.style.left = b.left - a.left + b.width * .84 + 'px'; ham.style.top = b.top - a.top + b.height * .56 + 'px';
+    el.style.setProperty('--ring', PK.clamp(r * .6, .22, 1.7) + 's');
+    PK.replay(el, 'hit'); PK.replay(ham, 'swing');
+    if (!at) PK.announce(`餘音 ${r.toFixed(1)} 秒`);
+    w.heard = true; if (o.after) o.after(i);
+  }
+  els.forEach((el, i) => el.addEventListener('click', () => o.click ? o.click(i, tap) : tap(i)));
+  return { tap, els };
+}
+const wheelBtn = i => `<button type="button" class="whl" aria-label="第 ${i + 1} 顆輪子">${WHEEL_SVG}</button>`;
+
+/* ── 開場：兩顆輪子 ── */
+{
+  const L = W.deal(2, 0, Math.random), box = $('pair'); box.innerHTML = wheelBtn(0) + wheelBtn(1);
+  const r = rig(box, L, graph('p0'), { after() { if (L.every(w => w.heard) && !done) $('guessOut').textContent = '兩顆都敲過了。你說呢？'; } });
+  let done = false;
+  const c = PK.choice('guess', v => {
+    if (done) return;
+    if (!L.every(w => w.heard)) { c.reset(); $('guessOut').textContent = '兩顆都要敲過，才能下判斷。'; return; }
+    if (!L[v].crack) { c.reset(); $('guessOut').textContent = '那顆響得很久。再各敲一次，比比看誰先沒聲音。'; return; }
+    done = true; c.mark(v, 'right'); r.els[v].classList.add('is-open'); $('guessOut').textContent = '就是它。裂縫藏在輪箍上，細得在油燈下看不見。';
+    setTimeout(() => PK.open('s1'), PK.reduced() ? 0 : 1300);
+  });
+}
+
+/* ── 一列車 ── */
+const TOOLS = { tap: '鎚子', rag: '破布', chalk: '粉筆' };
+function yard(id, wheels, o) {
+  const box = $(id), cars = [0, 4].map(s => `<div class="car"><div class="body"></div><div class="axles">${[0, 1, 2, 3].map(i => wheelBtn(s + i)).join('')}</div></div>`).join('');
+  box.innerHTML = `<div class="train ${o.cls || ''}">${cars}</div><div class="pk-duo is-read desk"><div>
+    ${o.tools ? `<div class="pk-seg" role="group" aria-label="手上拿什麼">${o.tools.map((t, i) => `<button type="button" value="${t}" aria-pressed="${!i}">${TOOLS[t]}</button>`).join('')}</div>` : ''}
+    <p class="pk-out" aria-live="polite">${o.say}</p><div class="pk-row"></div></div>
+    <div class="pk-view"><canvas id="${id}c" role="img" aria-label="餘音線：剛剛那一下響了多久"></canvas><p class="pk-legend"><span><i class="is-line" style="--c:var(--pk-accent)"></i>剛剛那一下</span><span><i class="is-dash" style="--c:var(--pk-ink)"></i>好輪子的餘音</span></p></div></div>`;
+  const say = t => { PK.$$('.pk-out', box)[0].textContent = t; }, row = PK.$$('.pk-row', box)[0], marks = wheels.map(() => false), draw = graph(id + 'c');
+  let tool = 'tap', over = false;
+  const y = { say, row, draw, bad: !!o.bad, after: o.after, close() { over = true; PK.$$('button', row).forEach(b => { b.disabled = true; }); },
+    click(i, tap) {
+      const w = wheels[i], el = r.els[i];
+      if (tool === 'tap' || over) return tap(i);
+      if (tool === 'rag') { if (w.grease) { w.grease = false; el.classList.remove('is-oil'); say(`第 ${i + 1} 顆擦乾淨了。拿鎚子再敲一次。`); } else say(`第 ${i + 1} 顆本來就是乾淨的。`); return; }
+      marks[i] = !marks[i]; el.classList.toggle('is-chalk', marks[i]); el.setAttribute('aria-label', `第 ${i + 1} 顆輪子${marks[i] ? '，已畫叉' : ''}`); say(marks[i] ? `第 ${i + 1} 顆畫了叉。` : `第 ${i + 1} 顆的叉擦掉了。`);
+    } };
+  const r = rig(box.firstElementChild, wheels, draw, y); y.els = r.els; y.tap = r.tap;
+  wheels.forEach((w, i) => r.els[i].classList.toggle('is-oil', w.grease));
+  if (o.tools) PK.seg(PK.$$('.pk-seg', box)[0], v => { tool = v; });
+  if (o.rail) row.append(PK.el('button.pk-btn.is-ghost', { type: 'button', onclick() { const ps = W.partials(y.bad ? 'hammer' : 'good', 1.31); sound(ps); draw(ps); say(y.bad ? '鐵軌……也是悶的。' : '鐵軌清清楚楚地響。鎚子沒問題。'); } }, '敲一下鐵軌'));
+  if (o.pass) row.append(PK.el('button.pk-btn', { type: 'button', onclick() {
+    const j = W.judge(wheels, marks);
+    if (j.wrong.length) return say(`站長搖頭：第 ${j.wrong[0] + 1} 顆是好的。${wheels[j.wrong[0]].grease ? '它髒歸髒，沒有裂。' : '把叉擦掉，再聽一次。'}`);
+    if (j.miss.length) return say(marks.some(Boolean) ? '還有一顆沒抓到。' : '有一顆裂的還沒畫叉。先用鎚子找，再換粉筆標。');
+    y.close(); wheels.forEach((w, i) => { if (w.crack) r.els[i].classList.add('is-open'); }); say(o.good); o.pass();
+  } }, '交班'));
+  return y;
+}
+const stamp = id => $(id).classList.add('is-on'), later = (id, ms) => setTimeout(() => PK.open(id), PK.reduced() ? 0 : ms);
+
+yard('y1', W.deal(8, 0, Math.random), { tools: ['tap', 'chalk'], rail: true, say: '從第一顆開始敲。', good: '抓到了。那節車留下，其餘的放行。', pass() { stamp('st1'); later('s2', 1500); } });
+$('go3').onclick = () => PK.open('s3');
+yard('y2', W.deal(8, 3, Math.random), { cls: 'goods', tools: ['tap', 'rag', 'chalk'], rail: true, say: '先敲一輪，看看有幾顆是悶的。', good: '三顆悶的，兩顆是油，一顆是真的。', pass() { stamp('st2'); later('s4', 1700); } });
+
+/* ── 第三班：怎麼敲都悶 ── */
+const clean = () => W.deal(8, 0, Math.random).map(w => ({ ...w, crack: false })), L3 = clean();
+const LINES = ['悶的。', '也是悶的。', '又一顆？', '四顆了。', '五顆。站長往這邊走過來了。'];
+const y3 = yard('y3', L3, { tools: ['tap', 'rag', 'chalk'], rail: true, bad: true, say: '老樣子，從第一顆開始。', after() {
+  const n = L3.filter(w => w.heard).length; y3.say(LINES[Math.min(n, 5) - 1]);
+  if (n >= 5 && $('ask').hidden) PK.open('ask', { stay: true });
+} });
+const ASK = { all: '乘客下車，千斤頂推過來。隔壁月台的老師傅路過，用他自己的鎚子順手敲了一下。噹——。他看看輪子，又看看你手上。', rail: '你彎腰敲了鐵軌。悶的。幾百公里的鐵軌，不會剛好都裂在你腳邊。', ham: '站長挑了挑眉毛，把油燈遞過來。' };
+PK.choice('ask3', v => {
+  $('askOut').textContent = ASK[v]; $('look').hidden = false;
+  if (v === 'all') sound(W.partials('good')); if (v === 'rail') sound(W.partials('hammer'));
+}, { once: true });
+$('look').onclick = () => { $('look').disabled = true; y3.close(); PK.open('s5'); setTimeout(() => PK.replayDash($('split'), 1100), PK.reduced() ? 0 : 500); };
+
+/* ── 換鎚子：每顆輪子磨耗不同，音高也略有不同。這裡刻意調成一段音階 ── */
+const SCALE = [1, 9 / 8, 5 / 4, 3 / 2, 5 / 3, 2, 9 / 4, 5 / 2], L4 = SCALE.map(k => ({ crack: false, grease: false, tune: k * .8 }));
+let ended = false;
+const y4 = yard('y4', L4, { say: '敲第一顆試試。', after() {
+  const n = L4.filter(w => w.heard).length;
+  if (ended) return;
+  y4.say(n < 8 ? '噹。' + (n > 2 ? `還有 ${8 - n} 顆。` : '') : '八顆，全部是好的。發車。');
+  if (n === 8) { ended = true; finish(); }
+} });
+let run = null;
+function walk() { if (run) run.stop(); L4.forEach((w, i) => sound(W.partials('good', w.tune), i * .26 + .001)); run = PK.seq(L4.map((w, i) => () => y4.show(i)), 260); taps += 8; }
+y4.show = i => { const w = L4[i], el = y4.els[i]; el.style.setProperty('--ring', '1.6s'); PK.replay(el, 'hit'); w.heard = true; y4.draw(W.partials('good', w.tune)); y4.after(i); };
+y4.row.append(PK.el('button.pk-btn', { type: 'button', onclick: walk }, '從車頭敲到車尾'));
+$('swap').onclick = () => { $('swap').disabled = true; PK.open('s6'); };
+$('encore').onclick = () => { PK.scrollTo($('s6')); setTimeout(walk, PK.reduced() ? 0 : 700); };
+function finish() {
+  stamp('st3'); PK.burst($('y4'), { n: 90, chars: ['♪', '♫'], colors: ['accent', 'ink'], r: 260 });
+  const last = store.get('taps', 0); store.set('taps', taps);
+  $('tally').textContent = '今晚你敲的次數' + (last ? `，上一次上工是 ${last} 下` : '');
+  PK.once($('tallyN'), () => PK.roll($('tallyN'), taps));
+  later('s7', 2600);
+}
+</script>
+</body>
+</html>

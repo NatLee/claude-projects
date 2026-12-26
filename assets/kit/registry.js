@@ -527,6 +527,7 @@ const KIT = [
 ];
 const KIT_BYTES = 126131;
 const KIT_USE = {
+"projects/2026-12/2026-12-27-哪顆輪子裂了":{"audio":1,"burst":1,"choice":2,"hero":1,"btn":8,"chapter":7,"band":1,"duo":1,"facts":2,"legend":2,"gate":6,"seq":1,"tween":4,"once":1,"roll":1,"dash":1,"store":1,"announce":1,"more":1,"paper":3,"plot":1,"seg":1,"stamp":3},
 "projects/2026-12/2026-12-26-十二月沒有搖勻":{"drag":1,"field":2,"hero":1,"btn":2,"chapter":5,"duo":1,"mega":2,"legend":2,"color":7,"reveal":3,"gate":2,"tween":1,"store":1,"more":1,"paper":2,"plot":2,"range":2,"stage":1},
 "projects/2026-12/2026-12-25-我抽到我自己":{"bars":1,"field":3,"hero":1,"btn":8,"panel":1,"chapter":5,"band":2,"tick":1,"color":1,"reveal":10,"gate":1,"once":1,"store":1,"announce":6,"more":1,"paper":1},
 "projects/2026-12/2026-12-24-牠一天睡著一萬次":{"hold":1,"btn":6,"chapter":4,"facts":1,"tick":2,"color":27,"reveal":10,"gate":2,"once":2,"store":1,"announce":6,"more":1,"stage":2},
@@ -679,7 +680,7 @@ const KIT_USE = {
 "projects/2026-08/2026-08-08-他們聽不出那個差別":{"hero":1,"btn":20,"panel":6,"chapter":14,"facts":2,"legend":3,"color":27,"reveal":57,"once":3,"store":1,"random":1,"more":1,"range":2,"seg":3,"stage":6},
 "projects/2026-08/2026-08-08-一個詞根打開一片字":{"choice":1,"copy":1,"field":1,"hero":1,"btn":7,"panel":2,"chapter":5,"fold":1,"facts":1,"meter":9,"tag":5,"reveal":12,"store":1,"random":2,"more":1,"seg":1},
 "projects/2026-08/2026-08-08-十七點四歲":{"hero":1,"btn":2,"panel":1,"chapter":7,"legend":1,"tick":1,"color":12,"reveal":47,"store":1,"more":1,"range":1,"seg":1,"stage":1,"steps":1,"table":1},
-"projects/2026-08/2026-08-08-你讀第二遍的時候":{"btn":13,"meter":3,"tick":2,"color":9,"reveal":12,"store":1,"random":1,"more":1,"paper":2,"range":2,"stage":1},
+"projects/2026-08/2026-08-08-你讀第二遍的時候":{"field":6,"btn":13,"meter":3,"tick":1,"color":9,"reveal":12,"tween":1,"store":1,"random":1,"more":1,"paper":2,"range":2,"stage":1,"table":1},
 "projects/2026-08/2026-08-08-換一種語言再問一次":{"hero":1,"btn":3,"chapter":1,"reveal":8,"roll":1,"dash":1,"store":1,"more":1,"paper":2},
 "projects/2026-08/2026-08-08-兩分鐘就學會切詞":{"hero":1,"btn":12,"panel":7,"chapter":18,"meter":1,"color":38,"reveal":53,"once":2,"roll":1,"random":1,"more":1,"range":1,"stage":1,"table":1},
 "projects/2026-08/2026-08-08-那個優勢後來不見了":{"field":1,"hero":1,"btn":5,"chapter":7,"tick":1,"color":38,"reveal":33,"once":1,"store":1,"random":1,"more":1,"seg":1,"stage":2,"table":1},
@@ -826,6 +827,7 @@ const KIT_USE = {
 "projects/2026-06/2026-06-25-此刻的世界":{"hero":1,"btn":1,"chapter":1,"mega":1,"facts":1,"tick":1,"color":2,"more":1,"stage":1}
 };
 const PAGE_BYTES = {
+"projects/2026-12/2026-12-27-哪顆輪子裂了":24542,
 "projects/2026-12/2026-12-26-十二月沒有搖勻":35507,
 "projects/2026-12/2026-12-25-我抽到我自己":29164,
 "projects/2026-12/2026-12-24-牠一天睡著一萬次":33999,
@@ -978,7 +980,7 @@ const PAGE_BYTES = {
 "projects/2026-08/2026-08-08-他們聽不出那個差別":73846,
 "projects/2026-08/2026-08-08-一個詞根打開一片字":87751,
 "projects/2026-08/2026-08-08-十七點四歲":36731,
-"projects/2026-08/2026-08-08-你讀第二遍的時候":55851,
+"projects/2026-08/2026-08-08-你讀第二遍的時候":55627,
 "projects/2026-08/2026-08-08-換一種語言再問一次":31170,
 "projects/2026-08/2026-08-08-兩分鐘就學會切詞":75757,
 "projects/2026-08/2026-08-08-那個優勢後來不見了":41748,

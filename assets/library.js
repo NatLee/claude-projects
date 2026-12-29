@@ -4,11 +4,13 @@
 'use strict';
 (function () {
   const $ = PK.$, el = PK.el, ALL = PROJECTS, RM = () => PK.reduced(), TEST = location.hash.startsWith('#test');
-  const fail = why => { $('offP').textContent = why; $('off').hidden = false; };
-  if (!window.THREE) return fail('3D 引擎要連網才載得到。');
+  if (window.name === 'library' && window.parent !== window) return;   /* 書裡按了回首頁：外面那座書庫會把書合上 */
+  const fail = () => location.replace('wall.html#no3d');
+  $('flat').onclick = () => PK.store('library.').set('flat', true);
+  if (!window.THREE) return fail();
   const T = THREE, C = window.CANNON, V3 = T.Vector3, TAU = Math.PI * 2, clamp = PK.clamp;
   let R;
-  try { R = new T.WebGLRenderer({ canvas: $('view'), antialias: false, powerPreference: 'high-performance' }); } catch (e) { return fail('這個瀏覽器沒有開啟 3D 繪圖。'); }
+  try { R = new T.WebGLRenderer({ canvas: $('view'), antialias: false, powerPreference: 'high-performance' }); } catch (e) { return fail(); }
   $('hint').textContent = '正在點燈……'; $('hint').style.opacity = 1;
   setTimeout(start, 40);
 
@@ -127,6 +129,7 @@
   const dm = instanced(dummies, FX.bookMat({ tex: foil.foil, normal: foil.normal, foil: true, bump: 1.1 }), i => [dummies[i].d / FX.DN, 0, 1 / FX.DN, 1], true); dummies.forEach((d, i) => { dm.setMatrixAt(i, d.m); dm.setColorAt(i, d.c); });
   const meshes = []; for (let i = 0; i < books.length; i += PER) meshes.push(bookMesh(books.slice(i, i + PER)));
   const bookOf = new Map(books.map(b => [b.p.dir, b])), Z = new T.Matrix4().makeScale(0, 0, 0), mt = new T.Matrix4(), m2 = new T.Matrix4();
+  const odd = books.filter(b => look(b.p)[6]);                   /* 頁面用 data-book 指定了特別樣子的書 */
   /* 讀過的書夾一條紅緞帶 */
   const ribbon = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), new T.MeshPhysicalMaterial({ color: '#c4141c', roughness: .4, sheen: 1, sheenColor: '#ff8a70' }), books.length); ribbon.frustumCulled = false; scene.add(ribbon); books.forEach((b, i) => { b.n = i; });
   function place(b, state) {                                     /* state：home／hot／gone */
@@ -213,6 +216,15 @@
   const sync = o => { if (o.m) { o.m.position.copy(o.b.position); o.m.quaternion.copy(o.b.quaternion); } else { mt.compose(O3.position.copy(o.b.position), O3.quaternion.copy(o.b.quaternion), o.s); loose.setMatrixAt(o.i, mt); loose.instanceMatrix.needsUpdate = true; loose.boundingSphere = null; } }; bodies.forEach(sync);
   function lift(o) { if (o.up) return; o.up = 2.6; o.y0 = 1.15 + Math.random() * .5; o.b.wakeUp(); o.b.angularVelocity.set((Math.random() - .5) * 3, 2 + Math.random() * 2, (Math.random() - .5) * 3); FX.emit(50, { x: o.b.position.x, y: .1, z: o.b.position.z, spread: .7, sy: .1, vy: 1.4, speed: .3, life: 1.3, size: .045, color: [.45, .75, 1.3] }); cS.position.set(o.b.position.x, .035, o.b.position.z); cS.rotation.set(-Math.PI / 2, 0, 0); cSt = 2.6; }
 
+  /* ── 窗台：故事留下來的紀念品，罩在玻璃鐘裡（最多 12 件，新的在前） ── */
+  const gifts = store.get('gifts', []), shelfG = new T.Group(), gProp = []; win.add(shelfG); const domeG = new T.LatheGeometry([[.125, 0], [.127, .17], [.115, .23], [.08, .275], [.03, .295], [0, .298]].map(v => new T.Vector2(...v)), 28), domeM = new T.MeshPhysicalMaterial({ color: '#fff', roughness: .03, transparent: true, opacity: .07, envMapIntensity: 2.6, side: T.DoubleSide, depthWrite: false });
+  function setGifts() {
+    gProp.splice(0).forEach(p => { shelfG.remove(p.g); p.sp.material.map.dispose(); p.sp.material.dispose(); });
+    gifts.slice(0, 12).forEach((o, i) => { const g = new T.Group(), n = Math.min(gifts.length, 12); g.position.set((i - (n - 1) / 2) * -.37, 1.02, .52); const f = new T.Mesh(new T.CylinderGeometry(.14, .15, .04, 28), M.shelf), r = new T.Mesh(new T.TorusGeometry(.13, .008, 8, 36), M.brass); f.position.y = .02; r.position.y = .043; r.rotation.x = Math.PI / 2; f.castShadow = true;
+      const sp = new T.Sprite(new T.SpriteMaterial({ map: canvas(128, 128, c => { c.font = `96px ${EMOJI}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(o.emoji, 64, 70); }), color: new T.Color(1.35, 1.25, 1.1), alphaTest: .35 })); sp.scale.setScalar(.17); sp.position.y = .15; sp.renderOrder = 1; const d = new T.Mesh(domeG, domeM), k = new T.Mesh(new T.SphereGeometry(.014, 12, 8), M.brass); d.position.y = k.position.y = .04; k.position.y += .305; d.renderOrder = 2; g.add(f, r, sp, d, k); shelfG.add(g); g.updateWorldMatrix(true, true); gProp.push({ g, sp, o, at: g.localToWorld(new V3(0, .17, 0)) }); });
+  }
+  setGifts();
+
   /* 風：會動的東西帶起來的氣流，推蠟燭、推吊燈 */
   const winds = []; const gust = (p, v, r) => { if (winds.length < 6) winds.push({ p, v, r }); };
 
@@ -242,6 +254,25 @@
   let news = '';
   function markRead(p) { if (read.has(p.dir)) return; const n = count(); read.add(p.dir); store.set('read', [...read]); const b = bookOf.get(p.dir); if (b) place(b, b.st); if (count() > n) news = b.wi; }
 
+  /* ── 書裡傳來的話：合上書之後才兌現（讀的時候 3D 是停著的） ── */
+  let inside = '', wasNew = false, wish = { cast: [], say: '', gift: null }, storm = 0, dark = 0;
+  const SPELL = {
+    wind() { storm = 2.6; }, float() { bodies.forEach((o, i) => after(i * .05, () => lift(o))); }, dim() { dark = 3; },
+    swing() { wings.forEach(w => { w.vz += 2.6; w.vx += .9; if (w.to) w.fl = 1; }); },
+    sparks() { wings.forEach((w, i) => after(i * .12, () => FX.emit(phone ? 24 : 70, { x: w.at.x, y: w.at.y, z: w.at.z, spread: .3, speed: 2.2, life: 1.8, size: .05 }))); }
+  };
+  const words = (s, n) => [...String(s == null ? '' : s)].slice(0, n).join('');
+  function hear(d, v) {
+    if (d === 'hello') return frame.contentWindow.postMessage({ library: 'state', v: { read: read.size, total: ALL.length, lamps: count(), first: wasNew, kept: gifts.some(g => g.dir === inside) } }, '*');
+    if (d === 'cast') { if (Object.hasOwn(SPELL, v) && !wish.cast.includes(v)) wish.cast.push(v); } else if (d === 'say') wish.say = words(v, 60); else if (d === 'close') shut();
+    else if (d === 'leave' && v && byDir.has(inside)) wish.gift = { dir: inside, emoji: words(v.emoji, 4) || '🎁', name: words(v.name, 16), say: words(v.say, 60) };
+  }
+  function grant() {
+    const w = wish; wish = { cast: [], say: '', gift: null }; w.cast.forEach((k, i) => after(.9 + i * .8, SPELL[k]));
+    if (w.gift) { const old = gifts.findIndex(g => g.dir === w.gift.dir), fresh = old < 0; if (!fresh) gifts.splice(old, 1, w.gift); else gifts.unshift(w.gift); store.set('gifts', gifts); setGifts(); if (fresh) { const p = gProp[0].at; after(.5, () => FX.emit(phone ? 40 : 120, { x: S.x, y: EYE, z: S.z, spread: .5, speed: .8, life: 2, size: .05, to: p, color: [.55, .85, 1.5] })); if (!w.say) w.say = `你把「${w.gift.name}」留在窗台上了。`; } }
+    return w.say;
+  }
+
   /* ── 拿書、翻開、放回、丟出去 ── */
   let cur = null, mode = '', mt0 = 0, opening = null, reading = false, frame = null, target = null; const V = new V3(), want = new V3(), wantQ = new T.Quaternion(), shelfQ = new T.Quaternion(), tE = new T.Euler(), tQ = new T.Quaternion(), grab = { on: false, x: 0, y: 0 };
   const slot = (b, d) => want.copy(b.pos).addScaledVector(b.out, d), qShelf = b => shelfQ.setFromEuler(tE.set(0, -b.th + Math.PI / 2, 0));
@@ -250,7 +281,7 @@
     if (reading) return; $('tip').classList.remove('on'); hover(null); letGo(); cur = target = b; place(b, 'gone'); const u = held.userData; u.set(b.p); u.open(0); held.visible = true; V.set(0, 0, 0); mt0 = 0;
     if (src) { held.position.copy(src.position); held.quaternion.copy(src.quaternion); held.scale.copy(src.scale); mode = 'hold'; } else { held.position.copy(b.pos); held.quaternion.copy(qShelf(b)); held.scale.setScalar(b.h / (BH + .04)); mode = 'slide'; cS.position.copy(b.pos).addScaledVector(b.out, .24); cS.rotation.set(0, -b.th, 0); cSt = 1.3; const c = new T.Color(look(b.p)[2]); FX.emit(46, { x: b.pos.x + b.out.x * .25, y: b.pos.y, z: b.pos.z + b.out.z * .25, spread: .4, speed: .7, vy: .3, life: 1.3, size: .045, color: [.5 + c.r, .35 + c.g, .2 + c.b] }); }
     const w = wings[b.wi]; $('cM').textContent = `${+b.p.date.slice(5, 7)} 月 ${+b.p.date.slice(8)} 日，${w.name}` + (read.has(b.p.dir) ? '，讀過了' : ''); $('cT').textContent = b.p.title; $('cD').textContent = b.p.desc; document.body.classList.add('is-hold'); $('hint').style.opacity = 0; cHto = 1;
-    setTimeout(() => { if (cur === b && mode !== 'open') { $('card').classList.add('on'); $('cT').focus({ preventScroll: true }); if (world && !store.get('threw', false)) hint('也可以抓著書甩出去。', 4500); } }, RM() ? 0 : 620);
+    setTimeout(() => { if (cur === b && mode !== 'open') { $('card').classList.add('on'); $('cT').focus({ preventScroll: true }); if (look(b.p)[7]) hint('「' + look(b.p)[7] + '」', 6000); else if (world && !store.get('threw', false)) hint('也可以抓著書甩出去。', 4500); } }, RM() ? 0 : 620);
   }
   function drop() { $('card').classList.remove('on'); document.body.classList.remove('is-hold', 'is-open'); cHto = 0; grab.on = false; cur = null; $('view').focus({ preventScroll: true }); }
   function putBack() { if (!cur) return; target = cur; drop(); mode = 'back'; mt0 = 0; }
@@ -260,14 +291,14 @@
   }
   function openBook() {
     if (!cur || reading || mode === 'open') return; reading = true; $('card').classList.remove('on'); document.body.classList.add('is-open'); $('hint').style.opacity = 0; const p = cur.p, F = $('fade'); F.style.background = '#fff4d8'; F.style.transition = ''; mode = 'open'; mt0 = 0; FX.setGlyphs(p.title + p.desc);
-    opening = () => { F.style.opacity = 1; frame = el('iframe', { name: 'library', title: p.title, src: href(p), allow: 'autoplay; fullscreen; clipboard-write' }); $('rT').textContent = p.title; $('rA').href = href(p); $('read').append(frame); $('read').hidden = false; markRead(p); $('shut').focus(); frame.onload = () => { F.style.transition = 'opacity .45s'; F.style.opacity = 0; frame && frame.focus(); }; setTimeout(() => { F.style.opacity = 0; }, 2500); };
+    opening = () => { F.style.opacity = 1; frame = el('iframe', { name: 'library', title: p.title, src: href(p), allow: 'autoplay; fullscreen; clipboard-write' }); $('rT').textContent = p.title; $('rA').href = href(p); $('read').append(frame); $('read').hidden = false; inside = p.dir; wasNew = !read.has(p.dir); markRead(p); $('shut').focus(); frame.onload = () => { F.style.transition = 'opacity .45s'; F.style.opacity = 0; frame && frame.focus(); }; setTimeout(() => { F.style.opacity = 0; }, 2500); };
   }
   function shut() {
-    if (!frame) return; frame.remove(); frame = null; $('read').hidden = true; $('fade').style.transition = ''; $('fade').style.opacity = 0; reading = false; last = 0; FX.glyphs.visible = false; const w = news === '' ? null : wings[news]; news = ''; target = cur; drop(); mode = 'back'; mt0 = RM() ? 0 : -.5;
-    if (w) { hint(`〈${w.name}〉的燈亮了${count() < 7 ? `，還差 ${7 - count()} 盞` : ''}。`, 6500); here = wings.indexOf(w); const r = A - 4.3; go(Math.sin(w.th) * r, -Math.cos(w.th) * r, -w.th, .42); } lamps();
+    if (!frame) return; frame.remove(); frame = null; $('read').hidden = true; $('fade').style.transition = ''; $('fade').style.opacity = 0; reading = false; last = 0; FX.glyphs.visible = false; const w = news === '' ? null : wings[news]; news = ''; target = cur; drop(); mode = 'back'; mt0 = RM() ? 0 : -.5; const said = grant();
+    if (w) { hint(`〈${w.name}〉的燈亮了${count() < 7 ? `，還差 ${7 - count()} 盞` : ''}。`, 6500); here = wings.indexOf(w); const r = A - 4.3; go(Math.sin(w.th) * r, -Math.cos(w.th) * r, -w.th, .42); } if (said) { if (w) after(4.5, () => hint(said, 8000)); else hint(said, 8000); } lamps();
   }
-  addEventListener('message', e => { if (!frame || e.source !== frame.contentWindow || !e.data || e.data.library !== 'page') return; const dir = [...byDir.keys()].find(d => decodeURIComponent(String(e.data.href)).includes('/' + d + '/')); if (!dir) return shut();   /* 在書裡點了別的書也算讀到；回首頁就是合上 */
-    $('rT').textContent = byDir.get(dir).title; $('rA').href = href(byDir.get(dir)); markRead(byDir.get(dir)); });
+  addEventListener('message', e => { if (!frame || e.source !== frame.contentWindow || !e.data || !e.data.library) return; if (e.data.library !== 'page') return hear(e.data.library, e.data.v); const dir = [...byDir.keys()].find(d => decodeURIComponent(String(e.data.href)).includes('/' + d + '/')); if (!dir) return shut();   /* 在書裡點了別的書也算讀到；回首頁就是合上 */
+    $('rT').textContent = byDir.get(dir).title; $('rA').href = href(byDir.get(dir)); if (dir !== inside) { inside = dir; wasNew = !read.has(dir); } markRead(byDir.get(dir)); });
   $('open').onclick = openBook; $('back').onclick = putBack; $('shut').onclick = shut;
 
   /* ── 逃走的書：拍翅膀才有升力 ── */
@@ -286,11 +317,11 @@
   function aim(e) {
     nd.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2); ray.setFromCamera(nd, cam); let best = null; const near = (h, v) => { if (h && (!best || h.distance < best.d)) best = Object.assign({ d: h.distance }, v); };
     if (cur && held.visible && ray.intersectObject(held, true)[0]) return { held: true }; if (runaway.visible && ray.ray.intersectSphere(new T.Sphere(runaway.position, .5), new V3())) return { esc: true };
-    near(ray.intersectObject(feature, true)[0], { feat: true }); meshes.forEach(m => { const h = ray.intersectObject(m)[0]; near(h, h && { b: m.userData.list[h.instanceId] }); }); wings.forEach((w, i) => { near(ray.intersectObject(w.g.children.find(c => c.userData.wing === i))[0], { wing: i }); if (ray.ray.distanceToPoint(w.at) < .26) near({ distance: w.at.distanceTo(cam.position) }, { lamp: w }); }); if (loose) { const h = ray.intersectObject(loose)[0]; near(h, h && { obj: bodies[h.instanceId] }); near(ray.intersectObject(globe.m)[0], { obj: globe }); } near(ray.intersectObject(ped, true)[0], {}); const f = ray.intersectObject(floor)[0]; near(f, f && { floor: f.point }); return best || {};
+    near(ray.intersectObject(feature, true)[0], { feat: true }); meshes.forEach(m => { const h = ray.intersectObject(m)[0]; near(h, h && { b: m.userData.list[h.instanceId] }); }); wings.forEach((w, i) => { near(ray.intersectObject(w.g.children.find(c => c.userData.wing === i))[0], { wing: i }); if (ray.ray.distanceToPoint(w.at) < .26) near({ distance: w.at.distanceTo(cam.position) }, { lamp: w }); }); if (loose) { const h = ray.intersectObject(loose)[0]; near(h, h && { obj: bodies[h.instanceId] }); near(ray.intersectObject(globe.m)[0], { obj: globe }); } gProp.forEach(p => { if (ray.ray.distanceToPoint(p.at) < .15) near({ distance: p.at.distanceTo(cam.position) - .3 }, { gift: p }); }); near(ray.intersectObject(ped, true)[0], {}); const f = ray.intersectObject(floor)[0]; near(f, f && { floor: f.point }); return best || {};
   }
   function hover(b) { if (hov === b) return; if (hov && hov.st === 'hot') { place(hov, 'home'); hov.im.userData.hot.value = -1; } hov = b; if (b && b.st === 'home') { place(b, 'hot'); b.im.userData.hot.value = b.i; } }
   const view = $('view'), tip = $('tip'); let down = null;
-  function show(e) { const h = reading ? {} : aim(e); hover(h.b || null); view.classList.toggle('is-hit', !!(h.b || h.esc || h.feat || h.held || h.lamp || h.obj || h.wing != null)); const t = h.b ? h.b.p.title : h.feat ? '最新的一本：' + ALL[0].title : h.esc ? '抓住牠' : ''; tip.classList.toggle('on', !!t); if (t) { tip.textContent = t; tip.style.transform = `translate(${Math.min(e.clientX + 16, innerWidth - 270)}px,${e.clientY + 18}px)`; } }
+  function show(e) { const h = reading ? {} : aim(e); hover(h.b || null); view.classList.toggle('is-hit', !!(h.b || h.esc || h.feat || h.held || h.lamp || h.obj || h.gift || h.wing != null)); const t = h.b ? h.b.p.title : h.feat ? '最新的一本：' + ALL[0].title : h.esc ? '抓住牠' : h.gift ? h.gift.o.name : ''; tip.classList.toggle('on', !!t); if (t) { tip.textContent = t; tip.style.transform = `translate(${Math.min(e.clientX + 16, innerWidth - 270)}px,${e.clientY + 18}px)`; } }
   view.addEventListener('pointerdown', e => { const h = cur && !reading ? aim(e) : {}; down = { x: e.clientX, y: e.clientY, yaw: S.yaw, pitch: S.pitch, x0: S.x, z0: S.z, id: e.pointerId, far: 0, held: !!h.held, t: [] }; view.setPointerCapture(e.pointerId); $('hits').replaceChildren(); });
   view.addEventListener('pointermove', e => {
     if (!down) { if (e.pointerType === 'mouse') show(e); return; } if (e.pointerId !== down.id) return; const dx = e.clientX - down.x, dy = e.clientY - down.y; down.far = Math.max(down.far, Math.hypot(dx, dy)); down.t.push([e.timeStamp, e.clientX, e.clientY]); if (down.t.length > 12) down.t.shift(); if (down.far < 7) return; tip.classList.remove('on'); hover(null); view.classList.add('is-look');
@@ -303,7 +334,7 @@
   view.addEventListener('pointerup', lift_); view.addEventListener('pointercancel', lift_); view.addEventListener('pointerleave', () => { tip.classList.remove('on'); hover(null); });
   function tapAt(h) {
     if (h.held) return openBook(); if (h.esc) { const b = esc; esc = null; nextEsc = 45; runaway.visible = false; FX.emit(70, { x: runaway.position.x, y: runaway.position.y, z: runaway.position.z, spread: .3, speed: 1.6, life: 1.2, size: .05, color: [.5, .8, 1.5] }); return pick(b, runaway); }
-    if (h.feat) return pick(bookOf.get(ALL[0].dir), feature); if (h.b) return pick(h.b); if (cur) return putBack(); if (h.lamp) { h.lamp.vz += 1.5 * (Math.random() < .5 ? -1 : 1); h.lamp.vx += .8; return; } if (h.obj) return lift(h.obj); if (h.wing != null) return toWing(h.wing);
+    if (h.feat) return pick(bookOf.get(ALL[0].dir), feature); if (h.b) return pick(h.b); if (cur) return putBack(); if (h.gift) { const o = h.gift.o, p = h.gift.at, b = byDir.get(o.dir); FX.emit(30, { x: p.x, y: p.y, z: p.z, spread: .15, speed: .5, life: 1.1, size: .03, color: [.55, .85, 1.5] }); return hint(`${o.name}${o.say ? '：' + o.say : ''}${b ? `（來自〈${b.title}〉）` : ''}`, 9000); } if (h.lamp) { h.lamp.vz += 1.5 * (Math.random() < .5 ? -1 : 1); h.lamp.vx += .8; return; } if (h.obj) return lift(h.obj); if (h.wing != null) return toWing(h.wing);
     if (h.floor) { here = -1; marks(); const s = { x: S.x, z: S.z }; S.x = h.floor.x; S.z = h.floor.z; keep(); const x = S.x, z = S.z; S.x = s.x; S.z = s.z; go(x, z); $('hint').style.opacity = 0; FX.emit(18, { x: h.floor.x, y: .06, z: h.floor.z, spread: .5, sy: .05, speed: .3, vy: .5, life: .9, size: .035 }); }
   }
   const MOVE = { ArrowUp: 'f', w: 'f', W: 'f', ArrowDown: 'b', s: 'b', S: 'b', a: 'l', A: 'l', d: 'r', D: 'r', ArrowLeft: 'L', ArrowRight: 'R' };
@@ -348,6 +379,9 @@
     cv.set((S.x - ox) / dt, 0, (S.z - oz) / dt); const sp = Math.min(3, cv.length()); S.bob = (S.bob || 0) + dt * sp * 2.6; cam.position.set(S.x, EYE + (RM() ? 0 : Math.abs(Math.sin(S.bob)) * .022 * Math.min(1, sp) + Math.sin(t * .8) * .004), S.z); cam.rotation.set(S.pitch, S.yaw, RM() ? 0 : Math.sin(S.bob) * .0022 * sp); cam.updateMatrixWorld(); if (sp > .3) gust(cam.position, cv, 2.6);
     if (!reading || mode === 'open') { heldStep(dt); fly(dt); }
     if (world) { bodies.forEach(o => { if (o.up > 0) { o.up -= dt; const p = o.b.position, v = o.b.velocity; o.b.wakeUp(); const m = o.b.mass; if (o.up > 0) o.b.applyForce(new C.Vec3(-v.x * 2 * m, m * (9.82 + (o.y0 + Math.sin(t * 2 + (o.i || 0)) * .08 - p.y) * 14 - v.y * 5), -v.z * 2 * m), p); if (Math.random() < dt * 20) FX.emit(1, { x: p.x, y: p.y - .1, z: p.z, spread: .3, speed: .1, life: .9, size: .04, color: [.45, .75, 1.3] }); } }); world.step(1 / 60, dt, 3); bodies.forEach(o => { if (o.b.sleepState !== 2) sync(o); }); }
+    if (storm > 0) { storm -= dt; const a = t * 2.2; for (let i = 0; i < 3; i++) { const q = a + i * 2.1; gust(new V3(Math.cos(q) * 3.6, 4.6, Math.sin(q) * 3.6), new V3(-Math.sin(q) * 3.4, .4, Math.cos(q) * 3.4), 4.2); } if (!RM() && Math.random() < dt * 60) { const q = Math.random() * TAU; FX.emit(1, { x: Math.cos(q) * 4, y: 1 + Math.random() * 5, z: Math.sin(q) * 4, vx: -Math.sin(q) * 4, vz: Math.cos(q) * 4, life: 1.2, size: .03, color: [.6, .75, 1.1] }); } }
+    dark = Math.max(0, dark - dt); FX.post.exposure = damp(FX.post.exposure, dark > .8 ? .32 : 1.12, dark > .8 ? 7 : 2.2, dt);
+    if (!RM()) odd.forEach(b => { if (b.st !== 'home' || read.has(b.p.dir)) return; if (look(b.p)[6] === 'glow') { if (Math.random() < dt * 7) FX.emit(1, { x: b.pos.x + b.out.x * .24, y: b.pos.y + (Math.random() - .5) * b.h, z: b.pos.z + b.out.z * .24, spread: .1, speed: .12, vy: .2, life: 1.3, size: .045 }); } else { const k = (t + b.n * 1.7) % 5, u = k < .7 ? Math.sin(k / .7 * Math.PI) : 0, j = Math.sin(t * 70) * .007 * u; mt.copy(b.home).premultiply(m2.makeTranslation(b.out.x * .035 * u - b.out.z * j, 0, b.out.z * .035 * u + b.out.x * j)); b.im.setMatrixAt(b.i, mt); b.im.instanceMatrix.needsUpdate = true; } });
     /* 蠟燭 */
     const fo = fire.userData.o, fl = fire.userData.l; cs.forEach((c, i) => { const v = c.v, o = c.o; winds.forEach(w => { const dx = c.x + o.x - w.p.x, dy = c.y + o.y - w.p.y, dz = c.z + o.z - w.p.z, d = Math.hypot(dx, dy * .55, dz); if (d < w.r) { const k = (1 - d / w.r) * dt * 7; v.x += w.v.x * k; v.y += w.v.y * k * .5; v.z += w.v.z * k; } }); v.x += (-o.x * 7 - v.x * .9) * dt; v.y += (-o.y * 9 - v.y * 1.1) * dt; v.z += (-o.z * 7 - v.z * .9) * dt; o.addScaledVector(v, dt); const y = c.y + o.y + Math.sin(still * .7 + c.s) * .11; O3.position.set(c.x + o.x, y, c.z + o.z); O3.rotation.set(clamp(-o.z * .9, -.6, .6), 0, clamp(o.x * .9, -.6, .6)); O3.scale.setScalar(1); O3.updateMatrix(); cand.setMatrixAt(i, O3.matrix); tmp.set(0, .19, 0).applyMatrix4(O3.matrix); fo.setXYZW(i, tmp.x, tmp.y, tmp.z, c.s); cl.copy(v).applyQuaternion(tQ.copy(cam.quaternion).invert()); fl.setXY(i, clamp(-cl.x * .8, -1, 1), 0); }); cand.instanceMatrix.needsUpdate = fo.needsUpdate = fl.needsUpdate = true;
     /* 吊燈：阻尼擺 */
@@ -363,6 +397,6 @@
   }
   lamps(true); step(.016); bake.forEach(m => { m.castShadow = true; }); bakeEnv(); heart.shadow.needsUpdate = !phone; bakeEnv(); FX.render(scene, cam, 0); bake.forEach(m => { m.castShadow = false; }); requestAnimationFrame(tick);
   hint(read.size ? `歡迎回來。你讀過 ${read.size} 本，點亮了 ${count()} 盞燈。` : '點書拿下來，點地板走過去，拖曳看四周。每面牆讀一本，就點亮一盞燈。', 11000);
-  if (TEST) window.LIB = { S, V, held, books, wings, bodies, toWing, pick, openBook, shut, putBack, toss, tapAt, aim, escape, lift, markRead, lamps, openDome, later, runaway, bookOf, R, cam, FX, scene, run(s, d) { for (let i = 0, n = Math.round(s / (d || 1 / 60)); i < n; i++) step(d || 1 / 60); }, draw() { FX.render(scene, cam, time); }, weaker, get q() { return [q, dpr]; }, get cur() { return cur; }, get mode() { return mode; }, get esc() { return esc; }, set esc(v) { esc = v; }, get dome() { return dome; }, get frame() { return frame; }, get reading() { return reading; } };
+  if (TEST) window.LIB = { SPELL, gifts, gProp, odd, S, V, held, books, wings, bodies, toWing, pick, openBook, shut, putBack, toss, tapAt, aim, escape, lift, markRead, lamps, openDome, later, runaway, bookOf, R, cam, FX, scene, run(s, d) { for (let i = 0, n = Math.round(s / (d || 1 / 60)); i < n; i++) step(d || 1 / 60); }, draw() { FX.render(scene, cam, time); }, weaker, get q() { return [q, dpr]; }, get cur() { return cur; }, get mode() { return mode; }, get esc() { return esc; }, set esc(v) { esc = v; }, get dome() { return dome; }, get frame() { return frame; }, get reading() { return reading; } };
   }
 })();

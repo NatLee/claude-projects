@@ -1,7 +1,7 @@
 # 每日子頁面 Cowork Prompt
 
 > 給每日排程（Claude cowork schedule）使用的 prompt。整個工作資料夾是一個「大專案」：
-> 一個純靜態網站，入口是根目錄的 `index.html`（一面封面書牆），每天為它長出一個新的子頁面。
+> 一個純靜態網站，入口是根目錄的 `index.html`（3D 的魔法書庫；平面版書牆是 `wall.html`），每天為它長出一個新的子頁面。
 
 ---
 
@@ -10,8 +10,8 @@
 【大專案架構】整個資料夾是一個純靜態網站，線上版在 GitHub Pages：<https://natlee.github.io/claude-projects/>（由 `main` 部署；本地 commit 即算交付，push 與線上更新由使用者負責）：
 
 ```
-index.html          首頁：封面書牆（平常不要動）
-library.html        魔法書庫：首頁的 3D 版，新作自動上架（平常不要動）
+index.html          首頁：3D 魔法書庫，新作自動上架（平常不要動）
+wall.html           平面版書牆；library.html 是舊網址轉址（都不要動）
 kit.html            元件館：每個共用元件的示範、用了幾次、用在哪
 404.html / .nojekyll 部署硬化：截斷網址回首頁、下架的舊頁自動轉址，不要動
 assets/
@@ -42,7 +42,7 @@ projects/YYYY-MM/YYYY-MM-DD-專案名/{index.html, 說明.md}
 - **要看近期做過什麼、今天要避開什麼，跑 `node tools/brief.js`**，不要整檔讀 data.js 浪費脈絡。
 - **不要用 ES module 或 `fetch()` 載入本機檔案**：全站必須維持雙擊 `file://` 就能開啟，那兩者會被 CORS 擋掉。元件庫是一般的 `<script src>`，會自己把點名的元件同步載進來。
 - 每個子頁面一個資料夾，**依月份分組**：`projects/YYYY-MM/YYYY-MM-DD-簡短專案名/`，入口一律是該資料夾內的 `index.html`，並附一份 `說明.md`。資料夾名**不得以 `_` 或 `.` 開頭**（GitHub Pages 的 Jekyll 會靜默略過這種路徑）。
-- 根目錄只保留 `index.html`、`library.html`、`kit.html`、`404.html`、`README.md`、`PROMPT.md`、`CLAUDE.md`、`assets/`、`tools/` 與 `projects/`，不要在根目錄直接建立專案資料夾。
+- 根目錄只保留 `index.html`、`wall.html`、`library.html`、`kit.html`、`404.html`、`README.md`、`PROMPT.md`、`CLAUDE.md`、`assets/`、`tools/` 與 `projects/`，不要在根目錄直接建立專案資料夾。
 - 全站禁止任何後端與資料庫：需要儲存資料時一律使用 localStorage。
 
 【主題類別】每天從以下六大類「隨機」挑選一類（盡量輪流、避免連續重複；參考 README 目錄近期紀錄）：
@@ -59,6 +59,7 @@ projects/YYYY-MM/YYYY-MM-DD-專案名/{index.html, 說明.md}
 - 一個 `index.html` 為主；算式很長的可以把純函式拆成同資料夾的 `logic.js`（方便用 node 驗證）。
 - 共用的外觀與行為一律用元件庫（`assets/kit/`），不要在頁面裡重寫。可從 cdnjs 載入函式庫；除此之外不得依賴任何外部資源。
 - 需要儲存使用者資料時使用 localStorage，所有 key 必須加該專案專屬的英文短前綴（例如 `gacha.`、`fermi.`），避免同網域下互相覆蓋。**前綴要抽成同檔的字面常數**（`const LS = "gacha.";`），check.js 才靜態驗得到；缺分隔符或跨專案撞名現在是錯誤級、會擋門。
+- 作品可以跟魔法書庫互動（選用）：留紀念品、施法、讀進度，見 CLAUDE.md「跟魔法書庫互動」。單獨打開時仍要完整。
 - 互動形式要輪替：遊戲、模擬器、視覺化、工具、收集系統、文字冒險、聲音玩具……不要連續幾天同一型。
 - **容器/敘事形式也要輪替**（見下方【敘事與結構】）：捲動敘事、分章旅程、沉浸式全螢幕、假介面/假文件……別連續兩天同一種。
 

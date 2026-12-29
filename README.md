@@ -8,13 +8,14 @@
 - **線上版**：<https://natlee.github.io/claude-projects/>（由 `main` 分支自動部署；本地 commit 後要等使用者 push 才會更新）
 - **本地**：直接用瀏覽器打開 **[index.html](./index.html)**。不需要架伺服器，雙擊即可。
 
-首頁是一面封面書牆，可以搜尋、依「想做什麼」或主題挑、隨機抽一本，也看得到哪一天做了什麼。
+首頁是一座 3D 的魔法書庫：走過去、把書拿下來讀，每面牆讀一本就點亮一盞燈。平面版書牆（`wall.html`）可以搜尋、依「想做什麼」或主題挑、隨機抽一本，也看得到哪一天做了什麼。
 共用元件的示範、用了幾次、用在哪幾頁，看 **[kit.html](./kit.html)**（元件館）。
 
 ## 結構
 
 ```
-index.html                    首頁：封面書牆
+index.html                    首頁：3D 魔法書庫
+wall.html                     平面版書牆
 kit.html                      元件館：示範與使用統計
 404.html / .nojekyll          GitHub Pages 部署硬化；下架的舊頁會自動轉到留下來的那一頁
 assets/

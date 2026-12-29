@@ -123,17 +123,19 @@ function build() {
     size[p.dir] = Buffer.byteLength(all);
     const L = lookOf(html);
     looks[p.dir] = [L.bg || '#23252b', L.ink || '#eceae4', L.ac || '#d9a441', L.skin, L.look || 'corner', modeOf(axes.get(p.dir))];
+    const bk = (html.match(/<html\b[^>]*\bdata-book="(glow|shiver)"/) || [])[1] || '', wh = (html.match(/<html\b[^>]*\bdata-whisper="([^"]{1,40})"/) || [])[1] || '';
+    if (bk || wh) looks[p.dir].push(bk, wh);                      /* 在魔法書庫架上的樣子與低語 */
     if (tag && !(L.bg && L.ink && L.ac)) problems.push(`${p.dir} 的 :root 缺 --pk-bg／--pk-ink／--pk-accent（要寫成 #rrggbb）`);
   }
-  const kitBytes = fs.readdirSync(KIT).filter((f) => /\.(css|js)$/.test(f) && f !== 'registry.js').reduce((a, f) => a + fs.statSync(path.join(KIT, f)).size, 0);
   const kitSrc = read(path.join(KIT, 'kit.js')).replace(/\/\*<parts>\*\/[\s\S]*?\/\*<\/parts>\*\//, () => `/*<parts>*/${JSON.stringify(parts)}/*</parts>*/`);
+  const kitBytes = Buffer.byteLength(kitSrc) + fs.readdirSync(KIT).filter((f) => /\.(css|js)$/.test(f) && f !== 'registry.js' && f !== 'kit.js').reduce((a, f) => a + fs.statSync(path.join(KIT, f)).size, 0);   /* kit.js 用新內容算，才不用跑兩次 */
   const rows = (o) => '{\n' + Object.keys(o).map((k) => `${JSON.stringify(k)}:${JSON.stringify(o[k])}`).join(',\n') + '\n}';
   const files = {
     'assets/kit/kit.js': kitSrc,
     'assets/kit/registry.js': '/* 由 tools/kit.js 產生，別手改 */\n' +
       `const KIT = ${JSON.stringify(comps.map(({ count, ...c }) => c), null, 1)};\n` +
       `const KIT_BYTES = ${kitBytes};\nconst KIT_USE = ${rows(use)};\nconst PAGE_BYTES = ${rows(size)};\n`,
-    'assets/covers.js': '/* 由 tools/kit.js 產生，別手改。每頁：[底色, 字色, 主色, 材質, 版面, 玩法] */\n' + `const COVERS = ${rows(looks)};\n`,
+    'assets/covers.js': '/* 由 tools/kit.js 產生，別手改。每頁：[底色, 字色, 主色, 材質, 版面, 玩法（, 架上的樣子, 低語）] */\n' + `const COVERS = ${rows(looks)};\n`,
   };
   const down = path.join(ROOT, 'tools', '下架.json'), nf = path.join(ROOT, '404.html');
   if (fs.existsSync(down) && fs.existsSync(nf)) {

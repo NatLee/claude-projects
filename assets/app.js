@@ -17,6 +17,7 @@
     s.replaceChildren(PK.cover(p, look(p)), el('div', null, el('p.when', null, when), el('h2', null, p.title), el('p', null, p.desc),
       el('a.pk-btn', { href: href(p) }, '打開這本')));
   }
+  $('flatNote').hidden = location.hash !== '#no3d';
   const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Taipei' });
   show(ALL[0], (ALL[0].date === today ? '今天，' : '最新一本，') + day(ALL[0].date));
   $('rand').onclick = () => {

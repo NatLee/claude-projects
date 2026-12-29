@@ -1,6 +1,6 @@
 # 每日小專案 — AI 協作者速查（先讀我，省 token）
 
-純靜態「每日互動敘事」網站：每天一個子頁面，首頁是一面封面書牆。完整規範在 `PROMPT.md`，本檔是壓縮版入口——**先跑指令、按需讀檔，不要整包掃**。
+純靜態「每日互動敘事」網站：每天一個子頁面，首頁是一座 3D 的魔法書庫（`index.html`），平面版書牆在 `wall.html`。完整規範在 `PROMPT.md`，本檔是壓縮版入口——**先跑指令、按需讀檔，不要整包掃**。
 
 ## 每日流程
 
@@ -44,6 +44,14 @@ node tools/check.js        # 交付門檻：全過才算完成（pre-commit 也�
 | 第一屏 `pk-hero is-…` | corner／center／mast／split／tate／full／tool | 2 天 |
 
 顏色要從故事來（那個年代的紙、那個地方的光、那樣東西本身），不要每次都用深色底配金色字。第一屏一定要有主視覺：一個東西、一個大字、一個數字，不要只有字浮在空底上。
+
+## 跟魔法書庫互動（選用，故事需要才做）
+
+作品在書庫裡是用 iframe 翻開的。`data-use` 加 `library` 就能跟書庫說話，寫法看 `node tools/kit.js --list library`：讀進度（讀過幾本、亮幾盞燈、是不是第一次讀）、在窗台留一件紀念品、合上書時施法或留一句話。書在架上的樣子寫在 `<html data-book="glow|shiver" data-whisper="拿起來時的低語">`，會由 kit.js 寫進 covers.js。
+
+- **單獨打開也要是完整的作品**：不在書庫裡時這些呼叫都沒作用，不能拿來當過關條件。
+- 紀念品每本書一件，要是這個故事裡讀者親手得到的東西；不要每頁都送，送多了就不稀奇。
+- 要新的法術：在 `assets/library.js` 的 `SPELL` 加一個函式，再把名字補進 `assets/kit/library.js` 的說明。
 
 ## 防重複：題材軸（2026-09-09 起，硬規則）
 
@@ -92,8 +100,8 @@ node tools/check.js        # 交付門檻：全過才算完成（pre-commit 也�
 |---|---|
 | `assets/data.js` | ★ 作品清單（PROJECTS 陣列，新→舊），用 add.js 掛上 |
 | `assets/kit/` | ★ 元件庫：`kit.js`＋`kit.css` 是核心，其餘一個元件一個檔 |
-| `index.html`、`assets/app.js`、`assets/style.css` | 首頁（封面書牆）；平常不動 |
-| `library.html`、`assets/library.js`、`assets/library-fx.js` | 魔法書庫：首頁的 3D 版（three.js 0.160＋cannon.js 0.6.2，都走 cdnjs）。`library-fx.js` 是渲染層（程序材質、HDR 泛光／環境遮蔽／景深、粒子、法陣等著色器），`library.js` 是遊戲（物理、拿書、點燈）。網址加 `#test` 會露出 `window.LIB`，可以用 `LIB.run(秒)`、`LIB.draw()` 逐格測。書目與封面讀 data.js／covers.js，新作自動上架；平常不動。書是用 iframe 打開的，`kit.js` 的 `home()` 會認 `window.name === 'library'` |
+| `wall.html`、`assets/app.js`、`assets/style.css` | 平面版書牆：開不了 3D 或使用者選平面時看這頁；平常不動 |
+| `index.html`、`assets/library.js`、`assets/library-fx.js` | ★ 首頁＝魔法書庫（3D；`library.html` 只是舊網址轉址）（three.js 0.160＋cannon.js 0.6.2，都走 cdnjs）。`library-fx.js` 是渲染層（程序材質、HDR 泛光／環境遮蔽／景深、粒子、法陣等著色器），`library.js` 是遊戲（物理、拿書、點燈）。網址加 `#test` 會露出 `window.LIB`，可以用 `LIB.run(秒)`、`LIB.draw()` 逐格測。書目與封面讀 data.js／covers.js，新作自動上架；平常不動。書是用 iframe 打開的，`kit.js` 的 `home()` 會認 `window.name === 'library'` |
 | `kit.html` | 元件館：示範、用量、用在哪 |
 | `assets/covers.js`、`assets/kit/registry.js` | 由 `tools/kit.js` 產生 |
 | `404.html` | 截斷網址回首頁；下架的舊頁自動轉到留下來的那一頁（清單在 `tools/下架.json`） |
@@ -125,7 +133,7 @@ node tools/check.js        # 交付門檻：全過才算完成（pre-commit 也�
 - 有些掛載環境不能刪檔，git 會殘留 `.git/index.lock` 擋下次操作。先確認沒有 git 在跑，能刪就刪；刪不掉就 `mv` 到 `.git/_quarantine/`。
 - `git add` 用明確路徑，勿 `-A`；一專案一 commit，訊息「新增子頁面：YYYY-MM-DD 專案名（類別）」；只 commit 不 push。
 
-## 首頁架構備忘（要動首頁時才讀）
+## 首頁與平面版書牆備忘（要動時才讀）
 
 - 封面不用圖檔：`PK.cover` 拿每頁自己的三個顏色、材質、第一屏版面長出來（資料在 `covers.js`）。新作掛上後自動有封面。
 - 「想做什麼？」七種玩法由六軸推導（`tools/kit.js` 的 `modeOf`）。

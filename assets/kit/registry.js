@@ -418,6 +418,17 @@ const KIT = [
   "bytes": 0
  },
  {
+  "name": "library",
+  "title": "書庫互動",
+  "group": "敘事",
+  "since": "2026-12-30",
+  "desc": "這一頁在魔法書庫裡被翻開時，可以跟書庫說話：讀到書庫的進度、在窗台留下一件紀念品、合上書時施一個法術或留一句話。單獨打開這一頁時全部安靜地沒作用，所以故事本身要能獨立成立。書在架上的樣子另外寫在 <html>：data-book=\"glow\"（發光）或 \"shiver\"（會抖），data-whisper=\"一句話\"（拿起來時的低語）。",
+  "use": "PK.library.here；PK.library.on(s => {…})，s＝{read 讀過幾本, total, lamps 亮幾盞, first 第一次讀這本, kept 紀念品已在窗台}；PK.library.leave({emoji:'🧭', name:'壞掉的羅盤', say:'它指著你剛剛走過的方向。'})；PK.library.cast('wind')（wind 起風、float 書堆浮起、swing 吊燈搖、sparks 火花、dim 燈暗一下）；PK.library.say('…')；PK.library.close()",
+  "demo": "<button class=\"pk-btn is-small\" id=\"t\">留下一個羅盤</button> <span id=\"o\" style=\"margin-left:12px\"></span>",
+  "js": "$('t').onclick=function(){PK.library.leave({emoji:'🧭',name:'壞掉的羅盤',say:'它指著你剛剛走過的方向。'});$('o').textContent=PK.library.here?'放到窗台上了':'在書庫裡打開才會放上去';};",
+  "bytes": 2166
+ },
+ {
   "name": "paper",
   "title": "紙張",
   "group": "畫面",
@@ -525,7 +536,7 @@ const KIT = [
   "bytes": 1293
  }
 ];
-const KIT_BYTES = 126429;
+const KIT_BYTES = 128609;
 const KIT_USE = {
 "projects/2026-12/2026-12-27-哪顆輪子裂了":{"audio":1,"burst":1,"choice":2,"hero":1,"btn":8,"chapter":7,"band":1,"duo":1,"facts":2,"legend":2,"gate":6,"seq":1,"tween":4,"once":1,"roll":1,"dash":1,"store":1,"announce":1,"more":1,"paper":3,"plot":1,"seg":1,"stamp":3},
 "projects/2026-12/2026-12-26-十二月沒有搖勻":{"drag":1,"field":2,"hero":1,"btn":2,"chapter":5,"duo":1,"mega":2,"legend":2,"color":7,"reveal":3,"gate":2,"tween":1,"store":1,"more":1,"paper":2,"plot":2,"range":2,"stage":1},

@@ -14,7 +14,7 @@
   var BASE = PK.base = me ? me.src.replace(/kit\.js(?:[?#].*)?$/, '') : '';
 
   /* 元件 → 有哪些檔（j=js, c=css）。由 tools/kit.js 產生，別手改 */
-  var PARTS = PK.parts = /*<parts>*/{"audio":"j","bars":"cj","burst":"j","choice":"cj","cloudnet":"cj:stage,drag","copy":"j","cover":"cj","dialog":"cj","drag":"j","field":"c","hold":"cj","paper":"c","plot":"j:stage","range":"cj","seg":"cj","stage":"j","stamp":"c","steps":"cj","story":"cj:choice,burst","table":"c","toast":"cj"}/*</parts>*/;
+  var PARTS = PK.parts = /*<parts>*/{"audio":"j","bars":"cj","burst":"j","choice":"cj","cloudnet":"cj:stage,drag","copy":"j","cover":"cj","dialog":"cj","drag":"j","field":"c","hold":"cj","library":"j","paper":"c","plot":"j:stage","range":"cj","seg":"cj","stage":"j","stamp":"c","steps":"cj","story":"cj:choice,burst","table":"c","toast":"cj"}/*</parts>*/;
 
   /* ── 載入 ─────────────────────────────────────────── */
   function tag(name, kind) {

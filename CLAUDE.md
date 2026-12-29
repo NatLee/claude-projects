@@ -101,7 +101,7 @@ node tools/check.js        # 交付門檻：全過才算完成（pre-commit 也�
 | `assets/data.js` | ★ 作品清單（PROJECTS 陣列，新→舊），用 add.js 掛上 |
 | `assets/kit/` | ★ 元件庫：`kit.js`＋`kit.css` 是核心，其餘一個元件一個檔 |
 | `wall.html`、`assets/app.js`、`assets/style.css` | 平面版書牆：開不了 3D 或使用者選平面時看這頁；平常不動 |
-| `index.html`、`assets/library.js`、`assets/library-fx.js` | ★ 首頁＝魔法書庫（3D；`library.html` 只是舊網址轉址）（three.js 0.160＋cannon.js 0.6.2，都走 cdnjs）。`library-fx.js` 是渲染層（程序材質、HDR 泛光／環境遮蔽／景深、粒子、法陣等著色器），`library.js` 是遊戲（物理、拿書、點燈）。網址加 `#test` 會露出 `window.LIB`，可以用 `LIB.run(秒)`、`LIB.draw()` 逐格測。畫質分四級（`TIER` 是各級總像素上限），自動模式由 `judge()` 升降、使用者在「設定」可手動調；加新特效要登記進 `has`／`on()`，並放進 `warm()` 預先編譯，不然第一次出現會卡一下。書目與封面讀 data.js／covers.js，新作自動上架；平常不動。書是用 iframe 打開的，`kit.js` 的 `home()` 會認 `window.name === 'library'` |
+| `index.html`、`assets/library.js`、`assets/library-fx.js` | ★ 首頁＝魔法書庫（3D；`library.html` 只是舊網址轉址）（three.js 0.160＋cannon.js 0.6.2，都走 cdnjs）。`library-fx.js` 是渲染層（程序材質、HDR 泛光／環境遮蔽／景深、粒子、法陣等著色器），`library.js` 是遊戲（物理、拿書、點燈）。網址加 `#test` 會露出 `window.LIB`，可以用 `LIB.run(秒)`、`LIB.draw()` 逐格測。場景用較低解析度畫、再用時間累積（TAA）放大到螢幕解析度；書背、封面、招牌的字由 `FX.detail()` 以原生解析度補回，新增有字的東西要登記，不然降畫質時會糊。畫質分四級（`TIER` 是各級總像素上限），自動模式由 `judge()` 升降、使用者在「設定」可手動調；加新特效要登記進 `has`／`on()`，並放進 `warm()` 預先編譯，不然第一次出現會卡一下。書目與封面讀 data.js／covers.js，新作自動上架；平常不動。書是用 iframe 打開的，`kit.js` 的 `home()` 會認 `window.name === 'library'` |
 | `kit.html` | 元件館：示範、用量、用在哪 |
 | `assets/covers.js`、`assets/kit/registry.js` | 由 `tools/kit.js` 產生 |
 | `404.html` | 截斷網址回首頁；下架的舊頁自動轉到留下來的那一頁（清單在 `tools/下架.json`） |

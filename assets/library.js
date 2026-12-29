@@ -65,7 +65,7 @@
   const hl = new T.PointLight('#ffe6bf', 0, 5, 1.6); cam.add(hl); hl.position.set(-.35, .55, .05);
 
   /* ── 架上真的能讀的書：書背畫在大圖上，一張最多 360 本 ── */
-  const PER = 360, CW = phone ? 84 : 126, CH = phone ? 226 : 340, COLS = 32, geoBook = FX.shelfBook(), geoFar = FX.shelfBook(true), foil = FX.tooling();
+  const PER = 360, CW = phone ? 92 : 148, CH = phone ? 248 : 400, COLS = 27, geoBook = FX.shelfBook(), geoFar = FX.shelfBook(true), foil = FX.tooling();
   function spine(g, p, x, y) {
     const [bg, ink, ac, skin] = look(p), w = CW, h = CH, u = w / 100;
     g.fillStyle = bg; g.fillRect(x, y, w, h); g.fillStyle = ac; g.fillRect(x, y + h * .045, w, h * .022); g.fillRect(x, y + h * .79, w, h * .022);
@@ -89,7 +89,7 @@
     const mat = FX.bookMat({ tex, normal: FX.cloth.normalMap, bump: .7 }); mat.userData.uT = FX.clock; list.forEach((b, i) => { b.ai = i; });
     return WINGS.map((_, w) => list.filter(b => b.wi === w)).filter(L => L.length).map(L => {   /* 一面牆一塊，背後的牆才不用畫 */
       const im = instanced(L, mat, k => { const i = L[k].ai; return [(i % COLS) / COLS, 1 - (Math.floor(i / COLS) + 1) / rows, 1 / COLS, 1 / rows]; }, true, null, k => L[k].ai);
-      im.userData.hot = mat.userData.uHot; im.userData.list = L; L.forEach((b, i) => { b.im = im; b.i = i; im.setColorAt(i, new T.Color(look(b.p)[0])); }); return im;
+      im.userData.hot = mat.userData.uHot; im.userData.list = L; L.forEach((b, i) => { b.im = im; b.i = i; im.setColorAt(i, new T.Color(look(b.p)[0])); }); FX.detail(im, tex, true); return im;
     });
   }
 
@@ -127,7 +127,7 @@
     for (let r = 0; r < UPN; r++) dummyRow(g, UP + r * PITCH, -W / 2 + .1, W / 2 - .1, 1 - r * .05, r > 0);
     /* 迴廊、招牌 */
     box(SIDE + .5, .16, 1.15, M.shelf, 0, UP - .42, .55, g); box(SIDE - .2, .05, .1, M.dark, 0, UP - .15, 1.16, g); box(SIDE - .2, .05, .1, M.dark, 0, UP - .64, 1.16, g);
-    const sg = new T.Mesh(new T.PlaneGeometry(4.1, .448), new T.MeshStandardMaterial({ map: sign(name, list.length), roughness: .35, emissive: '#ffffff', emissiveMap: null, emissiveIntensity: 0 })); sg.material.roughness = .8; sg.material.emissiveMap = sg.material.map; sg.material.emissiveIntensity = .28; sg.position.set(0, UP - .4, 1.2); sg.userData.wing = wi; g.add(sg); box(SIDE - .3, .44, .05, M.shelf, 0, UP - .4, 1.15, g);
+    const sg = new T.Mesh(new T.PlaneGeometry(4.1, .448), new T.MeshStandardMaterial({ map: sign(name, list.length), roughness: .35, emissive: '#ffffff', emissiveMap: null, emissiveIntensity: 0 })); sg.material.roughness = .8; sg.material.emissiveMap = sg.material.map; sg.material.emissiveIntensity = .28; sg.position.set(0, UP - .4, 1.2); sg.userData.wing = wi; sg.userData.face = sg.geometry; FX.detail(sg, sg.material.map); g.add(sg); box(SIDE - .3, .44, .05, M.shelf, 0, UP - .4, 1.15, g);
     const rail = new T.Mesh(new T.CylinderGeometry(.03, .03, SIDE - .3, 10), M.brass); rail.rotation.z = Math.PI / 2; rail.position.set(0, UP + .55, 1.1); g.add(rail); bake.push(rail);
     const bal = new T.InstancedMesh(new T.LatheGeometry([[.014, -.42], [.03, -.4], [.014, -.34], [.012, -.1], [.03, 0], [.012, .1], [.014, .34], [.028, .4], [.014, .42]].map(a => new T.Vector2(...a)), 8), M.brass, 25); for (let i = 0; i < 25; i++) { O3.position.set((i / 24 - .5) * (SIDE - .4), UP + .12, 1.1); O3.rotation.set(0, 0, 0); O3.scale.setScalar(1); O3.updateMatrix(); bal.setMatrixAt(i, O3.matrix); } g.add(bal); bake.push(bal);
     g.userData.pile.forEach((L, m) => { const b = new T.Mesh(merge(L), m); b.receiveShadow = true; g.add(b); bake.push(b); }); g.userData.pile = null;
@@ -199,11 +199,11 @@
   function makeBook(nS) {                                         /* 原點在書中心，正面朝 +Z，書背朝 -X */
     const g = new T.Group(), inn = new T.Group(), hinge = new T.Group(), cM = new T.MeshPhysicalMaterial({ normalMap: fine, normalScale: new T.Vector2(.3, .3), roughness: .5, clearcoat: .35, clearcoatRoughness: .3, emissive: '#ffffff', emissiveIntensity: .16 }), eM = new T.MeshPhysicalMaterial({ normalMap: fine, normalScale: new T.Vector2(.6, .6), roughness: .62, clearcoat: .15 }), add = (geo, m, x, y, z, p) => { const o = new T.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; o.receiveShadow = true; p.add(o); return o; }; g.add(inn); inn.position.x = -BW / 2;
     add(new T.BoxGeometry(BW + .02, BH + .04, .02), eM, BW / 2 + .01, 0, -BD / 2 - .01, inn); const sp = add(new T.CylinderGeometry(BD / 2 + .02, BD / 2 + .02, BH + .04, 18, 1, true, Math.PI, Math.PI), eM.clone(), .004, 0, 0, inn); sp.material.side = T.DoubleSide; sp.scale.x = .75;
-    add(new T.BoxGeometry(BW - .035, BH - .03, BD - .006), [edgeM, edgeM, edgeM, edgeM, pageM, edgeM], BW / 2 - .012, 0, 0, inn); hinge.position.set(0, 0, BD / 2 + .01); inn.add(hinge); add(new T.BoxGeometry(BW + .02, BH + .04, .02), [eM, eM, eM, eM, cM, new T.MeshStandardMaterial({ color: '#d8c79d', roughness: 1 })], BW / 2 + .01, 0, 0, hinge); const left = add(new T.BoxGeometry(BW - .035, BH - .03, .05), [edgeM, edgeM, edgeM, edgeM, edgeM, pageM], BW / 2 - .012, 0, -.036, hinge); left.visible = false;
+    add(new T.BoxGeometry(BW - .035, BH - .03, BD - .006), [edgeM, edgeM, edgeM, edgeM, pageM, edgeM], BW / 2 - .012, 0, 0, inn); hinge.position.set(0, 0, BD / 2 + .01); inn.add(hinge); const fm = add(new T.BoxGeometry(BW + .02, BH + .04, .02), [eM, eM, eM, eM, cM, new T.MeshStandardMaterial({ color: '#d8c79d', roughness: 1 })], BW / 2 + .01, 0, 0, hinge); fm.userData.face = new T.PlaneGeometry(BW + .02, BH + .04); fm.userData.faceZ = .0105; const dt_ = FX.detail(fm, null); const left = add(new T.BoxGeometry(BW - .035, BH - .03, .05), [edgeM, edgeM, edgeM, edgeM, edgeM, pageM], BW / 2 - .012, 0, -.036, hinge); left.visible = false;
     const sheets = []; for (let i = 0; i < nS; i++) { const q = new T.PlaneGeometry(1, BH - .035, 12, 1), s = new T.Mesh(q, pageM); s.raycast = () => { }; s.castShadow = true; s.frustumCulled = false; s.position.set(0, 0, BD / 2 - i * .0018); inn.add(s); sheets.push({ m: s, th: 0, v: 0 }); }
     const bend = (s, th, b) => { const P = s.m.geometry.attributes.position, N = s.m.geometry.attributes.normal; let x = 0, z = 0; const d = (BW - .05) / 12; for (let j = 0; j <= 12; j++) { const u = j / 12, a = th + b * (u * u - .12); for (let r = 0; r < 2; r++) { const k = r * 13 + j; P.setX(k, x); P.setZ(k, z); N.setXYZ(k, -Math.sin(a), 0, Math.cos(a)); } x += Math.cos(a) * d; z += Math.sin(a) * d; } P.needsUpdate = N.needsUpdate = true; };
     const step = (s, want, dt, k, c) => { const n = Math.max(1, Math.ceil(dt / .012)), h = dt / n; for (let i = 0; i < n; i++) { s.v += ((want - s.th) * k - s.v * c) * h; s.th += s.v * h; } };
-    const u = { cM, eM, g, sheets, k: 0, glow: 0, set(p) { if (this.p === p) return; if (cM.map) cM.map.dispose(); cM.map = cM.emissiveMap = coverTex(p); cM.needsUpdate = true; eM.color.set(look(p)[0]); sp.material.color.set(look(p)[0]); this.p = p; },
+    const u = { cM, eM, g, sheets, k: 0, glow: 0, set(p) { if (this.p === p) return; if (cM.map) cM.map.dispose(); cM.map = cM.emissiveMap = dt_.value = coverTex(p); cM.needsUpdate = true; eM.color.set(look(p)[0]); sp.material.color.set(look(p)[0]); this.p = p; },
       open(k, dt) { this.k = k; hinge.rotation.y = -k * 3.02; inn.position.x = -BW / 2 * (1 - k); inn.rotation.y = 0; left.visible = k > .97; sheets.forEach((s, i) => { s.m.visible = k > .02; const d = clamp((k * 1.55 - .12 - i * .05) * 1.25, 0, 1), w = d * d * (3 - 2 * d) * (3.06 - i * .012); if (dt) step(s, w, dt, 260, 21); else { s.th = w; s.v = 0; } s.th = clamp(s.th, 0, 3.12); bend(s, s.th, clamp(-s.v * .16, -1.5, 1.5) - Math.sin(s.th) * .25); }); },
       flap(f, vf, dt) { hinge.rotation.y = -(Math.PI - 2 * f); inn.rotation.y = -f; inn.position.x = 0; left.visible = false; sheets.forEach((s, i) => { s.m.visible = true; const q = (i + 1) / (nS + 1), w = q * (Math.PI - 2 * f); step(s, w, dt, 420, 16); bend(s, s.th, clamp(-s.v * .1 + (q < .5 ? -vf : vf) * .05, -1.3, 1.3)); }); } };
     g.visible = false; g.userData = u; scene.add(g); u.open(0); return g;
@@ -249,7 +249,7 @@
     S.go = { k: 0, ms: RM() ? 1 : PK.clamp(500 + dist * 170 + Math.abs(dy) * 180, 500, 1900), f(k) { const e = k * k * (3 - 2 * k), b = Math.sin(e * Math.PI) * side; S.x = s.x + (x - s.x) * e + nx * b; S.z = s.z + (z - s.z) * e + nz * b; if (yaw != null) { S.yaw = s.yaw + dy * e; S.pitch = s.pitch + ((pitch || 0) - s.pitch) * e; } }, then };
   }
   let here = -1;
-  function toWing(i, b) { const w = wings[i], d = innerWidth < innerHeight ? 3.15 : 4.05, r = A - d, off = b ? clamp((b.pos.x - w.g.position.x) * Math.cos(w.th) + (b.pos.z - w.g.position.z) * Math.sin(w.th), -1.9, 1.9) : 0; here = i; marks(); go(Math.sin(w.th) * r + Math.cos(w.th) * off, -Math.cos(w.th) * r + Math.sin(w.th) * off, -w.th, b ? Math.atan2(b.pos.y - EYE, d) * .7 : .1); }
+  function toWing(i, b) { S.zt = 1; const w = wings[i], d = innerWidth < innerHeight ? 3.15 : 4.05, r = A - d, off = b ? clamp((b.pos.x - w.g.position.x) * Math.cos(w.th) + (b.pos.z - w.g.position.z) * Math.sin(w.th), -1.9, 1.9) : 0; here = i; marks(); go(Math.sin(w.th) * r + Math.cos(w.th) * off, -Math.cos(w.th) * r + Math.sin(w.th) * off, -w.th, b ? Math.atan2(b.pos.y - EYE, d) * .7 : .1); }
 
   /* ── 燈與提示 ── */
   const lit = i => wings[i].list.some(p => read.has(p.dir)), count = () => wings.filter((_, i) => lit(i)).length;
@@ -339,7 +339,7 @@
   view.addEventListener('pointermove', e => {
     if (!down) { if (e.pointerType === 'mouse') point = e; return; } if (e.pointerId !== down.id) return; const dx = e.clientX - down.x, dy = e.clientY - down.y; down.far = Math.max(down.far, Math.hypot(dx, dy)); down.t.push([e.timeStamp, e.clientX, e.clientY]); if (down.t.length > 12) down.t.shift(); if (down.far < 7) return; tip.classList.remove('on'); hover(null); view.classList.add('is-look');
     if (down.held) { grab.on = true; grab.x = e.clientX; grab.y = e.clientY; return; }
-    S.go = null; const k = e.pointerType === 'mouse' ? .0036 : .0052;
+    S.go = null; const k = (e.pointerType === 'mouse' ? .0036 : .0052) / (S.zoom || 1);
     if (here >= 0 && cam.aspect < .9) { const w = wings[here], c = Math.cos(w.th), n = Math.sin(w.th), at = (down.x0 - w.g.position.x) * c + (down.z0 - w.g.position.z) * n, to = clamp(at - dx * .0072, -2.25, 2.25); S.x = down.x0 + (to - at) * c; S.z = down.z0 + (to - at) * n; }   /* 直式螢幕站在書牆前：左右滑是沿著牆平移 */
     else S.yaw = down.yaw + dx * k; S.pitch = clamp(down.pitch + dy * k, -1.1, 1.35);
   });
@@ -350,6 +350,10 @@
     if (h.feat) return pick(bookOf.get(ALL[0].dir), feature); if (h.b) return pick(h.b); if (cur) return putBack(); if (h.gift) { const o = h.gift.o, p = h.gift.at, b = byDir.get(o.dir); FX.emit(30, { x: p.x, y: p.y, z: p.z, spread: .15, speed: .5, life: 1.1, size: .03, color: [.55, .85, 1.5] }); return hint(`${o.name}${o.say ? '：' + o.say : ''}${b ? `（來自〈${b.title}〉）` : ''}`, 9000); } if (h.lamp) { h.lamp.vz += 1.5 * (Math.random() < .5 ? -1 : 1); h.lamp.vx += .8; return; } if (h.obj) return lift(h.obj); if (h.wing != null) return toWing(h.wing);
     if (h.floor) { here = -1; marks(); const s = { x: S.x, z: S.z }; S.x = h.floor.x; S.z = h.floor.z; keep(); const x = S.x, z = S.z; S.x = s.x; S.z = s.z; go(x, z); $('hint').style.opacity = 0; FX.emit(18, { x: h.floor.x, y: .06, z: h.floor.z, spread: .5, sy: .05, speed: .3, vy: .5, life: .9, size: .035 }); }
   }
+  /* 滾輪或兩指拉近：往游標的方向湊過去看 */
+  const zoomTo = (z, x, y) => { const a = S.zt || 1; S.zt = clamp(z, 1, 3.2); if (S.zt > a && x != null) { const t = Math.tan(S.fov * Math.PI / 360), k = (1 / a - 1 / S.zt) * .9; S.yaw -= Math.atan((x / innerWidth * 2 - 1) * t * cam.aspect * k); S.pitch = clamp(S.pitch + Math.atan((1 - y / innerHeight * 2) * t * k), -1.1, 1.35); } };
+  view.addEventListener('wheel', e => { e.preventDefault(); if (!cur && !reading) { S.go = null; zoomTo((S.zt || 1) * Math.exp(-e.deltaY * (e.deltaMode ? .04 : .0014)), e.clientX, e.clientY); } }, { passive: false });
+  const fing = new Map(); let pinch = 0; view.addEventListener('pointerdown', e => { if (e.pointerType === 'touch') { fing.set(e.pointerId, e); if (fing.size === 2) { const [a, b] = [...fing.values()]; pinch = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / (S.zt || 1); down = null; } } }); view.addEventListener('pointermove', e => { if (!fing.has(e.pointerId)) return; fing.set(e.pointerId, e); if (fing.size === 2 && !cur) { const [a, b] = [...fing.values()]; zoomTo(Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / pinch); } });['pointerup', 'pointercancel'].forEach(n => view.addEventListener(n, e => fing.delete(e.pointerId)));
   const MOVE = { ArrowUp: 'f', w: 'f', W: 'f', ArrowDown: 'b', s: 'b', S: 'b', a: 'l', A: 'l', d: 'r', D: 'r', ArrowLeft: 'L', ArrowRight: 'R' };
   view.addEventListener('keydown', e => { if (MOVE[e.key] && !e.ctrlKey && !e.metaKey) { keys.add(MOVE[e.key]); S.go = null; here = -1; $('hint').style.opacity = 0; e.preventDefault(); } }); addEventListener('keyup', e => keys.delete(MOVE[e.key])); view.addEventListener('blur', () => keys.clear());
   addEventListener('keydown', e => { if (e.key === 'Escape') { if (!panel.hidden) $('sX').click(); else if (frame) shut(); else if (cur && !reading) putBack(); else { $('hits').replaceChildren(); $('q').value = ''; } } if (e.key === '/' && document.activeElement !== $('q') && !reading) { e.preventDefault(); $('q').focus(); } });
@@ -364,14 +368,15 @@
   function bakeEnv() { const hide = [held, runaway, FX.parts, FX.glyphs, shaft, cP, cF, cH, cS, cD, feature]; const vis = hide.map(o => o.visible); hide.forEach(o => { o.visible = false; }); scene.position.y = -2.5; scene.updateMatrixWorld(true); const e = pm.fromScene(scene, .02, .1, 100); scene.position.y = 0; scene.updateMatrixWorld(true); hide.forEach((o, i) => { o.visible = vis[i]; }); if (envRT) envRT.dispose(); envRT = e; scene.environment = e.texture; }
 
   /* ── 設定：畫質、清晰度、格數上限、個別特效。自動時會照這台電腦的狀況升降；解析度用總像素封頂 ── */
-  const TIER = { 3: 2.4e6, 2: 1.35e6, 1: .85e6, 0: .7e6 }, NAMES = { auto: '自動', high: '高', mid: '中', low: '低' }, LV = { high: 3, mid: 2, low: 1 }, gl = R.getContext(), tq = gl.getExtension('EXT_disjoint_timer_query_webgl2'), info = gl.getExtension('WEBGL_debug_renderer_info');
+  const TIER = { 3: 2.4e6, 2: 1.05e6, 1: .6e6, 0: .5e6 }, NAMES = { auto: '自動', high: '高', mid: '中', low: '低' }, LV = { high: 3, mid: 2, low: 1 }, gl = R.getContext(), tq = gl.getExtension('EXT_disjoint_timer_query_webgl2'), info = gl.getExtension('WEBGL_debug_renderer_info');
   const card = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : '', soft = !TEST && /swiftshader|llvmpipe|basic render|software/i.test(card);
   const set = Object.assign({ quality: 'auto', sharp: 100, fps: 0, off: {} }, store.get('settings', {})), memo = store.get('auto', null); let q = 2, scale = 1;
   if (LV[set.quality]) q = LV[set.quality]; else if (memo) [q, scale] = memo; else if (soft) { q = 0; scale = .8; } else if (phone) scale = .85; if (/#test(\d)/.test(location.hash)) { q = +RegExp.$1; scale = 1; }
   const has = { shadow: () => q > 1, dof: () => q > 0, glow: () => q > 0, sparks: () => true }, on = k => has[k]() && !set.off[k];
-  let rebake = false;
+  let rebake = false, drawn = [1, 1];
   function size() {
-    const w = innerWidth, h = innerHeight, z = scale * set.sharp / 100, dpr = clamp(Math.sqrt(TIER[q] * z * z / (w * h)), .35, Math.min(devicePixelRatio || 1, 2)); R.setPixelRatio(dpr); R.setSize(w, h, false); FX.resize(Math.round(w * dpr), Math.round(h * dpr), { post: q > 0 && (on('glow') || on('dof')), aa: q > 2 ? 4 : q > 1 ? 2 : 0, ao: q > 2, wide: q > 1 }); FX.setH(h * dpr); cam.aspect = w / h; cam.fov = cam.aspect < .8 ? 74 : cam.aspect < 1.2 ? 66 : 58; cam.updateProjectionMatrix();
+    const w = innerWidth, h = innerHeight, z = scale * set.sharp / 100, out = Math.min(devicePixelRatio || 1, 2, Math.sqrt((q > 1 ? 4.6e6 : 2.8e6) / (w * h))), dpr = clamp(Math.sqrt(TIER[q] * z * z / (w * h)), .3, out); R.setPixelRatio(out); R.setSize(w, h, false); drawn = [Math.round(w * dpr), Math.round(h * dpr)];   /* 畫布永遠是螢幕解析度，降的只有場景 */
+    FX.resize(...drawn, R.domElement.width, R.domElement.height, { glow: q > 0 && (on('glow') || on('dof')), ao: q > 2, wide: q > 1, taa: q > 0, lite: q < 2 }); FX.setH(h * dpr); cam.aspect = w / h; S.fov = cam.aspect < .8 ? 74 : cam.aspect < 1.2 ? 66 : 58; S.f0 = 0;
     const candle = q > 2 && !phone && on('shadow'); if (heart.castShadow !== candle) { heart.castShadow = candle; if (candle) heart.shadow.needsUpdate = rebake = true; } FX.shelfDark.value = candle ? 0 : .42; moon.castShadow = on('shadow'); moon.shadow.autoUpdate = q > 2; pool[2].l.visible = q > 1; FX.post.bloom = on('glow') ? .15 : 0; FX.post.parts = on('sparks') ? (q > 1 ? 1 : .6) : .18;
   }
   addEventListener('resize', size); document.addEventListener('visibilitychange', () => { last = 0; skip = Math.max(skip, 20); sum = cnt = 0; });
@@ -393,7 +398,7 @@
   /* 面板 */
   const panel = $('setting'), P = { q: PK.seg('sQ', v => { set.quality = v; set.off = {}; if (v === 'auto') { q = 2; Object.keys(failed).forEach(k => delete failed[k]); } else q = LV[v]; scale = 1; skip = 30; sum = cnt = 0; size(); save(); paint(); }), f: PK.seg('sF', v => { set.fps = +v; skip = 20; sum = cnt = 0; save(); }), s: PK.range('sS', v => { set.sharp = v; clearTimeout(P.t); P.t = setTimeout(() => { size(); save(); skip = 20; tell(); }, 120); }, { fmt: v => v + '%' }) };
   PK.$$('#setting [data-fx]').forEach(b => { b.onchange = () => { if (b.checked) delete set.off[b.dataset.fx]; else set.off[b.dataset.fx] = 1; size(); save(); skip = 20; }; });
-  function tell() { if (panel.hidden) return; const c = R.domElement, g = card.replace(/^ANGLE \((?:[^,]+, )?/, '').replace(/ (Direct3D|OpenGL|\(0x).*$/i, '').replace(/\)$/, ''); $('sNow').textContent = `現在每秒 ${fpsNow ? Math.round(fpsNow) : '—'} 格，${['最低', '低', '中', '高'][q]}畫質，${c.width}×${c.height}` + (g ? `。顯示卡：${g}` : ''); $('sSoft').hidden = !soft; }
+  function tell() { if (panel.hidden) return; const c = R.domElement, g = card.replace(/^ANGLE \((?:[^,]+, )?/, '').replace(/ (Direct3D|OpenGL|\(0x).*$/i, '').replace(/\)$/, ''); $('sNow').textContent = `現在每秒 ${fpsNow ? Math.round(fpsNow) : '—'} 格，${['最低', '低', '中', '高'][q]}畫質，場景 ${drawn[0]}×${drawn[1]}，文字 ${c.width}×${c.height}` + (g ? `。顯示卡：${g}` : ''); $('sSoft').hidden = !soft; }
   function paint() { P.q.set(set.quality, true); P.f.set(String(set.fps), true); P.s.set(set.sharp, true); PK.$$('#setting [data-fx]').forEach(b => { b.checked = on(b.dataset.fx); b.disabled = !has[b.dataset.fx](); }); tell(); }
   $('qual').onclick = () => { panel.hidden = !panel.hidden; $('qual').setAttribute('aria-expanded', String(!panel.hidden)); if (!panel.hidden) { paint(); panel.querySelector('button').focus({ preventScroll: true }); } }; $('sX').onclick = () => { panel.hidden = true; $('qual').setAttribute('aria-expanded', 'false'); $('qual').focus(); }; $('sTest').onclick = test;
 
@@ -414,10 +419,11 @@
     cH.userData.k.value = damp(cH.userData.k.value, cHto && ds && !grab.on ? 1 : 0, cHto ? 1.9 : 7, dt); cH.visible = cH.userData.k.value > .01; if (cH.visible) { cH.position.set(0, 0, -.34).applyQuaternion(cam.quaternion).add(held.position); cH.quaternion.copy(cam.quaternion); cH.scale.setScalar(wide() ? .86 : .66); }
   }
   function step(dt) {
+    if (keys.size) S.zt = 1;
     time += dt; const t = time, still = RM() ? 0 : t; FX.clock.value = still; winds.length = 0; for (let i = later.length - 1; i >= 0; i--) if ((later[i].s -= dt) <= 0) { const f = later[i].f; later.splice(i, 1); f(); }
     const ox = S.x, oz = S.z; if (S.go) { const g = S.go; g.k = Math.min(1, g.k + dt * 1000 / g.ms); g.f(g.k); if (g.k >= 1 && S.go === g) { S.go = null; g.then && g.then(); } }
     const turn = (keys.has('L') ? 1 : 0) - (keys.has('R') ? 1 : 0), mf = (keys.has('f') ? 1 : 0) - (keys.has('b') ? 1 : 0), mr = (keys.has('r') ? 1 : 0) - (keys.has('l') ? 1 : 0); S.yaw += turn * dt * 1.7; const sn = Math.sin(S.yaw), cn = Math.cos(S.yaw), e = 1 - Math.exp(-dt * 7); S.vx += ((-sn * mf + cn * mr) * 3.1 - S.vx) * e; S.vz += ((-cn * mf - sn * mr) * 3.1 - S.vz) * e; if (!S.go) { S.x += S.vx * dt; S.z += S.vz * dt; keep(); }
-    cv.set((S.x - ox) / dt, 0, (S.z - oz) / dt); const sp = Math.min(3, cv.length()); S.bob = (S.bob || 0) + dt * sp * 2.6; cam.position.set(S.x, EYE + (RM() ? 0 : Math.abs(Math.sin(S.bob)) * .022 * Math.min(1, sp) + Math.sin(t * .8) * .004), S.z); cam.rotation.set(S.pitch, S.yaw, RM() ? 0 : Math.sin(S.bob) * .0022 * sp); cam.updateMatrixWorld(); if (sp > .3) gust(cam.position, cv, 2.6);
+    cv.set((S.x - ox) / dt, 0, (S.z - oz) / dt); const sp = Math.min(3, cv.length()); S.bob = (S.bob || 0) + dt * sp * 2.6; cam.position.set(S.x, EYE + (RM() ? 0 : Math.abs(Math.sin(S.bob)) * .022 * Math.min(1, sp) + Math.sin(t * .8) * .004), S.z); S.zoom = damp(S.zoom || 1, cur || S.go ? 1 : S.zt || 1, 9, dt); { const f = Math.atan(Math.tan(S.fov * Math.PI / 360) / S.zoom) * 360 / Math.PI; if (Math.abs(f - (S.f0 || 0)) > .003) { S.f0 = cam.fov = f; cam.updateProjectionMatrix(); } } cam.rotation.set(S.pitch, S.yaw, RM() ? 0 : Math.sin(S.bob) * .0022 * sp); cam.updateMatrixWorld(); if (sp > .3) gust(cam.position, cv, 2.6);
     if (!reading || mode === 'open') { heldStep(dt); fly(dt); }
     if (world) { bodies.forEach(o => { if (o.up > 0) { o.up -= dt; const p = o.b.position, v = o.b.velocity; o.b.wakeUp(); const m = o.b.mass; if (o.up > 0) o.b.applyForce(new C.Vec3(-v.x * 2 * m, m * (9.82 + (o.y0 + Math.sin(t * 2 + (o.i || 0)) * .08 - p.y) * 14 - v.y * 5), -v.z * 2 * m), p); if (Math.random() < dt * 20) FX.emit(1, { x: p.x, y: p.y - .1, z: p.z, spread: .3, speed: .1, life: .9, size: .04, color: [.45, .75, 1.3] }); } }); world.step(1 / 60, dt, 3); bodies.forEach(o => { if (o.b.sleepState !== 2) sync(o); }); }
     if (storm > 0) { storm -= dt; const a = t * 2.2; for (let i = 0; i < 3; i++) { const q = a + i * 2.1; gust(new V3(Math.cos(q) * 3.6, 4.6, Math.sin(q) * 3.6), new V3(-Math.sin(q) * 3.4, .4, Math.cos(q) * 3.4), 4.2); } if (!RM() && Math.random() < dt * 60) { const q = Math.random() * TAU; FX.emit(1, { x: Math.cos(q) * 4, y: 1 + Math.random() * 5, z: Math.sin(q) * 4, vx: -Math.sin(q) * 4, vz: Math.cos(q) * 4, life: 1.2, size: .03, color: [.6, .75, 1.1] }); } }
@@ -448,7 +454,7 @@
   }
   size(); lamps(true); step(.016); bake.forEach(m => { m.castShadow = true; }); heart.shadow.needsUpdate = heart.castShadow; bakeEnv(); bakeEnv(); bake.forEach(m => { m.castShadow = false; }); heart.shadow.needsUpdate = false; warm(); requestAnimationFrame(tick);
   if (soft) setTimeout(() => hint('瀏覽器沒有開硬體加速，3D 會很慢。按右上角「設定」看怎麼打開。', 12000), 1500);
-  hint(read.size ? `歡迎回來。你讀過 ${read.size} 本，點亮了 ${count()} 盞燈。` : '點書拿下來，點地板走過去，拖曳看四周。每面牆讀一本，就點亮一盞燈。', 11000);
+  hint(read.size ? `歡迎回來。你讀過 ${read.size} 本，點亮了 ${count()} 盞燈。` : `${phone ? '兩指' : '滾輪'}可以拉近看書名。點書拿下來，點地板走過去。每面牆讀一本，就點亮一盞燈。`, 11000);
   if (TEST) window.LIB = { SPELL, gifts, gProp, odd, S, V, held, books, wings, bodies, toWing, pick, openBook, shut, putBack, toss, tapAt, aim, escape, lift, markRead, lamps, openDome, later, runaway, bookOf, R, cam, FX, scene, run(s, d) { for (let i = 0, n = Math.round(s / (d || 1 / 60)); i < n; i++) step(d || 1 / 60); }, draw() { FX.render(scene, cam, time); }, down1, gl, setQ(a, b) { q = a; scale = b || 1; size(); }, get q() { return [q, scale, R.getPixelRatio(), gms]; }, set_: set, judge, get cur() { return cur; }, get mode() { return mode; }, get esc() { return esc; }, set esc(v) { esc = v; }, get dome() { return dome; }, get frame() { return frame; }, get reading() { return reading; } };
   }
 })();

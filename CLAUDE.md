@@ -93,7 +93,7 @@ node tools/check.js        # 交付門檻：全過才算完成（pre-commit 也�
 | `assets/data.js` | ★ 作品清單（PROJECTS 陣列，新→舊），用 add.js 掛上 |
 | `assets/kit/` | ★ 元件庫：`kit.js`＋`kit.css` 是核心，其餘一個元件一個檔 |
 | `index.html`、`assets/app.js`、`assets/style.css` | 首頁（封面書牆）；平常不動 |
-| `library.html`、`assets/library.js` | 魔法書庫：首頁的 3D 版（three.js 0.160，cdnjs）。書目與封面讀 data.js／covers.js，新作自動上架；平常不動。書是用 iframe 打開的，`kit.js` 的 `home()` 會認 `window.name === 'library'` |
+| `library.html`、`assets/library.js`、`assets/library-fx.js` | 魔法書庫：首頁的 3D 版（three.js 0.160＋cannon.js 0.6.2，都走 cdnjs）。`library-fx.js` 是渲染層（程序材質、HDR 泛光／環境遮蔽／景深、粒子、法陣等著色器），`library.js` 是遊戲（物理、拿書、點燈）。網址加 `#test` 會露出 `window.LIB`，可以用 `LIB.run(秒)`、`LIB.draw()` 逐格測。書目與封面讀 data.js／covers.js，新作自動上架；平常不動。書是用 iframe 打開的，`kit.js` 的 `home()` 會認 `window.name === 'library'` |
 | `kit.html` | 元件館：示範、用量、用在哪 |
 | `assets/covers.js`、`assets/kit/registry.js` | 由 `tools/kit.js` 產生 |
 | `404.html` | 截斷網址回首頁；下架的舊頁自動轉到留下來的那一頁（清單在 `tools/下架.json`） |

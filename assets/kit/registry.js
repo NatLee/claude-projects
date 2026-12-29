@@ -525,7 +525,7 @@ const KIT = [
   "bytes": 1293
  }
 ];
-const KIT_BYTES = 126131;
+const KIT_BYTES = 126429;
 const KIT_USE = {
 "projects/2026-12/2026-12-27-哪顆輪子裂了":{"audio":1,"burst":1,"choice":2,"hero":1,"btn":8,"chapter":7,"band":1,"duo":1,"facts":2,"legend":2,"gate":6,"seq":1,"tween":4,"once":1,"roll":1,"dash":1,"store":1,"announce":1,"more":1,"paper":3,"plot":1,"seg":1,"stamp":3},
 "projects/2026-12/2026-12-26-十二月沒有搖勻":{"drag":1,"field":2,"hero":1,"btn":2,"chapter":5,"duo":1,"mega":2,"legend":2,"color":7,"reveal":3,"gate":2,"tween":1,"store":1,"more":1,"paper":2,"plot":2,"range":2,"stage":1},

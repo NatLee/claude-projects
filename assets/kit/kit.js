@@ -355,6 +355,11 @@
   /* 左上角的回首頁：往下捲收起來，往上捲或回到頂端就出現 */
   function home() {
     var a = doc.querySelector('.pk-home'), y0 = win.scrollY, t = 0;
+    if (win.name === 'library' && win.parent !== win) {      /* 在魔法書庫裡被翻開：回首頁由書庫的「合上書」負責 */
+      if (a) a.style.display = 'none';
+      win.parent.postMessage({ library: 'page', href: win.location.href, title: doc.title }, '*');
+      return;
+    }
     if (!a) return;
     win.addEventListener('scroll', function () {
       if (t) return;

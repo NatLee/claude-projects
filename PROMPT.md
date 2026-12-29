@@ -11,6 +11,7 @@
 
 ```
 index.html          首頁：封面書牆（平常不要動）
+library.html        魔法書庫：首頁的 3D 版，新作自動上架（平常不要動）
 kit.html            元件館：每個共用元件的示範、用了幾次、用在哪
 404.html / .nojekyll 部署硬化：截斷網址回首頁、下架的舊頁自動轉址，不要動
 assets/
@@ -41,7 +42,7 @@ projects/YYYY-MM/YYYY-MM-DD-專案名/{index.html, 說明.md}
 - **要看近期做過什麼、今天要避開什麼，跑 `node tools/brief.js`**，不要整檔讀 data.js 浪費脈絡。
 - **不要用 ES module 或 `fetch()` 載入本機檔案**：全站必須維持雙擊 `file://` 就能開啟，那兩者會被 CORS 擋掉。元件庫是一般的 `<script src>`，會自己把點名的元件同步載進來。
 - 每個子頁面一個資料夾，**依月份分組**：`projects/YYYY-MM/YYYY-MM-DD-簡短專案名/`，入口一律是該資料夾內的 `index.html`，並附一份 `說明.md`。資料夾名**不得以 `_` 或 `.` 開頭**（GitHub Pages 的 Jekyll 會靜默略過這種路徑）。
-- 根目錄只保留 `index.html`、`kit.html`、`404.html`、`README.md`、`PROMPT.md`、`CLAUDE.md`、`assets/`、`tools/` 與 `projects/`，不要在根目錄直接建立專案資料夾。
+- 根目錄只保留 `index.html`、`library.html`、`kit.html`、`404.html`、`README.md`、`PROMPT.md`、`CLAUDE.md`、`assets/`、`tools/` 與 `projects/`，不要在根目錄直接建立專案資料夾。
 - 全站禁止任何後端與資料庫：需要儲存資料時一律使用 localStorage。
 
 【主題類別】每天從以下六大類「隨機」挑選一類（盡量輪流、避免連續重複；參考 README 目錄近期紀錄）：

@@ -60,23 +60,25 @@ window.LibraryFX = function (T, R, opt) {
   }
 
   /* ══ 架上的書：圓背、硬殼、內縮的書頁（單位方塊，書背朝 +Z） ══ part：0 書殼、1 書背、2 書頁 */
-  function shelfBook() {
+  function shelfBook(far) {                                       /* far：只有書背和兩側，給遠處的書牆 */
     const P = [], N = [], U = [], K = [], I = []; const quad = (a, b, c, d, n, part, uv) => { const o = P.length / 3; [a, b, c, d].forEach((v, i) => { P.push(...v); N.push(...n); U.push(...(uv || [[0, 0], [1, 0], [1, 1], [0, 1]])[i]); K.push(part); }); I.push(o, o + 1, o + 2, o, o + 2, o + 3); };
     const cube = (x0, x1, y0, y1, z0, z1, p) => { quad([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [1, 0, 0], p); quad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], [-1, 0, 0], p); quad([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], [0, 1, 0], p); quad([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], [0, -1, 0], p); quad([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], [0, 0, 1], p); };
-    const t = .07, S = phone ? 5 : 9, arc = i => { const k = i / S, a = (k - .5) * 2.1; return [Math.sin(a) / Math.sin(1.05) * .5, .5 - .13 * (1 - (Math.cos(a) - Math.cos(1.05)) / (1 - Math.cos(1.05))), Math.sin(a) * .9, Math.cos(a)]; };
-    cube(-.5, -.5 + t, -.5, .5, -.5, .37, 0); cube(.5 - t, .5, -.5, .5, -.5, .37, 0); cube(-.5 + t, .5 - t, -.475, .475, -.47, .36, 2);
-    for (let i = 0; i < S; i++) { const a = arc(i), b = arc(i + 1), o = P.length / 3; [[a, -.5, 0], [b, -.5, 0], [b, .5, 1], [a, .5, 1]].forEach(([q, y, v], j) => { P.push(q[0], y, q[1]); const l = Math.hypot(q[2], q[3]); N.push(q[2] / l, 0, q[3] / l); U.push(((j === 0 || j === 3) ? i : i + 1) / S, v); K.push(1); }); I.push(o, o + 1, o + 2, o, o + 2, o + 3); quad([a[0], .5, a[1]], [b[0], .5, b[1]], [b[0], .5, .34], [a[0], .5, .34], [0, 1, 0], 0); }
+    const t = .07, S = far ? 4 : phone ? 5 : 8, arc = i => { const k = i / S, a = (k - .5) * 2.1; return [Math.sin(a) / Math.sin(1.05) * .5, .5 - .13 * (1 - (Math.cos(a) - Math.cos(1.05)) / (1 - Math.cos(1.05))), Math.sin(a) * .9, Math.cos(a)]; };
+    if (far) { quad([.5, -.5, .37], [.5, -.5, -.5], [.5, .5, -.5], [.5, .5, .37], [1, 0, 0], 0); quad([-.5, -.5, -.5], [-.5, -.5, .37], [-.5, .5, .37], [-.5, .5, -.5], [-1, 0, 0], 0); quad([-.5, .5, .37], [.5, .5, .37], [.5, .5, -.5], [-.5, .5, -.5], [0, 1, 0], 0); }
+    else { cube(-.5, -.5 + t, -.5, .5, -.5, .37, 0); cube(.5 - t, .5, -.5, .5, -.5, .37, 0); cube(-.5 + t, .5 - t, -.475, .475, -.47, .36, 2); }
+    for (let i = 0; i < S; i++) { const a = arc(i), b = arc(i + 1), o = P.length / 3; [[a, -.5, 0], [b, -.5, 0], [b, .5, 1], [a, .5, 1]].forEach(([q, y, v], j) => { P.push(q[0], y, q[1]); const l = Math.hypot(q[2], q[3]); N.push(q[2] / l, 0, q[3] / l); U.push(((j === 0 || j === 3) ? i : i + 1) / S, v); K.push(1); }); I.push(o, o + 1, o + 2, o, o + 2, o + 3); if (!far) quad([a[0], .5, a[1]], [b[0], .5, b[1]], [b[0], .5, .34], [a[0], .5, .34], [0, 1, 0], 0); }
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(U, 2)); g.setAttribute('aPart', new T.Float32BufferAttribute(K, 1)); g.setIndex(I); return g;
   }
+  const shelfDark = { value: 0 };                                 /* 沒有即時燭影時，用這個把層板下緣壓暗 */
   /* 書的材質：書背取大圖的一格；燙金的地方變成金屬 */
   function bookMat(o) {
-    const m = std({ normalMap: o.normal, normalScale: new T.Vector2(o.bump || 1, o.bump || 1) }, { roughness: .62, envMapIntensity: .9 }), U = { uA: { value: o.tex }, uHot: { value: -1 }, uT: { value: 0 } }; m.userData = U; m.customProgramCacheKey = () => (o.foil ? 'foil' : 'cloth');
+    const m = std({ normalMap: o.normal, normalScale: new T.Vector2(o.bump || 1, o.bump || 1) }, { roughness: .62, envMapIntensity: .9 }), U = { uA: { value: o.tex }, uHot: { value: -1 }, uT: { value: 0 }, uOc: shelfDark }; m.userData = U; m.customProgramCacheKey = () => (o.foil ? 'foil' : 'cloth');
     m.onBeforeCompile = s => {
       Object.assign(s.uniforms, U);
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aPart,aId; attribute vec4 aRect; uniform float uHot; varying vec2 vR,vL; varying float vP,vH; varying vec3 vO;')
         .replace('#include <uv_vertex>', '#include <uv_vertex>\nvR=aRect.xy+uv*aRect.zw; vL=uv; vP=aPart; vO=position; vH=abs(aId-uHot)<.5?1.:0.;\n' + (o.foil ? 'vNormalMapUv=(aPart>.5&&aPart<1.5)?vR:vec2(.97+uv.x*.02,uv.y);' : 'vNormalMapUv=uv*vec2(1.2,3.4)+aId*.37;'));
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uA; uniform float uT; varying vec2 vR,vL; varying float vP,vH; varying vec3 vO; float bFoil=0.,bPage=0.;')
-        .replace('#include <color_fragment>', '#include <color_fragment>\nif(vP>1.5){ float s=fract(sin(floor(vO.x*70.)*91.7)*4375.); diffuseColor.rgb=mix(vec3(.62,.5,.32),vec3(.86,.77,.6),s); bPage=1.; } else if(vP>.5){ vec4 k=texture2D(uA,vR); ' + (o.foil ? 'bFoil=k.r; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.95,.68,.3),bFoil);' : 'diffuseColor.rgb=k.rgb;') + ' }' + (o.foil ? ' diffuseColor.rgb*=1.-.28*smoothstep(.35,.5,abs(vL.y-.5))*(1.-bFoil);' : ''))
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uA; uniform float uT,uOc; varying vec2 vR,vL; varying float vP,vH; varying vec3 vO; float bFoil=0.,bPage=0.;')
+        .replace('#include <color_fragment>', '#include <color_fragment>\nif(vP>1.5){ float s=fract(sin(floor(vO.x*70.)*91.7)*4375.); diffuseColor.rgb=mix(vec3(.62,.5,.32),vec3(.86,.77,.6),s); bPage=1.; } else if(vP>.5){ vec4 k=texture2D(uA,vR); ' + (o.foil ? 'bFoil=k.r; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.95,.68,.3),bFoil);' : 'diffuseColor.rgb=k.rgb;') + ' }' + (o.foil ? ' diffuseColor.rgb*=1.-.28*smoothstep(.35,.5,abs(vL.y-.5))*(1.-bFoil);' : '') + ' if(vP<1.5) diffuseColor.rgb*=1.-uOc*smoothstep(.6,1.,vL.y);')
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.27,bFoil); roughnessFactor=mix(roughnessFactor,1.,bPage);').replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor=bFoil;')
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nif(vH>.5){ float e=smoothstep(.36,.5,abs(vL.x-.5))+smoothstep(.455,.5,abs(vL.y-.5)); totalEmissiveRadiance+=diffuseColor.rgb*.22+vec3(1.,.62,.22)*e*(1.5+.6*sin(uT*5.+vL.y*9.)); }');
     };
@@ -102,12 +104,12 @@ window.LibraryFX = function (T, R, opt) {
   let main = null, aoT = null, D = [], Uu = [], W = 0, H = 0, tier = -1;
   const blit = (m, t) => { quadM.material = m; R.setRenderTarget(t); R.render(quadS, quadC); };
   const rt = (w, h) => new T.WebGLRenderTarget(Math.max(1, w | 0), Math.max(1, h | 0), { type: T.HalfFloatType, depthBuffer: false, minFilter: T.LinearFilter, magFilter: T.LinearFilter });
-  function resize(w, h, q) {
-    if (w === W && h === H && q === tier) return; W = w; H = h; tier = q;[main, aoT, ...D, ...Uu].forEach(x => { if (x) { x.depthTexture && x.depthTexture.dispose(); x.dispose(); } }); D = []; Uu = []; aoT = main = null; if (q < 1) return;
-    main = new T.WebGLRenderTarget(w, h, { type: T.HalfFloatType, samples: q > 1 ? 4 : 0, minFilter: T.LinearFilter, magFilter: T.LinearFilter }); main.depthTexture = new T.DepthTexture(w, h, T.UnsignedIntType); if (q > 2) { aoT = rt(w / 2, h / 2); }
-    let a = w / 2, b = h / 2; for (let i = 0; i < 6 && a > 6 && b > 6; i++) { D.push(rt(a, b)); Uu.push(rt(a, b)); a /= 2; b /= 2; }
+  function resize(w, h, o) {                                      /* o：{post, aa, ao, wide} */
+    const key = JSON.stringify(o); if (w === W && h === H && key === tier) return; W = w; H = h; tier = key;[main, aoT, ...D, ...Uu].forEach(x => { if (x) { x.depthTexture && x.depthTexture.dispose(); x.dispose(); } }); D = []; Uu = []; aoT = main = null; if (!o.post) return;
+    main = new T.WebGLRenderTarget(w, h, { type: T.HalfFloatType, samples: o.aa, minFilter: T.LinearFilter, magFilter: T.LinearFilter }); main.depthTexture = new T.DepthTexture(w, h, T.UnsignedIntType); if (o.ao) { aoT = rt(w / 2, h / 2); }
+    let a = w / 2, b = h / 2; for (let i = 0; i < (o.wide ? 6 : 5) && a > 6 && b > 6; i++) { D.push(rt(a, b)); Uu.push(rt(a, b)); a /= 2; b /= 2; }
   }
-  const post = { exposure: 1.12, bloom: .15, dof: 0, focus: 1.5, pulse: 0 };
+  const post = { exposure: 1.12, bloom: .15, dof: 0, focus: 1.5, pulse: 0, parts: 1 };
   function render(scene, cam, t) {
     if (!main) { R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = post.exposure * 1.1; R.setRenderTarget(null); R.render(scene, cam); return; }
     R.setRenderTarget(main); R.render(scene, cam); const sh = R.shadowMap.enabled; const th = Math.tan(cam.fov * Math.PI / 360), cv = [cam.near, cam.far, th * cam.aspect, th];
@@ -127,14 +129,17 @@ window.LibraryFX = function (T, R, opt) {
   pg.setAttribute('position', new T.BufferAttribute(pp, 3)); pg.setAttribute('color', new T.BufferAttribute(pc, 3)); pg.setAttribute('aS', new T.BufferAttribute(ps, 2)); let ph = 0;
   const parts = new T.Points(pg, add({ uniforms: { uT: clock, uH: { value: 800 } }, vertexShader: 'attribute vec3 color; attribute vec2 aS; uniform float uH,uT; varying vec3 c; varying float a,r; void main(){ c=color; a=aS.y*(.65+.35*sin(uT*14.+position.x*40.+position.y*31.)); r=position.x*9.; vec4 m=modelViewMatrix*vec4(position,1.); gl_Position=projectionMatrix*m; gl_PointSize=a<.004?0.:clamp(aS.x*uH/-m.z,1.5,120.); }', fragmentShader: 'varying vec3 c; varying float a,r; void main(){ vec2 p=gl_PointCoord*2.-1.; float d=length(p),g=exp(-d*d*9.)+.22*exp(-d*3.4)*(1.-smoothstep(.7,1.,d)); float s=exp(-abs(p.x)*22.)*exp(-abs(p.y)*3.2)+exp(-abs(p.y)*22.)*exp(-abs(p.x)*3.2); gl_FragColor=vec4(c*(g*2.6+s*.8*(1.-smoothstep(.6,1.,d)))*a,1.); }' })); parts.frustumCulled = false;
   function emit(n, o) {
+    fresh = true; n *= post.parts; n = Math.floor(n) + (Math.random() < n % 1 ? 1 : 0);
     for (let i = 0; i < n; i++) { const k = ph; ph = (ph + 1) % PN; const j = k * 3, th = Math.random() * TAU, z = Math.random() * 2 - 1, r = Math.sqrt(1 - z * z), s = (o.speed || 0) * (.4 + Math.random() * .8), sp = o.spread || 0; pp[j] = o.x + (Math.random() - .5) * sp * (o.sx || 1); pp[j + 1] = o.y + (Math.random() - .5) * sp * (o.sy || 1); pp[j + 2] = o.z + (Math.random() - .5) * sp; pv[j] = r * Math.cos(th) * s + (o.vx || 0); pv[j + 1] = z * s + (o.vy || 0); pv[j + 2] = r * Math.sin(th) * s + (o.vz || 0); const c = o.color || [1, .62, .22], q = .7 + Math.random() * .6; pc[j] = c[0] * q; pc[j + 1] = c[1] * q; pc[j + 2] = c[2] * q; pl[k] = pm[k] = (o.life || 1.4) * (.6 + Math.random() * .7); pz[k] = (o.size || .05) * (.5 + Math.random()); pa[k] = o.to || null; }
   }
+  let alive = 0, fresh = false;
   function stepParts(dt, t) {
-    for (let k = 0; k < PN; k++) { if (pl[k] <= 0) { if (ps[k * 2 + 1]) ps[k * 2 + 1] = 0; continue; } pl[k] -= dt; const j = k * 3, x = pp[j], y = pp[j + 1], z = pp[j + 2], a = pa[k], life = pl[k] / pm[k];
+    if (!alive && !fresh) return; alive = 0;
+    for (let k = 0; k < PN; k++) { if (pl[k] <= 0) { if (ps[k * 2 + 1]) ps[k * 2 + 1] = 0; continue; } pl[k] -= dt; alive++; const j = k * 3, x = pp[j], y = pp[j + 1], z = pp[j + 2], a = pa[k], life = pl[k] / pm[k];
       if (a) { const u = 1 - life, dx = a.x - x, dy = a.y - y, dz = a.z - z, d = Math.hypot(dx, dy, dz) + .01, f = 3 + u * u * 46; pv[j] += (dx / d * f + dz / d * 5 * (1 - u)) * dt; pv[j + 1] += (dy / d * f + .8) * dt; pv[j + 2] += (dz / d * f - dx / d * 5 * (1 - u)) * dt; if (d < .22) pl[k] = Math.min(pl[k], .05); }
       else pv[j + 1] -= .22 * dt;
       const m = 1.5; pv[j] += (Math.sin(y * 3.1 + t * 1.3) + Math.cos(z * 2.7 - t)) * m * dt * .5; pv[j + 1] += (Math.sin(z * 3.3 + t * 1.1) + Math.cos(x * 2.9 + t)) * m * dt * .4; pv[j + 2] += (Math.sin(x * 3.7 - t * .9) + Math.cos(y * 2.3 + t)) * m * dt * .5; const g = Math.exp(-dt * 1.9); pv[j] *= g; pv[j + 1] *= g; pv[j + 2] *= g; pp[j] = x + pv[j] * dt; pp[j + 1] = Math.max(.02, y + pv[j + 1] * dt); pp[j + 2] = z + pv[j + 2] * dt; ps[k * 2] = pz[k]; ps[k * 2 + 1] = Math.min(1, life * 2.2) * Math.min(1, (1 - life) * 12); }
-    pg.attributes.position.needsUpdate = pg.attributes.aS.needsUpdate = pg.attributes.color.needsUpdate = true;
+    pg.attributes.position.needsUpdate = pg.attributes.aS.needsUpdate = true; if (fresh) pg.attributes.color.needsUpdate = true; fresh = false; parts.visible = alive > 0;
   }
 
   /* 法陣：二十八星宿 */
@@ -175,5 +180,5 @@ window.LibraryFX = function (T, R, opt) {
   const glyphs = new T.Points(gg, add({ uniforms: { t: { value: glyphTx }, k: { value: 0 }, uH: { value: 800 } }, vertexShader: 'attribute vec4 s; uniform float k,uH; varying float i,a,r; void main(){ i=s.x; float t=clamp(k*1.9-s.y*.75,0.,1.),e=1.-pow(1.-t,2.2); float an=s.z*6.2832+e*(2.2+s.w*2.),R=e*(.25+s.w*.75); vec3 p=vec3((s.z-.5)*.8*(1.-e)+cos(an)*R,(s.w-.5)*.9*(1.-e)+sin(an)*R*.75,.08+e*(.45+s.y*.6)); vec4 m=modelViewMatrix*vec4(p,1.); gl_Position=projectionMatrix*m; a=smoothstep(0.,.12,t)*(1.-smoothstep(.62,1.,t)); r=(s.w-.5)*2.6*e; gl_PointSize=a<.01?0.:(.05+s.y*.06)*(.6+e)*uH/-m.z; }', fragmentShader: 'uniform sampler2D t; varying float i,a,r; void main(){ vec2 p=gl_PointCoord-.5; p=mat2(cos(r),-sin(r),sin(r),cos(r))*p+.5; if(p.x<0.||p.x>1.||p.y<0.||p.y>1.) discard; vec2 c=vec2(mod(i,8.),floor(i/8.)); vec2 u=(c+p)/8.; u.y=1.-u.y; float g=texture2D(t,u).a; gl_FragColor=vec4(vec3(5.,2.7,.9)*g*a,1.); }' })); glyphs.frustumCulled = false; glyphs.visible = false; glyphs.renderOrder = 5;
   function setGlyphs(s) { const L = [...new Set([...s].filter(c => /[\u3400-\u9fff]/.test(c)))], g = glyphC.getContext('2d'); g.clearRect(0, 0, 512, 512); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '700 50px ' + SERIF; for (let i = 0; i < 64; i++) g.fillText(L[i % L.length] || '書', (i % 8) * 64 + 32, Math.floor(i / 8) * 64 + 34); glyphTx.needsUpdate = true; }
 
-  return { std, surface, timber, walnut, marble, plaster, metal, leather, cloth, floorS, tooling, DN, shelfBook, bookMat, post, resize, render, parts, emit, stepParts, circle, flames, orb, shaft, sky, glyphs, setGlyphs, clock, setH(h) { parts.material.uniforms.uH.value = glyphs.material.uniforms.uH.value = h; } };
+  return { shelfDark, std, surface, timber, walnut, marble, plaster, metal, leather, cloth, floorS, tooling, DN, shelfBook, bookMat, post, resize, render, parts, emit, stepParts, circle, flames, orb, shaft, sky, glyphs, setGlyphs, clock, setH(h) { parts.material.uniforms.uH.value = glyphs.material.uniforms.uH.value = h; } };
 };

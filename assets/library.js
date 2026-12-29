@@ -22,7 +22,7 @@
   const phone = matchMedia('(pointer:coarse)').matches || innerWidth < 760;
   const rnd = PK.rng('魔法書庫'), A = 8, SIDE = 2 * A * Math.tan(Math.PI / 8), W = SIDE - .62, EYE = 1.65;
   const FX = window.LibraryFX(T, R, { phone });
-  R.outputColorSpace = T.SRGBColorSpace; R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap;
+  R.outputColorSpace = T.SRGBColorSpace; R.shadowMap.enabled = true; R.shadowMap.type = T.PCFShadowMap;
   const scene = new T.Scene(), cam = new T.PerspectiveCamera(60, 1, .08, 120); scene.background = new T.Color('#04090c'); cam.rotation.order = 'YXZ'; scene.add(cam);
 
   /* ── 小工具 ── */
@@ -31,7 +31,13 @@
   function box(w, h, d, m, x, y, z, g, o) {                       /* 貼圖照實際公尺數鋪，木紋順著長邊 */
     const q = new T.BoxGeometry(w, h, d), u = q.attributes.uv, D = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]], ou = rnd() * 9, ov = rnd() * 9, sc = (o && o.scale) || .9;
     for (let f = 0; f < 6; f++) for (let i = 0; i < 4; i++) { const k = f * 4 + i, a = u.getX(k) * D[f][0] * sc, b = u.getY(k) * D[f][1] * sc; if (D[f][0] > D[f][1]) u.setXY(k, b + ou, a + ov); else u.setXY(k, a + ou, b + ov); }
+    if (g.userData.pile) { q.translate(x, y, z); const P = g.userData.pile; (P.get(m) || P.set(m, []).get(m)).push(q); return null; }   /* 同一面牆、同一種材質的木板併成一塊 */
     const b = new T.Mesh(q, m); b.position.set(x, y, z); b.receiveShadow = true; g.add(b); if (!o || !o.noBake) bake.push(b); return b;
+  }
+  function merge(L) {                                             /* 併幾何：少畫幾次 */
+    let nv = 0, ni = 0; L.forEach(q => { nv += q.attributes.position.count; ni += q.index.count; }); const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), U = new Float32Array(nv * 2), I = new Uint32Array(ni); let v = 0, i = 0;
+    L.forEach(q => { P.set(q.attributes.position.array, v * 3); N.set(q.attributes.normal.array, v * 3); U.set(q.attributes.uv.array, v * 2); const a = q.index.array; for (let k = 0; k < a.length; k++) I[i++] = a[k] + v; v += q.attributes.position.count; q.dispose(); });
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setAttribute('normal', new T.BufferAttribute(N, 3)); g.setAttribute('uv', new T.BufferAttribute(U, 2)); g.setIndex(new T.BufferAttribute(I, 1)); return g;
   }
   const SANS = '"Noto Sans TC","Noto Sans CJK TC","PingFang TC","Microsoft JhengHei",sans-serif', SERIF = '"Noto Serif TC","Noto Serif CJK TC","Songti TC","PMingLiU",serif', EMOJI = '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
   const font = (s, px) => (s === '' || s === 'print' || s === 'scroll' ? `700 ${px}px ${SERIF}` : `900 ${px}px ${SANS}`);
@@ -59,7 +65,7 @@
   const hl = new T.PointLight('#ffe6bf', 0, 5, 1.6); cam.add(hl); hl.position.set(-.35, .55, .05);
 
   /* ── 架上真的能讀的書：書背畫在大圖上，一張最多 360 本 ── */
-  const PER = 360, CW = phone ? 84 : 126, CH = phone ? 226 : 340, COLS = 32, geoBook = FX.shelfBook(), foil = FX.tooling();
+  const PER = 360, CW = phone ? 84 : 126, CH = phone ? 226 : 340, COLS = 32, geoBook = FX.shelfBook(), geoFar = FX.shelfBook(true), foil = FX.tooling();
   function spine(g, p, x, y) {
     const [bg, ink, ac, skin] = look(p), w = CW, h = CH, u = w / 100;
     g.fillStyle = bg; g.fillRect(x, y, w, h); g.fillStyle = ac; g.fillRect(x, y + h * .045, w, h * .022); g.fillRect(x, y + h * .79, w, h * .022);
@@ -74,28 +80,31 @@
     });
   }
 
-  function instanced(list, mat, rects, cast) {
-    const g = geoBook.clone(), n = list.length, id = new Float32Array(n), r = new Float32Array(n * 4); for (let i = 0; i < n; i++) { id[i] = i; r.set(rects(i), i * 4); }
+  function instanced(list, mat, rects, cast, geo, ids) {
+    const g = (geo || geoBook).clone(), n = list.length, id = new Float32Array(n), r = new Float32Array(n * 4); for (let i = 0; i < n; i++) { id[i] = ids ? ids(i) : i; r.set(rects(i), i * 4); }
     g.setAttribute('aRect', new T.InstancedBufferAttribute(r, 4)); g.setAttribute('aId', new T.InstancedBufferAttribute(id, 1)); const m = new T.InstancedMesh(g, mat, n); m.receiveShadow = true; scene.add(m); if (cast) bake.push(m); return m;
   }
   function bookMesh(list) {
     const rows = Math.ceil(list.length / COLS), tex = canvas(COLS * CW, rows * CH, g => list.forEach((b, i) => spine(g, b.p, (i % COLS) * CW, Math.floor(i / COLS) * CH)));
-    const im = instanced(list, FX.bookMat({ tex, normal: FX.cloth.normalMap, bump: .7 }), i => [(i % COLS) / COLS, 1 - (Math.floor(i / COLS) + 1) / rows, 1 / COLS, 1 / rows], true);
-    im.userData.hot = im.material.userData.uHot; im.material.userData.uT = FX.clock; im.userData.list = list; list.forEach((b, i) => { b.im = im; b.i = i; im.setColorAt(i, new T.Color(look(b.p)[0])); }); return im;
+    const mat = FX.bookMat({ tex, normal: FX.cloth.normalMap, bump: .7 }); mat.userData.uT = FX.clock; list.forEach((b, i) => { b.ai = i; });
+    return WINGS.map((_, w) => list.filter(b => b.wi === w)).filter(L => L.length).map(L => {   /* 一面牆一塊，背後的牆才不用畫 */
+      const im = instanced(L, mat, k => { const i = L[k].ai; return [(i % COLS) / COLS, 1 - (Math.floor(i / COLS) + 1) / rows, 1 / COLS, 1 / rows]; }, true, null, k => L[k].ai);
+      im.userData.hot = mat.userData.uHot; im.userData.list = L; L.forEach((b, i) => { b.im = im; b.i = i; im.setColorAt(i, new T.Color(look(b.p)[0])); }); return im;
+    });
   }
 
   /* ── 七面書牆 ── */
   const ROW0 = .34, PITCH = .74, ROWS = 5, DEEP = .5, UP = 4.75, UPN = 6, CEIL = UP + UPN * PITCH + .3;
-  const books = [], wings = [], dummies = [], q0 = new T.Quaternion(), O3 = new T.Object3D();
+  const books = [], wings = [], q0 = new T.Quaternion(), O3 = new T.Object3D();
   const HUE = ['#6a2018', '#173f38', '#4b2f16', '#1b2850', '#4a1a34', '#5f4720', '#143647', '#2c1610', '#6e3a1c', '#22301c'];
-  function dummyRow(g, y, x0, x1, dim) {
+  function dummyRow(g, y, x0, x1, dim, far) {
     let hue = HUE[Math.floor(rnd() * HUE.length)], des = Math.floor(rnd() * 15), run = 0, hh = .5;
     for (let x = x0; x < x1 - .1;) {
       if (rnd() < .05) { x += .1 + rnd() * .22; run = 0; continue; }
       if (run-- <= 0) { run = Math.floor(rnd() * rnd() * 9); hue = HUE[Math.floor(rnd() * HUE.length)]; des = Math.floor(rnd() * 15); hh = .42 + rnd() * .22; }
       const t = .075 + rnd() * .085, h = hh + rnd() * .012; if (x + t > x1) break; const lean = run < 1 && rnd() < .16 ? .09 + rnd() * .09 : 0;
       O3.position.set(x + t / 2 + lean * h / 2, y + h / 2 * Math.cos(lean) + t * lean * .4, DEEP * .52 + rnd() * .03); O3.rotation.set(0, 0, -lean); O3.scale.set(t * .97, h, .34 + rnd() * .05); O3.updateMatrix();
-      dummies.push({ m: O3.matrix.clone().premultiply(g.matrixWorld), c: new T.Color(hue).multiplyScalar(dim * (.85 + rnd() * .3)), d: des }); x += t + lean * h;
+      g.userData[far ? 'far' : 'near'].push({ m: O3.matrix.clone().premultiply(g.matrixWorld), c: new T.Color(hue).multiplyScalar(dim * (.85 + rnd() * .3)), d: des }); x += t + lean * h;
     }
   }
   function sign(text, n) {
@@ -103,7 +112,7 @@
   }
   const order = [2, 1, 3, 0, 4];
   WINGS.forEach(([key, name, k], wi) => {
-    const th = k * Math.PI / 4, g = new T.Group(); g.position.set(A * Math.sin(th), 0, -A * Math.cos(th)); g.rotation.y = -th; scene.add(g); g.updateMatrixWorld(true);
+    const th = k * Math.PI / 4, g = new T.Group(); g.position.set(A * Math.sin(th), 0, -A * Math.cos(th)); g.rotation.y = -th; scene.add(g); g.updateMatrixWorld(true); Object.assign(g.userData, { pile: new Map(), near: [], far: [] });
     const list = ALL.filter(p => (look(p)[5] || '懂') === key), used = clamp(Math.ceil(list.length / 27), 1, ROWS), share = Math.ceil(list.length / used);
     box(W, CEIL, .06, M.back, 0, CEIL / 2, .03, g);
     [-1, 1].forEach(s => { box(.16, CEIL, DEEP + .1, M.shelf, s * W / 2, CEIL / 2, DEEP / 2, g); [.05, -.05].forEach(o => box(.02, CEIL - .1, .03, M.dark, s * W / 2 + o, CEIL / 2, DEEP + .06, g)); });[-1 / 3, 1 / 3].forEach(s => box(.07, UPN * PITCH, DEEP, M.shelf, s * W, UP + UPN * PITCH / 2, DEEP / 2, g));
@@ -115,19 +124,21 @@
       const L = list.slice(r * share, (r + 1) * share), th0 = Math.min(.225, (x1 - x0) / Math.max(L.length, 1)), sz = L.map(p => th0 * (.86 + PK.hash(p.dir) * .13)), sum = sz.reduce((a, b) => a + b, 0); let x = -sum / 2; dummyRow(g, y, x0, x - .12, .8);
       L.forEach((p, i) => { const h = .54 + PK.hash(p.title) * .1, dz = PK.hash(p.date + p.title) * .03; books.push({ p, wi, w: sz[i], h, home: new T.Matrix4().compose(new V3(x + sz[i] / 2, y + h / 2, .28 + dz), q0, new V3(sz[i] * .97, h, .4)).premultiply(g.matrixWorld), out: new V3(-Math.sin(th), 0, Math.cos(th)), pos: new V3(x + sz[i] / 2, y + h / 2, .28 + dz).applyMatrix4(g.matrixWorld), th }); x += sz[i]; }); dummyRow(g, y, x + .12, x1, .8);
     }
-    for (let r = 0; r < UPN; r++) dummyRow(g, UP + r * PITCH, -W / 2 + .1, W / 2 - .1, 1 - r * .05);
+    for (let r = 0; r < UPN; r++) dummyRow(g, UP + r * PITCH, -W / 2 + .1, W / 2 - .1, 1 - r * .05, r > 0);
     /* 迴廊、招牌 */
     box(SIDE + .5, .16, 1.15, M.shelf, 0, UP - .42, .55, g); box(SIDE - .2, .05, .1, M.dark, 0, UP - .15, 1.16, g); box(SIDE - .2, .05, .1, M.dark, 0, UP - .64, 1.16, g);
     const sg = new T.Mesh(new T.PlaneGeometry(4.1, .448), new T.MeshStandardMaterial({ map: sign(name, list.length), roughness: .35, emissive: '#ffffff', emissiveMap: null, emissiveIntensity: 0 })); sg.material.roughness = .8; sg.material.emissiveMap = sg.material.map; sg.material.emissiveIntensity = .28; sg.position.set(0, UP - .4, 1.2); sg.userData.wing = wi; g.add(sg); box(SIDE - .3, .44, .05, M.shelf, 0, UP - .4, 1.15, g);
     const rail = new T.Mesh(new T.CylinderGeometry(.03, .03, SIDE - .3, 10), M.brass); rail.rotation.z = Math.PI / 2; rail.position.set(0, UP + .55, 1.1); g.add(rail); bake.push(rail);
     const bal = new T.InstancedMesh(new T.LatheGeometry([[.014, -.42], [.03, -.4], [.014, -.34], [.012, -.1], [.03, 0], [.012, .1], [.014, .34], [.028, .4], [.014, .42]].map(a => new T.Vector2(...a)), 8), M.brass, 25); for (let i = 0; i < 25; i++) { O3.position.set((i / 24 - .5) * (SIDE - .4), UP + .12, 1.1); O3.rotation.set(0, 0, 0); O3.scale.setScalar(1); O3.updateMatrix(); bal.setMatrixAt(i, O3.matrix); } g.add(bal); bake.push(bal);
+    g.userData.pile.forEach((L, m) => { const b = new T.Mesh(merge(L), m); b.receiveShadow = true; g.add(b); bake.push(b); }); g.userData.pile = null;
     /* 吊燈：真的擺 */
-    const cage = new T.Group(); cage.position.set(0, UP - .5, 1.3); g.add(cage); const chain = new T.Mesh(new T.CylinderGeometry(.008, .008, .3, 6), M.brass); chain.position.y = -.15; cage.add(chain);[0, 1, 2].forEach(i => { const r = new T.Mesh(new T.TorusGeometry(.21, .009, 8, 40), M.brass); r.position.y = -.5; r.rotation.y = i * Math.PI / 3; cage.add(r); });[-.28, -.72].forEach(y => { const c = new T.Mesh(new T.ConeGeometry(.06, .07, 12), M.brass); c.position.y = y; if (y < -.5) c.rotation.x = Math.PI; cage.add(c); });
+    const cage = new T.Group(); cage.position.set(0, UP - .5, 1.3); g.add(cage); cage.add(new T.Mesh(merge([new T.CylinderGeometry(.008, .008, .3, 6).translate(0, -.15, 0), ...[0, 1, 2].map(i => new T.TorusGeometry(.21, .009, 6, 32).rotateY(i * Math.PI / 3).translate(0, -.5, 0)), new T.ConeGeometry(.06, .07, 12).translate(0, -.28, 0), new T.ConeGeometry(.06, .07, 12).rotateX(Math.PI).translate(0, -.72, 0)]), M.brass));
     const glass = new T.Mesh(new T.SphereGeometry(.15, 24, 16), new T.MeshPhysicalMaterial({ color: '#fff', roughness: .05, metalness: 0, transparent: true, opacity: .16, envMapIntensity: 2 })); glass.position.y = -.5; cage.add(glass); const orb = FX.orb(); orb.position.y = -.5; cage.add(orb);
     wings.push({ key, name, k, th, list, g, cage, orb, v: 0, to: 0, ax: rnd() * .02, az: rnd() * .03, vx: 0, vz: 0, fl: 0, at: new V3(0, UP - 1, 1.3).applyMatrix4(g.matrixWorld), lp: new V3(0, 3.35, 2.1).applyMatrix4(g.matrixWorld) });
   });
-  const dm = instanced(dummies, FX.bookMat({ tex: foil.foil, normal: foil.normal, foil: true, bump: 1.1 }), i => [dummies[i].d / FX.DN, 0, 1 / FX.DN, 1], true); dummies.forEach((d, i) => { dm.setMatrixAt(i, d.m); dm.setColorAt(i, d.c); });
-  const meshes = []; for (let i = 0; i < books.length; i += PER) meshes.push(bookMesh(books.slice(i, i + PER)));
+  const dmM = FX.bookMat({ tex: foil.foil, normal: foil.normal, foil: true, bump: 1.1 });
+  wings.forEach(w => ['near', 'far'].forEach(k => { const L = w.g.userData[k], m = instanced(L, dmM, i => [L[i].d / FX.DN, 0, 1 / FX.DN, 1], true, k === 'far' ? geoFar : null, () => -9); L.forEach((d, i) => { m.setMatrixAt(i, d.m); m.setColorAt(i, d.c); }); }));
+  const meshes = []; for (let i = 0; i < books.length; i += PER) meshes.push(...bookMesh(books.slice(i, i + PER)));
   const bookOf = new Map(books.map(b => [b.p.dir, b])), Z = new T.Matrix4().makeScale(0, 0, 0), mt = new T.Matrix4(), m2 = new T.Matrix4();
   const odd = books.filter(b => look(b.p)[6]);                   /* 頁面用 data-book 指定了特別樣子的書 */
   /* 讀過的書夾一條紅緞帶 */
@@ -155,7 +166,8 @@
   const pane = new T.Mesh(new T.PlaneGeometry(WW, WT - WB), new T.MeshBasicMaterial({ map: night, transparent: true, color: new T.Color(1.5, 1.5, 1.6) })); pane.position.set(0, (WT + WB) / 2, -.1); win.add(pane);
   box(4.8, .1, .8, M.marble, 0, .97, .5, win, { noBake: true, scale: .4 }).castShadow = true; box(4.6, .92, .6, M.shelf, 0, .46, .42, win);
   const shaft = FX.shaft(WW - .3, WB + .1, WT - .5, A - .1, MD); scene.add(shaft);
-  for (let i = 0; i < 8; i++) { const a = Math.PI / 8 + i * Math.PI / 4, r = A / Math.cos(Math.PI / 8) - .16, g = new T.CylinderGeometry(.21, .24, CEIL, 28, 1); { const u = g.attributes.uv; for (let j = 0; j < u.count; j++) u.setXY(j, u.getX(j) + i * .3, u.getY(j) * 6.4); } const c = new T.Mesh(g, M.marble); c.position.set(Math.sin(a) * r, CEIL / 2, Math.cos(a) * r); c.receiveShadow = true; scene.add(c); bake.push(c);[[.16, .32], [UP - .62, .29], [CEIL - .3, .32]].forEach(([y, q]) => { const b = new T.Mesh(new T.LatheGeometry([[.2, -.13], [q, -.1], [q, -.05], [q - .05, 0], [q, .05], [q, .1], [.2, .13]].map(v => new T.Vector2(...v)), 28), M.brass); b.position.set(c.position.x, y, c.position.z); scene.add(b); }); }
+  const rings = [];
+  for (let i = 0; i < 8; i++) { const a = Math.PI / 8 + i * Math.PI / 4, r = A / Math.cos(Math.PI / 8) - .16, g = new T.CylinderGeometry(.21, .24, CEIL, 28, 1); { const u = g.attributes.uv; for (let j = 0; j < u.count; j++) u.setXY(j, u.getX(j) + i * .3, u.getY(j) * 6.4); } const c = new T.Mesh(g, M.marble); c.position.set(Math.sin(a) * r, CEIL / 2, Math.cos(a) * r); c.receiveShadow = true; scene.add(c); bake.push(c);[[.16, .32], [UP - .62, .29], [CEIL - .3, .32]].forEach(([y, q]) => { rings.push(new T.LatheGeometry([[.2, -.13], [q, -.1], [q, -.05], [q - .05, 0], [q, .05], [q, .1], [.2, .13]].map(v => new T.Vector2(...v)), 24).translate(c.position.x, y, c.position.z)); }); } scene.add(new T.Mesh(merge(rings), M.brass));
 
   /* ── 圓頂：八片，會打開；外面是銀河 ── */
   const petals = [], domeT = canvas(512, 1024, (g, w, h) => { const s = g.createLinearGradient(0, 0, 0, h); s.addColorStop(0, '#0a1c3c'); s.addColorStop(1, '#12385a'); g.fillStyle = s; g.fillRect(0, 0, w, h); g.strokeStyle = '#d9a441'; g.lineWidth = 16; g.beginPath(); g.moveTo(w / 2, 0); g.lineTo(0, h); g.moveTo(w / 2, 0); g.lineTo(w, h); g.stroke(); const P = []; for (let i = 0; i < 46; i++) { const y = h * (.12 + rnd() * .84), x = w / 2 + (rnd() - .5) * w * .78 * y / h; P.push([x, y]); g.fillStyle = '#f0d592'; g.beginPath(); for (let k = 0; k < 8; k++) { const r = (k % 2 ? .35 : 1) * (3 + rnd() * 8); g.lineTo(x + Math.cos(k / 8 * TAU) * r, y + Math.sin(k / 8 * TAU) * r); } g.fill(); } g.lineWidth = 1.5; g.globalAlpha = .55; P.forEach((p, i) => { const q = P[(i * 7 + 3) % P.length]; if (Math.hypot(p[0] - q[0], p[1] - q[1]) < 190) { g.beginPath(); g.moveTo(...p); g.lineTo(...q); g.stroke(); } }); });
@@ -209,7 +221,7 @@
     const st = (s, x, y, z, q) => { const b = new C.Body({ mass: 0 }); b.addShape(s); b.position.set(x, y, z); if (q) b.quaternion.set(q.x, q.y, q.z, q.w); world.addBody(b); return b; }, qn = n => new T.Quaternion().setFromUnitVectors(new V3(0, 0, 1), n);
     st(new C.Plane(), 0, 0, 0, qn(new V3(0, 1, 0))); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, n = new V3(-Math.sin(a), 0, Math.cos(a)); st(new C.Plane(), -n.x * (A - .6), 0, -n.z * (A - .6), qn(n)); } st(new C.Box(new C.Vec3(.24, .5, .24)), 0, .5, 0); st(new C.Box(new C.Vec3(.52, .05, .52)), 0, .95, 0); st(new C.Box(new C.Vec3(.52, .09, .52)), 0, .09, 0); st(new C.Box(new C.Vec3(2.4, .5, .5)), 0, .5, A - .5);
     const L = [];[[1, 5], [3, 4], [6, 5], [7, 3]].forEach(([i, n]) => { const a = Math.PI / 8 + i * Math.PI / 4, r = 6.7; let y = .026; for (let j = 0; j < n; j++) { const t = .085 + rnd() * .07, h = .44 + rnd() * .16, d = .33 + rnd() * .06, b = new C.Body({ mass: .7, sleepSpeedLimit: .25, sleepTimeLimit: .5, linearDamping: .05, angularDamping: .12 }); b.addShape(new C.Box(new C.Vec3(t / 2, h / 2, d / 2))); y += t / 2; b.position.set(Math.sin(a) * r + rnd() * .05, y, Math.cos(a) * r + rnd() * .05); const q = new T.Quaternion().setFromEuler(new T.Euler(0, a + (rnd() - .5) * .7, Math.PI / 2, 'YXZ')); b.quaternion.set(q.x, q.y, q.z, q.w); y += t / 2 + .002; world.addBody(b); L.push({ b, s: new V3(t, h, d), d: Math.floor(rnd() * 15), c: HUE[Math.floor(rnd() * HUE.length)] }); } });
-    loose = instanced(L, dm.material, i => [L[i].d / FX.DN, 0, 1 / FX.DN, 1]); loose.castShadow = true; loose.frustumCulled = false; L.forEach((o, i) => { loose.setColorAt(i, new T.Color(o.c)); o.i = i; bodies.push(o); });
+    loose = instanced(L, dmM, i => [L[i].d / FX.DN, 0, 1 / FX.DN, 1]); loose.castShadow = true; loose.frustumCulled = false; L.forEach((o, i) => { loose.setColorAt(i, new T.Color(o.c)); o.i = i; bodies.push(o); });
     const gt = canvas(1024, 512, (g, w, h) => { g.fillStyle = '#0c2742'; g.fillRect(0, 0, w, h); g.strokeStyle = g.fillStyle = '#d9a94e'; g.lineWidth = 2; for (let i = 1; i < 6; i++) { g.globalAlpha = i === 3 ? 1 : .4; g.beginPath(); g.moveTo(0, h * i / 6); g.lineTo(w, h * i / 6); g.stroke(); } for (let i = 0; i < 12; i++) { g.beginPath(); g.moveTo(w * i / 12, 0); g.lineTo(w * i / 12, h); g.stroke(); } g.globalAlpha = 1; let px = 90, py = 200; for (let i = 0; i < 90; i++) { const x = rnd() * w, y = 60 + rnd() * (h - 120), r = 2 + rnd() * 6; g.beginPath(); for (let k = 0; k < 10; k++) g.lineTo(x + Math.cos(k / 10 * TAU) * (k % 2 ? r * .4 : r), y + Math.sin(k / 10 * TAU) * (k % 2 ? r * .4 : r)); g.fill(); if (Math.hypot(x - px, y - py) < 150) { g.beginPath(); g.moveTo(px, py); g.lineTo(x, y); g.stroke(); } px = x; py = y; } });
     const gm = new T.Mesh(new T.SphereGeometry(.3, 40, 24), new T.MeshPhysicalMaterial({ map: gt, roughness: .35, clearcoat: 1, clearcoatRoughness: .08 })), gb = new C.Body({ mass: 1.6, linearDamping: .22, angularDamping: .25, sleepSpeedLimit: .1 }); gm.castShadow = gm.receiveShadow = true; scene.add(gm); gb.addShape(new C.Sphere(.3)); gb.position.set(-1.7, .33, 5.5); world.addBody(gb); globe = { b: gb, m: gm }; bodies.push(globe);
   }
@@ -248,7 +260,7 @@
   function lamps(first) { wings.forEach((w, i) => { const on = lit(i) ? 1 : 0; if (first) { w.to = w.v = on; } else if (on && !w.to && !w.busy) ignite(w); }); if (first) dome = domeTo = count() === 7 ? 1 : 0; marks(); }
   function ignite(w) {                                            /* 書裡的光飛上去，燈才亮 */
     w.busy = true; const a = new V3(S.x - Math.sin(S.yaw) * 1.1, EYE - .1, S.z - Math.cos(S.yaw) * 1.1); if (!RM()) for (let i = 0; i < 6; i++) after(i * .09, () => FX.emit(phone ? 26 : 60, { x: a.x, y: a.y, z: a.z, spread: .5, speed: 1.2, vy: .7, life: 2, size: .06, to: w.at }));
-    after(1.25, () => { w.to = 1; w.busy = false; w.fl = 1; w.vz += 1.6; w.vx += .7; FX.post.pulse = 1; FX.emit(phone ? 60 : 170, { x: w.at.x, y: w.at.y, z: w.at.z, spread: .2, speed: 2.8, life: 1.7, size: .055 }); if (count() === 7 && !domeTo) after(1.2, openDome); else after(1.4, bakeEnv); });
+    after(1.25, () => { w.to = 1; w.busy = false; w.fl = 1; w.vz += 1.6; w.vx += .7; FX.post.pulse = 1; FX.emit(phone ? 60 : 170, { x: w.at.x, y: w.at.y, z: w.at.z, spread: .2, speed: 2.8, life: 1.7, size: .055 }); if (count() === 7 && !domeTo) after(1.2, openDome); else if (q > 2) after(1.4, bakeEnv); });
   }
   function openDome() { go(0, 3, 0, 1.0); hint('七盞燈都亮了。抬頭看。', 9000); cDk = 1; for (let i = 0; i < 7; i++) after(.3 + i * .16, () => { const w = wings[i]; w.fl = 1; FX.emit(phone ? 24 : 60, { x: w.at.x, y: w.at.y, z: w.at.z, spread: .3, speed: .8, life: 2.4, size: .07, to: new V3(0, CEIL - .5, 0) }); }); after(2.6, () => { domeTo = 1; FX.post.pulse = 1; }); after(6, () => { cDk = 0; bakeEnv(); }); }
   let news = '';
@@ -294,7 +306,7 @@
     opening = () => { F.style.opacity = 1; frame = el('iframe', { name: 'library', title: p.title, src: href(p), allow: 'autoplay; fullscreen; clipboard-write' }); $('rT').textContent = p.title; $('rA').href = href(p); $('read').append(frame); $('read').hidden = false; inside = p.dir; wasNew = !read.has(p.dir); markRead(p); $('shut').focus(); frame.onload = () => { F.style.transition = 'opacity .45s'; F.style.opacity = 0; frame && frame.focus(); }; setTimeout(() => { F.style.opacity = 0; }, 2500); };
   }
   function shut() {
-    if (!frame) return; frame.remove(); frame = null; $('read').hidden = true; $('fade').style.transition = ''; $('fade').style.opacity = 0; reading = false; last = 0; FX.glyphs.visible = false; const w = news === '' ? null : wings[news]; news = ''; target = cur; drop(); mode = 'back'; mt0 = RM() ? 0 : -.5; const said = grant();
+    if (!frame) return; frame.remove(); frame = null; $('read').hidden = true; $('fade').style.transition = ''; $('fade').style.opacity = 0; reading = false; last = 0; skip = 30; FX.glyphs.visible = false; const w = news === '' ? null : wings[news]; news = ''; target = cur; drop(); mode = 'back'; mt0 = RM() ? 0 : -.5; const said = grant();
     if (w) { hint(`〈${w.name}〉的燈亮了${count() < 7 ? `，還差 ${7 - count()} 盞` : ''}。`, 6500); here = wings.indexOf(w); const r = A - 4.3; go(Math.sin(w.th) * r, -Math.cos(w.th) * r, -w.th, .42); } if (said) { if (w) after(4.5, () => hint(said, 8000)); else hint(said, 8000); } lamps();
   }
   addEventListener('message', e => { if (!frame || e.source !== frame.contentWindow || !e.data || !e.data.library) return; if (e.data.library !== 'page') return hear(e.data.library, e.data.v); const dir = [...byDir.keys()].find(d => decodeURIComponent(String(e.data.href)).includes('/' + d + '/')); if (!dir) return shut();   /* 在書裡點了別的書也算讀到；回首頁就是合上 */
@@ -307,7 +319,8 @@
   function fly(dt) {
     if (!esc) { nextEsc -= dt; if (nextEsc < 0 && !RM()) escape(); return; }
     esc.t += dt; const a = esc.t * .34, r = 3.7 + Math.sin(esc.t * .5) * 1, climb = 2.5 + Math.sin(esc.t * .9) * .7 - runaway.position.y, hz = clamp(1.5 + climb * 1.6, .25, 3.4); esc.ph += dt * hz * TAU; const f = .32 + Math.sin(esc.ph) * .62, vf = Math.cos(esc.ph) * .62 * hz * TAU;
-    tmp.set(Math.cos(a) * r, 0, Math.sin(a) * r).sub(runaway.position); rv.x += (tmp.x * 1.5 - rv.x * 1.3) * dt; rv.z += (tmp.z * 1.5 - rv.z * 1.3) * dt; rv.y += (-2.2 + Math.max(0, -vf) * .5 * hz * .32 + climb * 1.4 - rv.y * 1.5) * dt; runaway.position.addScaledVector(rv, dt); runaway.position.y = clamp(runaway.position.y, .6, 7);
+    tmp.set(Math.cos(a) * r, 0, Math.sin(a) * r).sub(runaway.position); rv.x += (tmp.x * 1.5 - rv.x * 1.3) * dt; rv.z += (tmp.z * 1.5 - rv.z * 1.3) * dt; { const c = tmp.copy(runaway.position).sub(cam.position), d = c.length(); if (d < 2.6) rv.addScaledVector(c, (2.6 - d) * 5 * dt / (d + .1)); }   /* 不要撞到臉上 */
+    rv.y += (-2.2 + Math.max(0, -vf) * .5 * hz * .32 + climb * 1.4 - rv.y * 1.5) * dt; runaway.position.addScaledVector(rv, dt); runaway.position.y = clamp(runaway.position.y, .6, 7);
     fA.copy(rv).setY(rv.y * .5); if (fA.lengthSq() > .01) { const z = fA.normalize(), x = tmp.crossVectors(up3, z).normalize(), y = new V3().crossVectors(z, x); mt.makeBasis(x, z, y.clone()); mt.elements; tQ.setFromRotationMatrix(mt.makeBasis(x.clone().negate(), z, y)); runaway.quaternion.slerp(tQ, 1 - Math.exp(-dt * 5)); } runaway.userData.flap(f, vf, dt);
     if (Math.random() < dt * (phone ? 14 : 34)) FX.emit(1, { x: runaway.position.x, y: runaway.position.y - .05, z: runaway.position.z, spread: .3, speed: .15, life: 1.5, size: .05, color: [.5, .8, 1.5] }); gust(runaway.position, rv, 1.5);
   }
@@ -319,19 +332,19 @@
     if (cur && held.visible && ray.intersectObject(held, true)[0]) return { held: true }; if (runaway.visible && ray.ray.intersectSphere(new T.Sphere(runaway.position, .5), new V3())) return { esc: true };
     near(ray.intersectObject(feature, true)[0], { feat: true }); meshes.forEach(m => { const h = ray.intersectObject(m)[0]; near(h, h && { b: m.userData.list[h.instanceId] }); }); wings.forEach((w, i) => { near(ray.intersectObject(w.g.children.find(c => c.userData.wing === i))[0], { wing: i }); if (ray.ray.distanceToPoint(w.at) < .26) near({ distance: w.at.distanceTo(cam.position) }, { lamp: w }); }); if (loose) { const h = ray.intersectObject(loose)[0]; near(h, h && { obj: bodies[h.instanceId] }); near(ray.intersectObject(globe.m)[0], { obj: globe }); } gProp.forEach(p => { if (ray.ray.distanceToPoint(p.at) < .15) near({ distance: p.at.distanceTo(cam.position) - .3 }, { gift: p }); }); near(ray.intersectObject(ped, true)[0], {}); const f = ray.intersectObject(floor)[0]; near(f, f && { floor: f.point }); return best || {};
   }
-  function hover(b) { if (hov === b) return; if (hov && hov.st === 'hot') { place(hov, 'home'); hov.im.userData.hot.value = -1; } hov = b; if (b && b.st === 'home') { place(b, 'hot'); b.im.userData.hot.value = b.i; } }
-  const view = $('view'), tip = $('tip'); let down = null;
+  function hover(b) { if (hov === b) return; if (hov && hov.st === 'hot') { place(hov, 'home'); hov.im.userData.hot.value = -1; } hov = b; if (b && b.st === 'home') { place(b, 'hot'); b.im.userData.hot.value = b.ai; } }
+  const view = $('view'), tip = $('tip'); let down = null, point = null;
   function show(e) { const h = reading ? {} : aim(e); hover(h.b || null); view.classList.toggle('is-hit', !!(h.b || h.esc || h.feat || h.held || h.lamp || h.obj || h.gift || h.wing != null)); const t = h.b ? h.b.p.title : h.feat ? '最新的一本：' + ALL[0].title : h.esc ? '抓住牠' : h.gift ? h.gift.o.name : ''; tip.classList.toggle('on', !!t); if (t) { tip.textContent = t; tip.style.transform = `translate(${Math.min(e.clientX + 16, innerWidth - 270)}px,${e.clientY + 18}px)`; } }
   view.addEventListener('pointerdown', e => { const h = cur && !reading ? aim(e) : {}; down = { x: e.clientX, y: e.clientY, yaw: S.yaw, pitch: S.pitch, x0: S.x, z0: S.z, id: e.pointerId, far: 0, held: !!h.held, t: [] }; view.setPointerCapture(e.pointerId); $('hits').replaceChildren(); });
   view.addEventListener('pointermove', e => {
-    if (!down) { if (e.pointerType === 'mouse') show(e); return; } if (e.pointerId !== down.id) return; const dx = e.clientX - down.x, dy = e.clientY - down.y; down.far = Math.max(down.far, Math.hypot(dx, dy)); down.t.push([e.timeStamp, e.clientX, e.clientY]); if (down.t.length > 12) down.t.shift(); if (down.far < 7) return; tip.classList.remove('on'); hover(null); view.classList.add('is-look');
+    if (!down) { if (e.pointerType === 'mouse') point = e; return; } if (e.pointerId !== down.id) return; const dx = e.clientX - down.x, dy = e.clientY - down.y; down.far = Math.max(down.far, Math.hypot(dx, dy)); down.t.push([e.timeStamp, e.clientX, e.clientY]); if (down.t.length > 12) down.t.shift(); if (down.far < 7) return; tip.classList.remove('on'); hover(null); view.classList.add('is-look');
     if (down.held) { grab.on = true; grab.x = e.clientX; grab.y = e.clientY; return; }
     S.go = null; const k = e.pointerType === 'mouse' ? .0036 : .0052;
     if (here >= 0 && cam.aspect < .9) { const w = wings[here], c = Math.cos(w.th), n = Math.sin(w.th), at = (down.x0 - w.g.position.x) * c + (down.z0 - w.g.position.z) * n, to = clamp(at - dx * .0072, -2.25, 2.25); S.x = down.x0 + (to - at) * c; S.z = down.z0 + (to - at) * n; }   /* 直式螢幕站在書牆前：左右滑是沿著牆平移 */
     else S.yaw = down.yaw + dx * k; S.pitch = clamp(down.pitch + dy * k, -1.1, 1.35);
   });
   const lift_ = e => { if (!down || e.pointerId !== down.id) return; const D = down, tap = D.far < 7 && e.type === 'pointerup'; down = null; view.classList.remove('is-look'); if (grab.on) { grab.on = false; const a = D.t.find(q => e.timeStamp - q[0] < 110) || D.t[0], s = Math.max(16, e.timeStamp - a[0]) / 1000, vx = (e.clientX - a[1]) / innerHeight / s, vy = -(e.clientY - a[2]) / innerHeight / s, sp = Math.hypot(vx, vy); if (sp > .9 && world) { const k = Math.min(1, 4.2 / sp), fw = tmp.set(0, 0, -1).applyQuaternion(cam.quaternion), rt = new V3(1, 0, 0).applyQuaternion(cam.quaternion), F = Math.min(sp, 4.2) * 1.5; toss(rt.x * vx * k * 1.7 + fw.x * F, vy * k * 1.5 + 1.4 + fw.y * F, rt.z * vx * k * 1.7 + fw.z * F); } } else if (tap && !reading) tapAt(aim(e)); };
-  view.addEventListener('pointerup', lift_); view.addEventListener('pointercancel', lift_); view.addEventListener('pointerleave', () => { tip.classList.remove('on'); hover(null); });
+  view.addEventListener('pointerup', lift_); view.addEventListener('pointercancel', lift_); view.addEventListener('pointerleave', () => { point = null; tip.classList.remove('on'); hover(null); });
   function tapAt(h) {
     if (h.held) return openBook(); if (h.esc) { const b = esc; esc = null; nextEsc = 45; runaway.visible = false; FX.emit(70, { x: runaway.position.x, y: runaway.position.y, z: runaway.position.z, spread: .3, speed: 1.6, life: 1.2, size: .05, color: [.5, .8, 1.5] }); return pick(b, runaway); }
     if (h.feat) return pick(bookOf.get(ALL[0].dir), feature); if (h.b) return pick(h.b); if (cur) return putBack(); if (h.gift) { const o = h.gift.o, p = h.gift.at, b = byDir.get(o.dir); FX.emit(30, { x: p.x, y: p.y, z: p.z, spread: .15, speed: .5, life: 1.1, size: .03, color: [.55, .85, 1.5] }); return hint(`${o.name}${o.say ? '：' + o.say : ''}${b ? `（來自〈${b.title}〉）` : ''}`, 9000); } if (h.lamp) { h.lamp.vz += 1.5 * (Math.random() < .5 ? -1 : 1); h.lamp.vx += .8; return; } if (h.obj) return lift(h.obj); if (h.wing != null) return toWing(h.wing);
@@ -339,7 +352,7 @@
   }
   const MOVE = { ArrowUp: 'f', w: 'f', W: 'f', ArrowDown: 'b', s: 'b', S: 'b', a: 'l', A: 'l', d: 'r', D: 'r', ArrowLeft: 'L', ArrowRight: 'R' };
   view.addEventListener('keydown', e => { if (MOVE[e.key] && !e.ctrlKey && !e.metaKey) { keys.add(MOVE[e.key]); S.go = null; here = -1; $('hint').style.opacity = 0; e.preventDefault(); } }); addEventListener('keyup', e => keys.delete(MOVE[e.key])); view.addEventListener('blur', () => keys.clear());
-  addEventListener('keydown', e => { if (e.key === 'Escape') { if (frame) shut(); else if (cur && !reading) putBack(); else { $('hits').replaceChildren(); $('q').value = ''; } } if (e.key === '/' && document.activeElement !== $('q') && !reading) { e.preventDefault(); $('q').focus(); } });
+  addEventListener('keydown', e => { if (e.key === 'Escape') { if (!panel.hidden) $('sX').click(); else if (frame) shut(); else if (cur && !reading) putBack(); else { $('hits').replaceChildren(); $('q').value = ''; } } if (e.key === '/' && document.activeElement !== $('q') && !reading) { e.preventDefault(); $('q').focus(); } });
 
   /* ── 找書 ── */
   $('q').oninput = () => { const v = $('q').value.trim().toLowerCase(); $('hits').replaceChildren(...(v ? ALL.filter(p => (p.title + p.desc + p.emoji + p.date + p.category).toLowerCase().includes(v)).sort((a, b) => b.title.toLowerCase().includes(v) - a.title.toLowerCase().includes(v)).slice(0, 12).map(p => el('li', null, el('button', { type: 'button', onclick: () => { const b = bookOf.get(p.dir); $('hits').replaceChildren(); $('q').value = ''; if (cur) putBack(); toWing(b.wi, b); setTimeout(() => { if (esc === b) { esc = null; runaway.visible = false; nextEsc = 45; } if (!cur && !reading) pick(b); }, RM() ? 0 : (S.go ? S.go.ms : 0) + 120); } }, p.emoji + ' ' + p.title, el('small', null, wings[bookOf.get(p.dir).wi].name)))) : [])); if (v && !$('hits').children.length) $('hits').append(el('li', null, el('button', { type: 'button', disabled: true }, '架上沒有這本'))); };
@@ -350,11 +363,39 @@
   const pm = new T.PMREMGenerator(R); let envRT = null;
   function bakeEnv() { const hide = [held, runaway, FX.parts, FX.glyphs, shaft, cP, cF, cH, cS, cD, feature]; const vis = hide.map(o => o.visible); hide.forEach(o => { o.visible = false; }); scene.position.y = -2.5; scene.updateMatrixWorld(true); const e = pm.fromScene(scene, .02, .1, 100); scene.position.y = 0; scene.updateMatrixWorld(true); hide.forEach((o, i) => { o.visible = vis[i]; }); if (envRT) envRT.dispose(); envRT = e; scene.environment = e.texture; }
 
-  /* ── 尺寸與畫質：跟不上就一級一級降 ── */
-  let q = phone ? 2 : 3, last = 0, slow = .016, dpr = Math.min(devicePixelRatio || 1, phone ? 1.4 : 1.75); if (/#test(\d)/.test(location.hash)) q = +RegExp.$1;
-  function size() { R.setPixelRatio(dpr); R.setSize(innerWidth, innerHeight, false); FX.resize(Math.round(innerWidth * dpr), Math.round(innerHeight * dpr), q); FX.setH(innerHeight * dpr * (q ? 1 : 1)); cam.aspect = innerWidth / innerHeight; cam.fov = cam.aspect < .8 ? 74 : cam.aspect < 1.2 ? 66 : 58; cam.updateProjectionMatrix(); }
-  addEventListener('resize', size); size();
-  const weaker = () => { if (q === 3) { q = 2; dpr = Math.min(dpr, 1.25); } else if (dpr > 1) dpr = 1; else if (q === 2) q = 1; else if (dpr > .75) dpr = .75; else if (q === 1) { q = 0; moon.castShadow = false; } else return; size(); };
+  /* ── 設定：畫質、清晰度、格數上限、個別特效。自動時會照這台電腦的狀況升降；解析度用總像素封頂 ── */
+  const TIER = { 3: 2.4e6, 2: 1.35e6, 1: .85e6, 0: .7e6 }, NAMES = { auto: '自動', high: '高', mid: '中', low: '低' }, LV = { high: 3, mid: 2, low: 1 }, gl = R.getContext(), tq = gl.getExtension('EXT_disjoint_timer_query_webgl2'), info = gl.getExtension('WEBGL_debug_renderer_info');
+  const card = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : '', soft = !TEST && /swiftshader|llvmpipe|basic render|software/i.test(card);
+  const set = Object.assign({ quality: 'auto', sharp: 100, fps: 0, off: {} }, store.get('settings', {})), memo = store.get('auto', null); let q = 2, scale = 1;
+  if (LV[set.quality]) q = LV[set.quality]; else if (memo) [q, scale] = memo; else if (soft) { q = 0; scale = .8; } else if (phone) scale = .85; if (/#test(\d)/.test(location.hash)) { q = +RegExp.$1; scale = 1; }
+  const has = { shadow: () => q > 1, dof: () => q > 0, glow: () => q > 0, sparks: () => true }, on = k => has[k]() && !set.off[k];
+  let rebake = false;
+  function size() {
+    const w = innerWidth, h = innerHeight, z = scale * set.sharp / 100, dpr = clamp(Math.sqrt(TIER[q] * z * z / (w * h)), .35, Math.min(devicePixelRatio || 1, 2)); R.setPixelRatio(dpr); R.setSize(w, h, false); FX.resize(Math.round(w * dpr), Math.round(h * dpr), { post: q > 0 && (on('glow') || on('dof')), aa: q > 2 ? 4 : q > 1 ? 2 : 0, ao: q > 2, wide: q > 1 }); FX.setH(h * dpr); cam.aspect = w / h; cam.fov = cam.aspect < .8 ? 74 : cam.aspect < 1.2 ? 66 : 58; cam.updateProjectionMatrix();
+    const candle = q > 2 && !phone && on('shadow'); if (heart.castShadow !== candle) { heart.castShadow = candle; if (candle) heart.shadow.needsUpdate = rebake = true; } FX.shelfDark.value = candle ? 0 : .42; moon.castShadow = on('shadow'); moon.shadow.autoUpdate = q > 2; pool[2].l.visible = q > 1; FX.post.bloom = on('glow') ? .15 : 0; FX.post.parts = on('sparks') ? (q > 1 ? 1 : .6) : .18;
+  }
+  addEventListener('resize', size); document.addEventListener('visibilitychange', () => { last = 0; skip = Math.max(skip, 20); sum = cnt = 0; });
+  const save = () => store.set('settings', set), slack = () => (set.fps ? 1000 / set.fps * 1.15 : 20), failed = {};
+  let okay = 0, sum = 0, cnt = 0, gms = 0, qry = null, skip = 40, fpsNow = 0, bench = null;
+  function down1(hard) { failed[q + '|' + (scale > .99)] = 1; if (hard && q > 1) { q = 1; scale = 1; } else if (q === 3) { q = 2; scale = 1; } else if (scale > .7) scale *= .82; else if (q > 0) { q--; scale = 1; } else return; size(); store.set('auto', [q, scale]); }
+  function up1() { const n = scale < .99 ? [q, 1] : [q + 1, 1]; if (n[0] > (phone ? 2 : 3) || failed[n[0] + '|true']) return; [q, scale] = n; size(); store.set('auto', [q, scale]); skip = 40; }
+  function judge(ms) {                                             /* 每 0.7 秒左右看一次：慢了就降，有餘裕才試著升；試過不行的這次就不再試 */
+    if (skip > 0) { skip -= Math.max(1, ms / 16); return; } sum += Math.min(ms, 2000); if (++cnt < (ms > 200 ? 3 : 8) || sum < 700) return; const a = sum / cnt; sum = cnt = 0; fpsNow = 1000 / a; tell(); if (bench) return bench(a); if (set.quality !== 'auto') return;
+    if (a > slack() * 1.08) { okay = 0; skip = 20; down1(a > 45 && !set.fps); } else if (tq && gms ? gms < (q === 2 ? 4.5 : 6) : a < slack() * .92) { if (++okay > (tq ? 5 : 12)) { okay = 0; up1(); } } else okay = 0;
+  }
+  function timed(f) { if (!tq) return f(); if (qry && gl.getQueryParameter(qry, gl.QUERY_RESULT_AVAILABLE)) { if (!gl.getParameter(tq.GPU_DISJOINT_EXT)) { const v = gl.getQueryParameter(qry, gl.QUERY_RESULT) / 1e6; gms = gms ? gms * .8 + v * .2 : v; } gl.deleteQuery(qry); qry = null; } if (qry) return f(); const k = gl.createQuery(); gl.beginQuery(tq.TIME_ELAPSED_EXT, k); f(); gl.endQuery(tq.TIME_ELAPSED_EXT); qry = k; }
+
+  /* 幫我測：從高往下實際跑，第一個夠順的就用它 */
+  function test() {
+    if (bench) return; const L = [[3, 1], [2, 1], [2, .8], [1, 1], [1, .75], [0, .8]].filter(a => !phone || a[0] < 3), R0 = []; let i = 0; const cap = set.fps; set.quality = 'auto'; Object.keys(failed).forEach(k => delete failed[k]); const use = () => { [q, scale] = L[i]; skip = 16; sum = cnt = 0; size(); $('sTest').textContent = `測試中…（${NAMES[['low', 'low', 'mid', 'high'][q]]}）`; };
+    $('sTest').disabled = true; set.fps = 0; bench = a => { R0.push([a, i]); const enough = cap ? 1000 / cap : 19; if (a > enough && i < L.length - 1) { i = a > 60 && i < 3 && L[i][0] > 1 ? L.findIndex(x => x[0] === 1) : i + 1; return use(); } bench = null; set.fps = cap; const best = a <= enough ? i : R0.sort((x, y) => x[0] - y[0])[0][1];[q, scale] = L[best]; for (let k = 0; k < best; k++) failed[L[k][0] + '|' + (L[k][1] > .99)] = 1; size(); store.set('auto', [q, scale]); save(); skip = 30; $('sTest').disabled = false; $('sTest').textContent = '重新測一次'; paint(); PK.announce('測好了'); }; use();
+  }
+  /* 面板 */
+  const panel = $('setting'), P = { q: PK.seg('sQ', v => { set.quality = v; set.off = {}; if (v === 'auto') { q = 2; Object.keys(failed).forEach(k => delete failed[k]); } else q = LV[v]; scale = 1; skip = 30; sum = cnt = 0; size(); save(); paint(); }), f: PK.seg('sF', v => { set.fps = +v; skip = 20; sum = cnt = 0; save(); }), s: PK.range('sS', v => { set.sharp = v; clearTimeout(P.t); P.t = setTimeout(() => { size(); save(); skip = 20; tell(); }, 120); }, { fmt: v => v + '%' }) };
+  PK.$$('#setting [data-fx]').forEach(b => { b.onchange = () => { if (b.checked) delete set.off[b.dataset.fx]; else set.off[b.dataset.fx] = 1; size(); save(); skip = 20; }; });
+  function tell() { if (panel.hidden) return; const c = R.domElement, g = card.replace(/^ANGLE \((?:[^,]+, )?/, '').replace(/ (Direct3D|OpenGL|\(0x).*$/i, '').replace(/\)$/, ''); $('sNow').textContent = `現在每秒 ${fpsNow ? Math.round(fpsNow) : '—'} 格，${['最低', '低', '中', '高'][q]}畫質，${c.width}×${c.height}` + (g ? `。顯示卡：${g}` : ''); $('sSoft').hidden = !soft; }
+  function paint() { P.q.set(set.quality, true); P.f.set(String(set.fps), true); P.s.set(set.sharp, true); PK.$$('#setting [data-fx]').forEach(b => { b.checked = on(b.dataset.fx); b.disabled = !has[b.dataset.fx](); }); tell(); }
+  $('qual').onclick = () => { panel.hidden = !panel.hidden; $('qual').setAttribute('aria-expanded', String(!panel.hidden)); if (!panel.hidden) { paint(); panel.querySelector('button').focus({ preventScroll: true }); } }; $('sX').onclick = () => { panel.hidden = true; $('qual').setAttribute('aria-expanded', 'false'); $('qual').focus(); }; $('sTest').onclick = test;
 
   /* ── 每一步 ── */
   const wide = () => innerWidth > 760, damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), spring = (p, v, to, k, c, dt) => { v.x += ((to.x - p.x) * k - v.x * c) * dt; v.y += ((to.y - p.y) * k - v.y * c) * dt; v.z += ((to.z - p.z) * k - v.z * c) * dt; p.addScaledVector(v, dt); };
@@ -369,7 +410,7 @@
     } else if (mode === 'back') {
       const b = target; if (mt0 < 0) { u.open(clamp(-mt0 * 2, 0, 1), dt); held.position.addScaledVector(V, dt * .3); } else { if (u.k > 0) u.open(Math.max(0, u.k - dt * 3), dt); const s1 = b.h / (BH + .04); if (mt0 < .8 && !RM()) { slot(b, .5); for (let i = 0; i < 3; i++) spring(held.position, V, want, 60, 13.5, dt / 3); held.quaternion.slerp(qShelf(b), 1 - Math.exp(-dt * 9)); held.scale.setScalar(damp(held.scale.x, s1, 8, dt)); if (Math.random() < dt * 50) FX.emit(1, { x: held.position.x, y: held.position.y, z: held.position.z, spread: .3, speed: .2, life: .9, size: .04 }); } else { const k = RM() ? 1 : clamp((mt0 - .8) / .24, 0, 1); held.position.copy(slot(b, .5 * (1 - k * k))); held.quaternion.copy(qShelf(b)); held.scale.setScalar(s1); u.open(0); if (k >= 1) { held.visible = false; place(b, 'home'); target = null; mode = ''; if (!RM()) FX.emit(14, { x: b.pos.x + b.out.x * .25, y: b.pos.y - b.h / 2, z: b.pos.z + b.out.z * .25, spread: .2, speed: .3, life: .7, size: .03, color: [.8, .66, .45] }); } } }
     } else if (mode === 'fly' && thrown) { const o = thrown; o.t += dt; held.position.copy(o.b.position); held.quaternion.copy(o.b.quaternion); gust(held.position, o.b.velocity, 1.6); if ((o.t > 1.2 && o.b.sleepState === 2) || o.t > 5) { target = o.bk; V.set(0, 2.6, 0); world.removeBody(o.b); thrown = null; mode = 'back'; mt0 = -.45; FX.emit(60, { x: held.position.x, y: held.position.y, z: held.position.z, spread: .5, speed: .9, vy: 1, life: 1.3, size: .05 }); cS.position.set(held.position.x, .035, held.position.z); cS.rotation.set(-Math.PI / 2, 0, 0); cSt = 1.2; } }
-    u.glow = damp(u.glow, dg, 6, dt); pageM.emissiveIntensity = u.glow * .5 + Math.max(0, mt0 - 1.45) * (mode === 'open' ? 7 : 0); hl.intensity = damp(hl.intensity, ds * 1.5 + u.glow * 1.6 + (here >= 0 ? 3.2 : .5), 5, dt); FX.post.dof = damp(FX.post.dof, ds * (mode === 'open' ? 1 : .85), 5, dt); FX.post.focus = 1.75;
+    u.glow = damp(u.glow, dg, 6, dt); pageM.emissiveIntensity = u.glow * .5 + Math.max(0, mt0 - 1.45) * (mode === 'open' ? 7 : 0); hl.intensity = damp(hl.intensity, ds * 1.5 + u.glow * 1.6 + (here >= 0 ? 3.2 : .5), 5, dt); FX.post.dof = damp(FX.post.dof, (on('dof') ? ds : 0) * (mode === 'open' ? 1 : .85), 5, dt); FX.post.focus = 1.75;
     cH.userData.k.value = damp(cH.userData.k.value, cHto && ds && !grab.on ? 1 : 0, cHto ? 1.9 : 7, dt); cH.visible = cH.userData.k.value > .01; if (cH.visible) { cH.position.set(0, 0, -.34).applyQuaternion(cam.quaternion).add(held.position); cH.quaternion.copy(cam.quaternion); cH.scale.setScalar(wide() ? .86 : .66); }
   }
   function step(dt) {
@@ -392,11 +433,22 @@
     cSt = Math.max(0, cSt - dt); cS.userData.k.value = damp(cS.userData.k.value, cSt > .35 ? 1 : 0, cSt > .35 ? 5 : 6, dt); cS.visible = cS.userData.k.value > .01; cD.userData.k.value = damp(cD.userData.k.value, cDk, cDk ? .8 : 1.6, dt); cD.visible = cD.userData.k.value > .01; heart.intensity = 165 + Math.sin(still * 8) * 1.6 + Math.sin(still * 13.7) * 1.1;
     dome = damp(dome, domeTo, .75, dt); sky.visible = dome > .002; sky.userData; sky.material.uniforms.k.value = dome; { const k = dome * dome * (3 - 2 * dome); petals.forEach(p => { p.rotation.x = -k * 1.75; }); } FX.post.pulse = Math.max(0, FX.post.pulse - dt * 1.5); FX.stepParts(dt, still);
   }
+  let last = 0, nf = 0;
   function tick(now) {
-    requestAnimationFrame(tick); if (frame || TEST) return; const t = now / 1000, dt = last ? Math.min(.05, Math.max(.001, t - last)) : .016; if (last && !document.hidden) slow = slow * .95 + Math.min(.2, t - last) * .05; last = t; step(dt); FX.render(scene, cam, time); if (time > 3 && slow > .027) { slow = .016; tick.n = (tick.n || 0) + 1; weaker(); }
+    requestAnimationFrame(tick); if (frame || TEST) { last = 0; return; } const t = now / 1000, gap = last ? t - last : .016; if (set.fps && last && gap < 1 / set.fps - .003) return; last = t; if (gap < 4) judge(gap * 1000);
+    if (point) { const e = point; point = null; if (!down) show(e); }
+    const dt = Math.min(.1, Math.max(.001, gap)), n = Math.ceil(dt / .034); for (let i = 0; i < n; i++) step(dt / n);   /* 慢的時候補步數，動作不會變成慢動作 */
+    if (rebake) { rebake = false; bake.forEach(m => { m.castShadow = true; }); heart.shadow.needsUpdate = true; tick.off = 2; } else if (tick.off && !--tick.off) bake.forEach(m => { m.castShadow = false; });
+    if (q === 2) moon.shadow.needsUpdate = (nf++ & 1) === 0; timed(() => FX.render(scene, cam, time));
   }
-  lamps(true); step(.016); bake.forEach(m => { m.castShadow = true; }); bakeEnv(); heart.shadow.needsUpdate = !phone; bakeEnv(); FX.render(scene, cam, 0); bake.forEach(m => { m.castShadow = false; }); requestAnimationFrame(tick);
+  /* 開門前把所有特效先畫過一次：不然第一次拿書、第一次開頂時，瀏覽器才現場編譯，會頓一下 */
+  function warm() {
+    const L = [held, runaway, cH, cS, cD, cP, cF, sky, FX.glyphs, FX.parts, ...wings.map(w => w.orb)], v = L.map(o => [o.visible, o.frustumCulled]); L.forEach(o => { o.visible = true; o.frustumCulled = false; }); const K = [cH, cS, cD].map(c => c.userData.k); K.forEach(k => { k.value = .5; }); held.traverse(o => { o.visible = true; o.frustumCulled = false; }); held.position.set(0, 1.6, 3);
+    FX.post.dof = .5; FX.post.pulse = .5; scene.traverse(o => { if (o.isMesh || o.isInstancedMesh) { o.userData.fc = o.frustumCulled; o.frustumCulled = false; } }); FX.render(scene, cam, 0); scene.traverse(o => { if ('fc' in o.userData) { o.frustumCulled = o.userData.fc; delete o.userData.fc; } }); K.forEach(k => { k.value = 0; }); L.forEach((o, i) => { [o.visible, o.frustumCulled] = v[i]; }); held.userData.open(0); FX.post.dof = FX.post.pulse = 0;
+  }
+  size(); lamps(true); step(.016); bake.forEach(m => { m.castShadow = true; }); heart.shadow.needsUpdate = heart.castShadow; bakeEnv(); bakeEnv(); bake.forEach(m => { m.castShadow = false; }); heart.shadow.needsUpdate = false; warm(); requestAnimationFrame(tick);
+  if (soft) setTimeout(() => hint('瀏覽器沒有開硬體加速，3D 會很慢。按右上角「設定」看怎麼打開。', 12000), 1500);
   hint(read.size ? `歡迎回來。你讀過 ${read.size} 本，點亮了 ${count()} 盞燈。` : '點書拿下來，點地板走過去，拖曳看四周。每面牆讀一本，就點亮一盞燈。', 11000);
-  if (TEST) window.LIB = { SPELL, gifts, gProp, odd, S, V, held, books, wings, bodies, toWing, pick, openBook, shut, putBack, toss, tapAt, aim, escape, lift, markRead, lamps, openDome, later, runaway, bookOf, R, cam, FX, scene, run(s, d) { for (let i = 0, n = Math.round(s / (d || 1 / 60)); i < n; i++) step(d || 1 / 60); }, draw() { FX.render(scene, cam, time); }, weaker, get q() { return [q, dpr]; }, get cur() { return cur; }, get mode() { return mode; }, get esc() { return esc; }, set esc(v) { esc = v; }, get dome() { return dome; }, get frame() { return frame; }, get reading() { return reading; } };
+  if (TEST) window.LIB = { SPELL, gifts, gProp, odd, S, V, held, books, wings, bodies, toWing, pick, openBook, shut, putBack, toss, tapAt, aim, escape, lift, markRead, lamps, openDome, later, runaway, bookOf, R, cam, FX, scene, run(s, d) { for (let i = 0, n = Math.round(s / (d || 1 / 60)); i < n; i++) step(d || 1 / 60); }, draw() { FX.render(scene, cam, time); }, down1, gl, setQ(a, b) { q = a; scale = b || 1; size(); }, get q() { return [q, scale, R.getPixelRatio(), gms]; }, set_: set, judge, get cur() { return cur; }, get mode() { return mode; }, get esc() { return esc; }, set esc(v) { esc = v; }, get dome() { return dome; }, get frame() { return frame; }, get reading() { return reading; } };
   }
 })();

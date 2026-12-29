@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW" data-skin="card">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>「明年一定會開始」｜每日小專案</title>
+<meta name="description" content="把新年願望存進行事曆，它會退回來：找不到「明年」這一天。留下一件，約好第一次，再存一遍。">
+<script src="../../../assets/kit/kit.js" data-use="field choice table stamp bars yearmap ics copy toast burst"></script>
+<style>
+/* 元旦清晨、太陽還沒出來的紫色天；整年只有約好的那一格是日出的顏色 */
+:root{ --pk-bg:#cbc3e3; --pk-ink:#221a3f; --pk-accent:#9c2a10; --pk-h1:clamp(33px,5.2vw,68px); }
+.pk-hero h1{ text-indent:-.45em; }      /* 開頭的引號凸出去，字才對齊 */
+#eMore{ margin:14px 0 0; } #eMore:empty{ display:none; }
+.pk-panel .pk-stamp{ float:right; margin:-4px 0 0 12px; }
+.pk-table .no{ color:var(--pk-bad); font-weight:600; }
+#wish{ resize:vertical; }
+#hint{ margin:-4px 0 0; }
+#form .pk-field{ margin-bottom:16px; }
+@media (min-width:860px){ .pk-hero.is-corner > .pk-wrap.has-side{ grid-template-columns:minmax(0,1fr) minmax(0,1.15fr); align-items:center; } }
+</style>
+</head>
+<body>
+<a class="pk-home" href="../../../index.html">← 回首頁</a>
+
+<header class="pk-hero is-corner">
+  <div class="pk-wrap has-side">
+    <div>
+      <h1>「明年一定會開始」</h1>
+      <p class="pk-lede" id="lede"><span data-y></span> 年攤開來，每天一格，還空著。寫下你明年想做的事，我們把它存進去。</p>
+      <label class="pk-field is-full">一行一件，最多六件
+        <textarea id="wish" rows="3" maxlength="240" placeholder="運動"></textarea></label>
+      <div class="pk-row">
+        <button class="pk-btn" id="save1" type="button">存進行事曆</button>
+        <button class="pk-btn is-ghost" id="lend" type="button">還沒想到，借我三件</button>
+      </div>
+    </div>
+    <div id="year0"></div>
+  </div>
+</header>
+
+<main>
+  <section class="pk-beat pk-wrap" id="err" hidden>
+    <span class="pk-ch">一・存檔失敗</span>
+    <h2>行事曆把它退回來了。</h2>
+    <div class="pk-panel">
+      <span class="pk-stamp" id="stamp">未儲存</span>
+      <table class="pk-table">
+        <tr><th scope="row">標題</th><td id="eName"></td></tr>
+        <tr><th scope="row">日期</th><td>明年<br><span class="no">✗ 找不到這一天</span></td></tr>
+        <tr><th scope="row">時間</th><td>有空的時候<br><span class="no">✗ 讀不懂</span></td></tr>
+        <tr><th scope="row">地點</th><td>（空白）<br><span class="no">✗ 必填</span></td></tr>
+      </table>
+      <p class="pk-note" id="eMore"></p>
+    </div>
+    <p class="rv">行事曆很笨，它只收三樣東西：哪一天、幾點、在哪裡。「明年」有三百多天，每一天都可以，於是輪不到任何一天。</p>
+    <p class="rv">慕尼黑大學有兩位心理學家，向學生要的也是這幾樣。聖誕節前一週，他們出了一份作業：平安夜那天的下午和晚上是怎麼過的，寫成報告，兩天內交。那兩天，德國全國放假。</p>
+    <p class="rv">抽籤抽中的一組要多做一個動作，在說明單上寫下打算什麼時候寫、坐在哪裡寫。像是「隔天吃完早餐」、「客廳安靜的那個角落」。</p>
+    <p class="rv">什麼都沒多寫的那組，<b>32%</b> 準時完成。寫了時間地點的那組呢？</p>
+    <div class="pk-choice is-cols" role="group" aria-label="猜猜看有多少人準時完成" id="guess">
+      <button type="button" value="38">38%<small>差不多，紙條沒什麼用</small></button>
+      <button type="button" value="52">52%<small>過半，有點用</small></button>
+      <button type="button" value="71">71%<small>翻倍還多</small></button>
+    </div>
+    <div id="ans" hidden>
+      <div id="bars" role="img" aria-label="準時完成的比例：沒寫時間地點 32%，寫了 71%"></div>
+      <p>作業一樣，假期一樣，差在一張說明單上多了兩行字。</p>
+      <button class="pk-btn" id="toPick" type="button">那我每一件都來約</button>
+    </div>
+  </section>
+
+  <section class="pk-beat pk-wrap" id="pick" hidden>
+    <span class="pk-ch">二・叫號</span>
+    <h2 id="pTitle">先等一下，一次只能進來一件。</h2>
+    <p>2012 年有人接著試：給一份五天的待辦清單，有人的單子上寫一件，有人寫六件，再請其中一半的人替每件事排好時間、地點、做法。</p>
+    <p>只有一件的人，排了有幫助。有六件的人，排了看不出幫助。一件一件往下排的時候，最先看清楚的是它們有多難塞在一起，決心就鬆掉了。</p>
+    <p id="pAsk"><b>所以留一件。其他的不是劃掉，是在外面等叫號。</b></p>
+    <div class="pk-choice" role="group" aria-label="留下哪一件" id="list"></div>
+  </section>
+
+  <section class="pk-beat pk-wrap is-wide" id="make" hidden>
+    <span class="pk-ch">三・重填一次</span>
+    <h2>約第一次就好。</h2>
+    <div class="pk-duo is-read">
+      <div id="form">
+        <label class="pk-field is-full">第一次，要做的那個動作
+          <input id="what" type="text" maxlength="40" autocomplete="off"></label>
+        <p class="pk-note" id="hint" aria-live="polite"></p>
+        <p><button class="pk-btn is-ghost is-small" id="idea" type="button">借一句</button></p>
+        <div class="pk-row">
+          <label class="pk-field">哪一天 <input id="date" type="date"></label>
+          <label class="pk-field">幾點 <input id="time" type="time"></label>
+        </div>
+        <label class="pk-field is-full">在哪裡，或接在哪件事後面
+          <input id="place" type="text" maxlength="40" autocomplete="off" placeholder="河堤入口／刷完牙的浴室"></label>
+        <label class="pk-field is-full">那天要是泡湯了，改到
+          <select id="back"><option value="1">隔天，同一個時間</option><option value="7">下週同一天，同一個時間</option></select></label>
+        <label class="pk-check"><input type="checkbox" id="rep"><span>整年每週重複</span></label>
+      </div>
+      <div class="pk-view">
+        <div class="pk-panel">
+          <table class="pk-table" aria-label="行事曆目前讀到的內容">
+            <tr><th scope="row">標題</th><td id="vWhat"></td></tr>
+            <tr><th scope="row">日期</th><td id="vDate"></td></tr>
+            <tr><th scope="row">時間</th><td id="vTime"></td></tr>
+            <tr><th scope="row">地點</th><td id="vPlace"></td></tr>
+            <tr><th scope="row">備用</th><td id="vBack"></td></tr>
+          </table>
+          <p class="pk-row" style="margin:20px 0 0"><button class="pk-btn" id="save2" type="button">再存一次</button></p>
+          <p class="pk-out" id="msg" aria-live="polite"></p>
+        </div>
+        <p class="pk-note" id="wait"></p>
+      </div>
+    </div>
+    <div id="gym" hidden>
+      <h3>這一格先不給勾。</h3>
+      <p>2016 年，美國一間健身房找了 877 位會員。一組把接下來兩週哪天去、幾點去全部排好，另一組回想自己過去哪幾天去過。兩週後數進場紀錄，兩組幾乎沒差：</p>
+      <ul class="pk-facts"><li><b>2.6<small>次</small></b>沒排的人，兩週平均</li><li><b>2.3<small>次</small></b>排好排滿的人，兩週平均</li></ul>
+      <p>排計畫對「那一份報告」有用，對「以後每一次」沒有。研究者的猜測是，天天都有下一次機會的事，錯過這次也不痛。所以這裡一次收一格，做完再回來約下一格。</p>
+    </div>
+  </section>
+
+  <section class="pk-beat pk-wrap is-wide" id="done" hidden>
+    <span class="pk-ch">四・已儲存</span>
+    <span class="pk-mega" id="mega"></span>
+    <div id="year1" style="margin:28px 0 0"></div>
+    <p class="pk-legend"><span><i style="--c:var(--pk-accent)"></i>約好的</span><span><i style="--c:var(--pk-ink)"></i>做完的</span><span><i style="--c:color-mix(in oklab, var(--pk-ink) 15%, var(--pk-bg))"></i>空著就好</span></p>
+    <p class="pk-pull" id="line"></p>
+    <div class="pk-row">
+      <button class="pk-btn" id="ics" type="button">放進我的行事曆（.ics）</button>
+      <button class="pk-btn is-ghost" id="copy" type="button">複製這句，傳給一個人</button>
+    </div>
+    <div class="pk-panel">
+      <h3 id="qBack"></h3>
+      <div class="pk-row">
+        <button class="pk-btn is-small" id="did" type="button">做完了，約下一次</button>
+        <button class="pk-btn is-small is-ghost" id="miss" type="button">泡湯了，用備用的那天</button>
+        <button class="pk-btn is-small is-ghost" id="edit" type="button">改這一格</button>
+        <button class="pk-btn is-small is-ghost" id="swap" type="button">換一件事</button>
+      </div>
+      <p class="pk-out" id="said" aria-live="polite"></p>
+    </div>
+    <details class="pk-fold"><summary>這一招有多可靠</summary>
+      <p>2006 年有人把 94 項測試合起來算，先說好何時何地，效果是中等偏大。但它擅長的是「容易忘、容易拖的一次」，遇到要重複一整年的事就弱得多，那間健身房就是例子。</p>
+      <p>養成習慣是另一回事。倫敦大學學院追蹤過一群每天練同一個小動作的人，平均 66 天才變得像反射，快的 18 天，慢的推估要 254 天。漏掉一次影響不大，常常漏才會前功盡棄。</p></details>
+    <div class="rv">
+      <h2 id="end"></h2>
+      <p>第一行那句話，現在可以這樣說了。行事曆收得下，你也聽得懂。</p>
+    </div>
+  </section>
+</main>
+
+<footer class="pk-foot">資料來源：Gollwitzer &amp; Brandstätter（1997）、Dalton &amp; Spiller（2012）、Carrera 等（2018）、Lally 等（2010）</footer>
+
+<script>
+'use strict';
+const LS = 'nyday27.', store = PK.store(LS), $ = PK.$;
+
+/* ── 純函式 ── */
+const two = v => String(v).padStart(2, '0');
+const iso = d => d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate());
+const day = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const targetYear = now => now.getFullYear() + (now.getMonth() >= 10 ? 1 : 0);      /* 十一月起，「明年」才是下一本 */
+const parse = t => [...new Set(t.split(/[\n、，,]+/).map(s => s.trim().slice(0, 40)).filter(Boolean))].slice(0, 6);
+const addDays = (s, n) => { const d = day(s); d.setDate(d.getDate() + n); return iso(d); };
+const sayDate = s => { const d = day(s); return `${d.getMonth() + 1} 月 ${d.getDate()} 日`; };
+const week = s => '星期' + '日一二三四五六'[day(s).getDay()];
+function sayTime(t) {
+  const [h, m] = t.split(':').map(Number);
+  const p = h < 5 ? '凌晨' : h < 12 ? '早上' : h < 13 ? '中午' : h < 18 ? '下午' : '晚上';
+  return p + ' ' + (h > 12 ? h - 12 : h) + ':' + two(m);
+}
+/* 這些字行事曆收得下，但到了那天你會不知道要做什麼 */
+function vague(s) {
+  const m = s.match(/有空|找時間|盡量|儘量|努力|認真|好好|養成|習慣|持續|常常|經常|每天|每週|開始|早點|改天|變得|更|多(?=[運讀看喝睡陪走吃存寫練動])|少(?=[吃喝滑花買看])/);
+  return m ? m[0] : '';
+}
+function idea(w) {
+  const L = [[/運動|健身|跑|瘦|減|走|肌/, '穿上鞋，走到巷口再走回來'], [/讀|書|看完/, '翻開床邊那本，讀兩頁'],
+    [/英|日文|日語|韓|語|證照|考|學/, '打開第一課，唸出聲五分鐘'], [/存|錢|理財|投資|記帳/, '轉 1,000 元到另一個帳戶'],
+    [/睡|熬夜|早起/, '把充電器插到客廳去'], [/爸|媽|家人|陪|朋友/, '打一通電話，不用有事'],
+    [/寫|日記|畫|琴|吉他|唱/, '拿出來，擺在桌上，弄五分鐘'], [/收|整理|斷捨離|打掃/, '清空一個抽屜'], [/水|菜|飲食|糖|酒|菸/, '把水壺裝滿，放在桌上']];
+  const hit = L.find(x => x[0].test(w));
+  return hit ? hit[1] : '拿出要用的東西，做五分鐘就停';
+}
+const lack = p => ['what', 'date', 'time', 'place'].filter(k => !p[k]);
+
+/* ── 狀態 ── */
+const today = iso(new Date()), Y = targetYear(new Date());
+let wishes = store.get('wishes', []), pick = store.get('pick', ''), plan = store.get('plan', {}), log = store.get('log', []);
+const keep = () => { store.set('wishes', wishes); store.set('pick', pick); store.set('plan', plan); store.set('log', log); };
+PK.$$('[data-y]').forEach(e => { e.textContent = Y; });
+
+let map0, map1, shown = 0;
+function marks(year) {
+  const o = {};
+  log.forEach(l => { o[l.date] = { c: 'ink', t: '做完：' + l.what }; });
+  if (plan.ok) o[plan.date] = { c: 'accent', t: plan.what };
+  const n = Object.keys(o).filter(k => k.startsWith(year + '-')).length;
+  return [o, n ? `${year} 年，每天一格，${n} 格有記號` : `${year} 年，每天一格，全部空白`];
+}
+function paint() {
+  const y = plan.ok ? day(plan.date).getFullYear() : Y;
+  if (y !== shown || !map0) {
+    shown = y;
+    map0 = PK.yearmap('year0', y, { today }); map1 = PK.yearmap('year1', y, { today });
+  }
+  map0.set(...marks(y)); map1.set(...marks(y));
+}
+
+/* ── 一・退件 ── */
+function reject() {
+  $('eName').textContent = wishes[0];
+  $('eMore').textContent = wishes.length > 1 ? `另外 ${wishes.length - 1} 件也退回來了，理由一模一樣。` : '';
+  $('stamp').classList.remove('is-on');
+  $('err').hidden = true; PK.open('err');
+  setTimeout(() => $('stamp').classList.add('is-on'), 700);
+  PK.announce('存檔失敗：找不到「明年」這一天。');
+}
+$('save1').onclick = () => {
+  const w = parse($('wish').value);
+  if (!w.length) { PK.toast('寫一件就好'); $('wish').focus(); return; }
+  if (plan.ok) { plan = {}; $('done').hidden = true; }
+  wishes = w; pick = ''; keep(); paint();
+  $('pick').hidden = $('make').hidden = true;
+  reject();
+};
+$('lend').onclick = () => { $('wish').value = '運動\n多看書\n早點睡'; $('wish').focus(); };
+
+const guess = PK.choice('guess', v => {
+  guess.mark('71', 'right'); if (v !== '71') guess.mark(v, 'wrong');
+  PK.open('ans', { stay: true });
+  PK.bars('bars', [{ label: '沒寫', v: 32, text: '32%', color: 'var(--pk-dim)' }, { label: '寫了時間地點', v: 71, text: '71%' }], { max: 100 });
+  PK.announce('寫了時間地點的那組，71% 準時完成。');
+}, { once: true });
+$('toPick').onclick = () => { drawPick(); PK.open('pick'); };
+
+/* ── 二・叫號 ── */
+function drawPick() {
+  const one = wishes.length < 2;
+  $('pTitle').textContent = one ? '你寫了一件，剛剛好。' : '先等一下，一次只能進來一件。';
+  $('pAsk').hidden = one;
+  $('list').replaceChildren(...wishes.map(w => PK.el('button', { type: 'button', value: w, 'aria-pressed': w === pick }, w, one ? PK.el('small', null, '請進') : null)));
+}
+PK.choice('list', v => {
+  if (v !== pick) { pick = v; plan = {}; keep(); paint(); }
+  $('done').hidden = true;
+  openForm();
+});
+
+/* ── 三・重填 ── */
+function openForm() {
+  $('what').value = plan.what || ''; $('date').value = plan.date || ''; $('time').value = plan.time || '';
+  $('place').value = plan.place || ''; $('back').value = plan.back || '1';
+  $('what').placeholder = idea(pick);
+  $('date').min = today > Y + '-01-01' ? today : Y + '-01-01'; $('date').max = Y + '-12-31';
+  const rest = wishes.filter(w => w !== pick);
+  $('wait').textContent = rest.length ? `在外面等叫號：${rest.join('、')}` : '';
+  $('msg').textContent = '';
+  view(); $('make').hidden = true; PK.open('make');
+}
+function read() { return { what: $('what').value.trim(), date: $('date').checkValidity() ? $('date').value : '', time: $('time').value, place: $('place').value.trim(), back: $('back').value }; }
+function view() {
+  const p = read(), no = t => PK.el('span.no', null, '✗ ' + t), put = (id, x) => $(id).replaceChildren(x);
+  put('vWhat', p.what || no('還沒寫'));
+  put('vDate', p.date ? `${sayDate(p.date)} ${week(p.date)}` : no($('date').value ? `要在 ${Y} 年，而且還沒過` : '哪一天'));
+  put('vTime', p.time ? sayTime(p.time) : no('幾點'));
+  put('vPlace', p.place || no('在哪裡'));
+  put('vBack', p.date ? `${sayDate(addDays(p.date, +p.back))} ${week(addDays(p.date, +p.back))}` : '—');
+  const v = vague(p.what);
+  $('hint').textContent = v ? `「${v}」到了那天很難照做。改成別人看得見的動作。` : p.what === pick && pick ? '這還是願望的名字。第一次，身體要先做什麼？' : `「${pick}」的第一步，十分鐘內做得完最好。`;
+  return p;
+}
+['what', 'date', 'time', 'place', 'back'].forEach(k => $(k).addEventListener('input', () => { $('msg').textContent = ''; view(); }));
+$('idea').onclick = () => { $('what').value = idea(pick); view(); };
+$('rep').onchange = () => { $('rep').checked = false; PK.open('gym'); };
+$('save2').onclick = () => {
+  const p = view(), L = lack(p);
+  if (L.length) {
+    $('msg').textContent = '還是存不進去，缺' + L.map(k => ({ what: '動作', date: '日期', time: '時間', place: '地點' }[k])).join('、') + '。';
+    $(L[0]).focus(); return;
+  }
+  plan = Object.assign(p, { ok: true }); keep(); finish(true);
+};
+
+/* ── 四・存進去 ── */
+const sentence = () => `${sayDate(plan.date)} ${week(plan.date)}，${sayTime(plan.time)}，${plan.place}：${plan.what}。`;
+function finish(fresh) {
+  paint();
+  $('mega').replaceChildren(String(Object.keys(marks(shown)[0]).filter(k => k.startsWith(shown + '-')).length), PK.el('small', null, `／${map1.days} 格`));
+  $('line').textContent = sentence();
+  $('qBack').textContent = log.length ? `已經做過 ${log.length} 次。這一次呢？` : '過了那天，回來跟我說一聲。';
+  $('said').textContent = '';
+  $('end').textContent = `「${sayDate(plan.date)}${sayTime(plan.time)} 開始」`;
+  $('lede').textContent = `下一格：${sentence()}`;
+  if (!fresh) { PK.open('done', { stay: true }); return; }
+  $('done').hidden = true; PK.open('done');
+  const c = map1.cell(plan.date);
+  PK.once(c, () => setTimeout(() => PK.burst(c, { n: 46, r: 130, colors: ['accent'] }), 500), '-60px');
+  PK.announce('存進去了。' + sentence());
+}
+PK.ics('ics', () => {
+  const [h, m] = plan.time.split(':').map(Number), d = day(plan.date); d.setHours(h, m);
+  return { title: plan.what, start: d, min: 15, place: plan.place, alarm: 10, note: `要是泡湯了，改到 ${sayDate(addDays(plan.date, +plan.back))} 同一個時間。` };
+}, '第一次');
+PK.copy($('copy'), () => `我約好了：${sentence()}`);
+
+$('did').onclick = () => {
+  if (plan.date > today) { $('said').textContent = `${sayDate(plan.date)}還沒到。提早做了的話，用「改這一格」把日期改成今天。`; return; }
+  log = log.filter(l => l.date !== plan.date).concat({ date: plan.date, what: plan.what });
+  const p = plan; plan = { what: p.what, time: p.time, place: p.place, back: p.back };
+  keep(); paint(); PK.burst('did', { n: 40 });
+  $('done').hidden = true; openForm();
+  PK.toast('這格填滿了。約下一格？');
+};
+$('miss').onclick = () => {
+  plan.date = addDays(plan.date, +plan.back); keep(); finish(false);
+  $('said').textContent = `改到 ${sayDate(plan.date)} ${week(plan.date)}。漏一次影響不大，格子移過去就好。`;
+};
+$('edit').onclick = openForm;
+$('swap').onclick = () => { drawPick(); $('pick').hidden = true; PK.open('pick'); };
+
+/* ── 回訪 ── */
+paint();
+if (wishes.length) $('wish').value = wishes.join('\n');
+if (plan.ok) finish(false);
+</script>
+</body>
+</html>

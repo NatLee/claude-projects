@@ -120,6 +120,17 @@ const KIT = [
   "bytes": 4408
  },
  {
+  "name": "ics",
+  "title": "加進行事曆",
+  "group": "回饋",
+  "since": "2026-12-30",
+  "desc": "按下就下載一個 .ics 檔，手機和電腦的行事曆都打得開。時間照使用者當地的鐘；可以帶地點、備註和提前幾分鐘的提醒。",
+  "use": "PK.ics(btn, () => ({title:'走十分鐘', start:new Date(2027,0,4,7,10), min:30 長度, place:'河堤', note:'…', alarm:10 提前幾分鐘}), '檔名')；要一次好幾件就回傳陣列；回傳 null 不下載。只要文字：PK.ics.text(事件陣列)",
+  "demo": "<button class=\"pk-btn is-small\" id=\"b\">加進行事曆</button>",
+  "js": "PK.ics($('b'),function(){return {title:'走十分鐘',start:new Date(2027,0,4,7,10),place:'河堤'};},'走十分鐘');",
+  "bytes": 2877
+ },
+ {
   "name": "hero",
   "title": "第一屏",
   "group": "敘事",
@@ -534,10 +545,22 @@ const KIT = [
   "demo": "<button class=\"pk-btn is-small\" id=\"t\">冒一句話</button>",
   "js": "$('t').onclick=function(){PK.toast('沙面抹平了。');};",
   "bytes": 1293
+ },
+ {
+  "name": "yearmap",
+  "title": "年曆格",
+  "group": "資料",
+  "since": "2026-12-30",
+  "desc": "一年攤成 12 列、每天一格，用來標出哪幾天發生過什麼。不給 days 就是一整年的空格；給 today 會把過去的日子調淡。格子大小跟著容器寬度走。",
+  "use": "var y = PK.yearmap(el, 2027, {days:{'2027-01-04':'accent', '2027-02-01':{c:'var(--pk-ink)', t:'第二次'}}, today:'2027-01-02', label:'2027 年，兩天有記號'})；y.set(days, label) 換一批記號；y.cell('2027-01-04') 拿到那一格",
+  "demo": "<div id=\"y\" style=\"max-width:460px\"></div>",
+  "js": "PK.yearmap($('y'),2027,{days:{'2027-01-04':'accent','2027-03-14':'ink'},label:'2027 年，兩天有記號'});",
+  "bytes": 2531
  }
 ];
-const KIT_BYTES = 128609;
+const KIT_BYTES = 134042;
 const KIT_USE = {
+"projects/2026-12/2026-12-30-明年一定會開始":{"bars":1,"burst":2,"choice":2,"copy":1,"field":7,"ics":1,"hero":1,"btn":11,"panel":3,"chapter":9,"duo":1,"mega":1,"fold":1,"facts":1,"legend":1,"reveal":5,"gate":8,"once":1,"store":1,"announce":3,"more":1,"stamp":1,"table":2,"toast":2,"yearmap":2},
 "projects/2026-12/2026-12-27-哪顆輪子裂了":{"audio":1,"burst":1,"choice":2,"hero":1,"btn":8,"chapter":7,"band":1,"duo":1,"facts":2,"legend":2,"gate":6,"seq":1,"tween":4,"once":1,"roll":1,"dash":1,"store":1,"announce":1,"more":1,"paper":3,"plot":1,"seg":1,"stamp":3},
 "projects/2026-12/2026-12-26-十二月沒有搖勻":{"drag":1,"field":2,"hero":1,"btn":2,"chapter":5,"duo":1,"mega":2,"legend":2,"color":7,"reveal":3,"gate":2,"tween":1,"store":1,"more":1,"paper":2,"plot":2,"range":2,"stage":1},
 "projects/2026-12/2026-12-25-我抽到我自己":{"bars":1,"field":3,"hero":1,"btn":8,"panel":1,"chapter":5,"band":2,"tick":1,"color":1,"reveal":10,"gate":1,"once":1,"store":1,"announce":6,"more":1,"paper":1},
@@ -692,7 +715,7 @@ const KIT_USE = {
 "projects/2026-08/2026-08-08-一個詞根打開一片字":{"choice":1,"copy":1,"field":1,"hero":1,"btn":7,"panel":2,"chapter":5,"fold":1,"facts":1,"meter":9,"tag":5,"reveal":12,"store":1,"random":2,"more":1,"seg":1},
 "projects/2026-08/2026-08-08-十七點四歲":{"hero":1,"btn":2,"panel":1,"chapter":7,"legend":1,"tick":1,"color":12,"reveal":47,"store":1,"more":1,"range":1,"seg":1,"stage":1,"steps":1,"table":1},
 "projects/2026-08/2026-08-08-你讀第二遍的時候":{"field":6,"btn":13,"meter":3,"tick":1,"color":9,"reveal":12,"tween":1,"store":1,"random":1,"more":1,"paper":2,"range":2,"stage":1,"table":1},
-"projects/2026-08/2026-08-08-換一種語言再問一次":{"hero":1,"btn":3,"chapter":1,"reveal":8,"roll":1,"dash":1,"store":1,"more":1,"paper":2},
+"projects/2026-08/2026-08-08-換一種語言再問一次":{"hero":1,"btn":3,"chapter":1,"fold":1,"facts":1,"legend":1,"reveal":8,"roll":1,"dash":1,"store":1,"more":1,"paper":2},
 "projects/2026-08/2026-08-08-兩分鐘就學會切詞":{"hero":1,"btn":12,"panel":7,"chapter":18,"meter":1,"color":38,"reveal":53,"once":2,"roll":1,"random":1,"more":1,"range":1,"stage":1,"table":1},
 "projects/2026-08/2026-08-08-那個優勢後來不見了":{"field":1,"hero":1,"btn":5,"chapter":7,"tick":1,"color":38,"reveal":33,"once":1,"store":1,"random":1,"more":1,"seg":1,"stage":2,"table":1},
 "projects/2026-08/2026-08-08-睡著之後放給你聽":{"field":4,"hero":1,"btn":8,"panel":2,"chapter":9,"mega":1,"legend":1,"tick":1,"color":21,"reveal":34,"once":1,"roll":1,"store":1,"random":1,"more":1,"range":1,"stage":2,"table":1},
@@ -838,6 +861,7 @@ const KIT_USE = {
 "projects/2026-06/2026-06-25-此刻的世界":{"hero":1,"btn":1,"chapter":1,"mega":1,"facts":1,"tick":1,"color":2,"more":1,"stage":1}
 };
 const PAGE_BYTES = {
+"projects/2026-12/2026-12-30-明年一定會開始":19591,
 "projects/2026-12/2026-12-27-哪顆輪子裂了":24542,
 "projects/2026-12/2026-12-26-十二月沒有搖勻":35507,
 "projects/2026-12/2026-12-25-我抽到我自己":29164,
@@ -992,7 +1016,7 @@ const PAGE_BYTES = {
 "projects/2026-08/2026-08-08-一個詞根打開一片字":87751,
 "projects/2026-08/2026-08-08-十七點四歲":36731,
 "projects/2026-08/2026-08-08-你讀第二遍的時候":55627,
-"projects/2026-08/2026-08-08-換一種語言再問一次":31170,
+"projects/2026-08/2026-08-08-換一種語言再問一次":30771,
 "projects/2026-08/2026-08-08-兩分鐘就學會切詞":75757,
 "projects/2026-08/2026-08-08-那個優勢後來不見了":41748,
 "projects/2026-08/2026-08-08-睡著之後放給你聽":56134,

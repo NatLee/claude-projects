@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>每日小專案｜魔法書庫</title>
 <meta name="description" content="一天一本，可以翻、可以玩、可以拿自己試的互動小書，收在一座夜裡的書庫。">
-<script src="assets/kit/kit.js" data-use="seg range field"></script>
+<script src="assets/kit/kit.js" data-use="seg range field audio"></script>
 <script>
 /* 選過平面版的人，之後都直接去平面版；從平面版按「魔法書庫」（#3d）就改回來 */
 (function () { var s = PK.store('library.'); if (location.hash === '#3d') s.set('flat', false); else if (s.get('flat', false) && !location.hash) location.replace('wall.html'); })();
@@ -18,8 +18,8 @@ html,body{ height:100%; margin:0; overflow:hidden; background:#0d1f24; }
 .top{ position:fixed; z-index:5; inset:0 0 auto; display:flex; align-items:center; gap:12px; padding:14px 18px; pointer-events:none; }
 .top > *{ pointer-events:auto; }
 .top h1{ font:900 20px/1 var(--pk-sans); margin:0 auto 0 0; text-shadow:0 1px 6px #000; }
-.top a,#qual{ color:inherit; font-size:14px; font-weight:700; text-shadow:0 1px 6px #000; white-space:nowrap; }
-#qual{ text-decoration:underline; text-underline-offset:.2em; }
+.top a,.plain{ color:inherit; font-size:14px; font-weight:700; text-shadow:0 1px 6px #000; white-space:nowrap; }
+#qual,#help,#nQuit{ text-decoration:underline; text-underline-offset:.2em; }
 #setting{ position:fixed; z-index:8; right:18px; top:62px; width:min(350px,calc(100vw - 24px)); box-sizing:border-box; max-height:calc(100dvh - 80px); overflow:auto; padding:18px 20px 20px; border-radius:14px; background:#122a30; border:1px solid #4d6a6c; box-shadow:0 20px 50px rgba(0,0,0,.55); }
 #setting[hidden]{ display:none; }
 #setting h2{ font-size:20px; margin:0; } #setting h3{ font:700 15px var(--pk-sans); margin:18px 0 8px; }
@@ -27,7 +27,7 @@ html,body{ height:100%; margin:0; overflow:hidden; background:#0d1f24; }
 #setting .pk-seg{ width:100%; } #setting .pk-seg button{ flex:1; }
 #setting .pk-check{ display:flex; margin:9px 0; } #setting .pk-check:has(:disabled){ opacity:.5; }
 #setting p{ font-size:14px; line-height:1.6; margin:12px 0 0; }
-#qual{ background:none; border:0; padding:6px 0; font-family:inherit; cursor:pointer; }
+.plain{ background:none; border:0; padding:6px 0; font-family:inherit; cursor:pointer; }
 .find{ position:relative; width:min(270px,36vw); }
 .find input{ width:100%; box-sizing:border-box; font:16px var(--pk-sans); color:#22190c; background:#f6ead0; border:0; border-radius:99px; padding:9px 16px; }
 .hits{ position:absolute; top:calc(100% + 8px); right:0; width:min(340px,86vw); margin:0; padding:6px; list-style:none; background:#f6ead0; color:#22190c; border-radius:12px; max-height:60vh; overflow:auto; }
@@ -40,6 +40,17 @@ html,body{ height:100%; margin:0; overflow:hidden; background:#0d1f24; }
 .wings button::before{ content:''; display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:8px; border:2px solid #a99a78; box-sizing:border-box; }
 .wings .lit::before{ background:var(--pk-accent); border-color:var(--pk-accent); box-shadow:0 0 12px 3px rgba(255,190,90,.75); }
 .wings button:hover,.wings [aria-current]{ background:rgba(246,234,208,.16); }
+.wings .shiftgo{ background:var(--pk-accent); color:#22190c; } .wings .shiftgo::before{ display:none; } .wings .shiftgo:hover{ background:#ffd68c; } .wings [hidden]{ display:none; }
+.wings .need{ background:rgba(255,199,102,.3); box-shadow:inset 0 0 0 2px var(--pk-accent); }
+#shift{ position:fixed; z-index:6; top:62px; left:50%; translate:-50%; width:max-content; max-width:min(660px,94vw); box-sizing:border-box; padding:10px 18px; border-radius:14px; background:rgba(8,24,29,.88); text-align:center; } #shift[hidden]{ display:none; }
+#shift .line{ display:flex; align-items:center; justify-content:center; gap:6px 16px; flex-wrap:wrap; font-size:15px; font-weight:700; } #nTime{ font:900 26px/1.2 var(--pk-sans); font-variant-numeric:tabular-nums; min-width:2.4em; } .is-late #nTime{ color:#ff8d73; }
+#nBag{ display:inline-flex; gap:6px; } #nBag button,#nBag i{ font:700 14px/1.3 var(--pk-sans); padding:5px 10px; border-radius:99px; border:1.5px solid var(--pk-accent); color:var(--pk-ink); background:rgba(255,199,102,.2); cursor:pointer; } #nBag i{ width:44px; border:1.5px dashed #7d8c84; background:none; }
+#nClue{ margin:8px 0 2px; font-size:15px; line-height:1.6; }
+#result{ position:fixed; z-index:8; top:50%; left:50%; translate:-50% -50%; width:min(420px,88vw); box-sizing:border-box; padding:28px 30px 30px; border-radius:18px; background:#122a30; box-shadow:0 24px 70px rgba(0,0,0,.6); text-align:center; } #result[hidden]{ display:none; } #result h2{ font-size:26px; line-height:1.4; margin:0 0 .4em; } #result p{ font-size:16px; line-height:1.75; margin:0 0 1.2em; } #result #rStars{ font-size:40px; line-height:1; letter-spacing:.12em; color:var(--pk-accent); margin:0 0 .35em; min-height:0; } #rStars:empty{ display:none; } #result .pk-row{ justify-content:center; }
+#guide{ position:fixed; z-index:5; left:18px; bottom:84px; padding:16px 20px 18px; border-radius:14px; background:rgba(8,24,29,.88); font-size:15px; } #guide[hidden]{ display:none; }
+#guide dl{ display:grid; grid-template-columns:auto auto; gap:8px 16px; align-items:center; margin:0 0 14px; } #guide dt{ font-weight:700; } #guide dd{ margin:0; } #guide .touch,#guide.is-touch .keys{ display:none; } #guide.is-touch .touch{ display:grid; }
+#guide kbd{ display:inline-block; min-width:26px; box-sizing:border-box; text-align:center; font:700 14px/24px var(--pk-sans); padding:0 6px; margin-right:5px; border-radius:6px; background:#f6ead0; color:#22190c; box-shadow:0 2px 0 #a8956a; }
+body.is-night .find,body.is-hold #guide,body.is-open #guide{ visibility:hidden; }
 #tip{ position:fixed; z-index:6; left:0; top:0; pointer-events:none; background:#f6ead0; color:#22190c; font:700 15px/1.4 var(--pk-sans); padding:6px 12px; border-radius:8px; max-width:260px; opacity:0; transition:opacity .15s; }
 #tip.on{ opacity:1; }
 #hint{ position:fixed; z-index:4; left:50%; bottom:86px; translate:-50%; margin:0; width:max-content; max-width:88vw; text-align:center; font-weight:700; font-size:16px; line-height:1.6; padding:9px 20px; border-radius:16px; background:rgba(8,24,29,.84); transition:opacity .6s; pointer-events:none; }
@@ -60,7 +71,7 @@ body.is-open::after{ display:none; } body.is-open .top,body.is-open .wings{ opac
 #read iframe{ width:100%; height:100%; border:0; background:#fff; }
 @media (max-width:760px){
   .top{ padding:10px 12px; gap:10px; } .top h1{ font-size:17px; }
-  .wings{ justify-content:flex-start; }
+  .wings{ justify-content:flex-start; } #guide{ left:12px; bottom:auto; top:62px; } #shift{ top:54px; padding:8px 12px; } #shift .line{ gap:5px 10px; } #nBag button{ padding:5px 8px; } #nBag i{ width:26px; }
   #card{ inset:auto 0 0; top:auto; translate:none; width:auto; padding:54px 20px calc(20px + env(safe-area-inset-bottom)); background:linear-gradient(transparent,rgba(6,18,22,.94) 60px); }
   #card h2{ font-size:25px; } #card p{ font-size:16px; line-height:1.7; margin-bottom:.9em; }
   body.is-hold::after{ display:none; }
@@ -73,11 +84,25 @@ body.is-open::after{ display:none; } body.is-open .top,body.is-open .wings{ opac
 <header class="top">
   <h1>每日小專案</h1>
   <div class="find"><input id="q" type="search" autocomplete="off" aria-label="找書" placeholder="找一本書"><ul class="hits" id="hits"></ul></div>
-  <button id="qual" type="button" aria-expanded="false" aria-controls="setting">設定</button>
+  <button id="help" class="plain" type="button" aria-expanded="false" aria-controls="guide" aria-label="操作說明">？</button>
+  <button id="qual" class="plain" type="button" aria-expanded="false" aria-controls="setting">設定</button>
   <a href="wall.html" id="flat">平面版</a>
 </header>
 <p id="hint" role="status"></p>
-<nav class="wings" id="wings" aria-label="走到哪面書牆"></nav>
+<nav class="wings" id="wings" aria-label="走到哪面書牆"><button class="shiftgo" id="nightBtn" type="button">開始夜班</button></nav>
+<section id="shift" hidden aria-label="夜班">
+  <div class="line"><b id="nTime">0:00</b><span id="nCount"></span><span id="nBag"></span><button class="plain" id="nQuit" type="button">下班</button></div>
+  <p id="nClue" role="status" hidden></p>
+</section>
+<section id="result" hidden role="dialog" aria-labelledby="rTitle"><p id="rStars" role="img"></p><h2 id="rTitle"></h2><p id="rText"></p><div class="pk-row"><button class="pk-btn" id="rNext" type="button"></button><button class="pk-btn is-ghost" id="rBack" type="button">回去看書</button></div></section>
+<aside id="guide" hidden aria-label="操作說明">
+  <dl class="keys">
+    <dt><kbd>↑</kbd><kbd>↓</kbd></dt><dd>前進、後退</dd><dt><kbd>←</kbd><kbd>→</kbd></dt><dd>轉身</dd><dt><kbd>A</kbd><kbd>D</kbd></dt><dd>左右平移</dd>
+    <dt>拖曳</dt><dd>看四周</dd><dt>滾輪</dt><dd>拉近看書名</dd><dt>點書</dt><dd>拿下來</dd><dt>抓著書甩</dt><dd>丟出去</dd><dt><kbd>Esc</kbd></dt><dd>放回去</dd>
+  </dl>
+  <dl class="touch"><dt>點地板</dt><dd>走過去</dd><dt>滑動</dt><dd>看四周</dd><dt>兩指</dt><dd>拉近看書名</dd><dt>點書</dt><dd>拿下來</dd><dt>抓著書甩</dt><dd>丟出去</dd></dl>
+  <button class="pk-btn is-small" id="gX" type="button">知道了</button>
+</aside>
 <aside id="setting" hidden aria-label="設定">
   <div class="head"><h2>設定</h2><button class="pk-btn is-ghost is-small" id="sX" type="button">關閉</button></div>
   <h3 id="sQt">畫質</h3>
@@ -88,6 +113,8 @@ body.is-open::after{ display:none; } body.is-open .top,body.is-open .wings{ opac
   <label class="pk-range">場景清晰度 <output></output><input type="range" id="sS" min="50" max="130" step="10" value="100"></label>
   <h3 id="sFt">每秒最多幾格（30 比較省電）</h3>
   <div class="pk-seg" id="sF" role="group" aria-labelledby="sFt"><button type="button" value="0">不限</button><button type="button" value="60">60</button><button type="button" value="30">30</button></div>
+  <h3>聲音</h3>
+  <label class="pk-check"><input type="checkbox" id="sSnd"><span>音效</span></label>
   <h3>特效</h3>
   <label class="pk-check"><input type="checkbox" data-fx="shadow"><span>影子</span></label>
   <label class="pk-check"><input type="checkbox" data-fx="glow"><span>發光暈開</span></label>
@@ -110,6 +137,7 @@ body.is-open::after{ display:none; } body.is-open .top,body.is-open .wings{ opac
 <script src="assets/data.js"></script>
 <script src="assets/covers.js"></script>
 <script src="assets/library-fx.js"></script>
+<script src="assets/library-night.js"></script>
 <script src="assets/library.js"></script>
 </body>
 </html>

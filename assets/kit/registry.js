@@ -560,6 +560,7 @@ const KIT = [
 ];
 const KIT_BYTES = 134042;
 const KIT_USE = {
+"projects/2026-12/2026-12-31-不准等他":{"audio":1,"bars":1,"choice":1,"hero":1,"btn":3,"chapter":6,"band":1,"mega":3,"timeline":1,"tick":1,"color":6,"gate":4,"tween":1,"once":1,"roll":1,"store":1,"announce":2,"random":2,"more":1,"stage":3,"steps":2,"table":1},
 "projects/2026-12/2026-12-30-明年一定會開始":{"bars":1,"burst":2,"choice":2,"copy":1,"field":7,"ics":1,"hero":1,"btn":11,"panel":3,"chapter":9,"duo":1,"mega":1,"fold":1,"facts":1,"legend":1,"reveal":5,"gate":8,"once":1,"store":1,"announce":3,"more":1,"stamp":1,"table":2,"toast":2,"yearmap":2},
 "projects/2026-12/2026-12-27-哪顆輪子裂了":{"audio":1,"burst":1,"choice":2,"hero":1,"btn":8,"chapter":7,"band":1,"duo":1,"facts":2,"legend":2,"gate":6,"seq":1,"tween":4,"once":1,"roll":1,"dash":1,"store":1,"announce":1,"more":1,"paper":3,"plot":1,"seg":1,"stamp":3},
 "projects/2026-12/2026-12-26-十二月沒有搖勻":{"drag":1,"field":2,"hero":1,"btn":2,"chapter":5,"duo":1,"mega":2,"legend":2,"color":7,"reveal":3,"gate":2,"tween":1,"store":1,"more":1,"paper":2,"plot":2,"range":2,"stage":1},
@@ -716,7 +717,7 @@ const KIT_USE = {
 "projects/2026-08/2026-08-08-十七點四歲":{"hero":1,"btn":2,"panel":1,"chapter":7,"legend":1,"tick":1,"color":12,"reveal":47,"store":1,"more":1,"range":1,"seg":1,"stage":1,"steps":1,"table":1},
 "projects/2026-08/2026-08-08-你讀第二遍的時候":{"field":6,"btn":13,"meter":3,"tick":1,"color":9,"reveal":12,"tween":1,"store":1,"random":1,"more":1,"paper":2,"range":2,"stage":1,"table":1},
 "projects/2026-08/2026-08-08-換一種語言再問一次":{"hero":1,"btn":3,"chapter":1,"fold":1,"facts":1,"legend":1,"reveal":8,"roll":1,"dash":1,"store":1,"more":1,"paper":2},
-"projects/2026-08/2026-08-08-兩分鐘就學會切詞":{"hero":1,"btn":12,"panel":7,"chapter":18,"meter":1,"color":38,"reveal":53,"once":2,"roll":1,"random":1,"more":1,"range":1,"stage":1,"table":1},
+"projects/2026-08/2026-08-08-兩分鐘就學會切詞":{"audio":1,"hero":1,"btn":12,"panel":7,"chapter":18,"mega":1,"facts":1,"meter":1,"color":38,"reveal":53,"once":2,"roll":1,"random":1,"more":1,"range":1,"stage":1,"table":1},
 "projects/2026-08/2026-08-08-那個優勢後來不見了":{"field":1,"hero":1,"btn":5,"chapter":7,"tick":1,"color":38,"reveal":33,"once":1,"store":1,"random":1,"more":1,"seg":1,"stage":2,"table":1},
 "projects/2026-08/2026-08-08-睡著之後放給你聽":{"field":4,"hero":1,"btn":8,"panel":2,"chapter":9,"mega":1,"legend":1,"tick":1,"color":21,"reveal":34,"once":1,"roll":1,"store":1,"random":1,"more":1,"range":1,"stage":2,"table":1},
 "projects/2026-08/2026-08-08-下一次該在哪一天":{"copy":1,"field":4,"hero":1,"btn":3,"panel":2,"chapter":7,"mega":1,"legend":1,"color":9,"reveal":23,"store":1,"more":1,"range":2,"seg":1,"stage":2},
@@ -861,6 +862,7 @@ const KIT_USE = {
 "projects/2026-06/2026-06-25-此刻的世界":{"hero":1,"btn":1,"chapter":1,"mega":1,"facts":1,"tick":1,"color":2,"more":1,"stage":1}
 };
 const PAGE_BYTES = {
+"projects/2026-12/2026-12-31-不准等他":19899,
 "projects/2026-12/2026-12-30-明年一定會開始":19591,
 "projects/2026-12/2026-12-27-哪顆輪子裂了":24542,
 "projects/2026-12/2026-12-26-十二月沒有搖勻":35507,
@@ -1017,7 +1019,7 @@ const PAGE_BYTES = {
 "projects/2026-08/2026-08-08-十七點四歲":36731,
 "projects/2026-08/2026-08-08-你讀第二遍的時候":55627,
 "projects/2026-08/2026-08-08-換一種語言再問一次":30771,
-"projects/2026-08/2026-08-08-兩分鐘就學會切詞":75757,
+"projects/2026-08/2026-08-08-兩分鐘就學會切詞":74923,
 "projects/2026-08/2026-08-08-那個優勢後來不見了":41748,
 "projects/2026-08/2026-08-08-睡著之後放給你聽":56134,
 "projects/2026-08/2026-08-08-下一次該在哪一天":33627,
